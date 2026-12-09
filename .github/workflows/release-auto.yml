@@ -78,6 +78,18 @@ jobs:
         echo "sha=${SHA}" >> $GITHUB_OUTPUT
         echo "tag=${TAG}" >> $GITHUB_OUTPUT
 
+    - name: Refresh source hash
+      shell: bash
+      run: |
+        # Without .git the builds take their version from .ottdrev-vc, and append
+        # -H<hash> to it when the source differs from the hash recorded there. Only
+        # platforms that can run version_utils.sh do that, so Linux and Windows
+        # would end up with different versions. Record the hash of this source.
+        HASH=$(./version_utils.sh -s)
+        { head -1 .ottdrev-vc; echo "${HASH}"; } > .ottdrev-vc.tmp
+        mv .ottdrev-vc.tmp .ottdrev-vc
+        cat .ottdrev-vc
+
     - name: Remove VCS information
       run: |
         rm -rf .git
