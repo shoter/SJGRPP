@@ -21,10 +21,12 @@
 #include "vehicle_func.h"
 #include "window_func.h"
 #include "gfx_func.h"
+#include "debug_bridge.h"
 #include "tbtr_template_vehicle_func.h"
 #include "table/sprites.h"
 
 #include <map>
+#include <memory>
 
 #include "safeguards.h"
 
@@ -198,6 +200,23 @@ static SpriteID _custom_colour_palette_base = 0;
 /** Maximum number of generated palettes before the cache is flushed. */
 static constexpr uint MAX_CUSTOM_COLOUR_PALETTES = 4096;
 
+/** The recolour tables of all generated palettes which can exist at the same time. */
+using CustomColourPaletteTables = std::array<std::array<uint8_t, 256>, MAX_CUSTOM_COLOUR_PALETTES>;
+
+/**
+ * Storage of the recolour tables of the generated palettes, indexed by the offset of the palette's sprite ID.
+ * There are two sets which are used in turn: each time the palette cache is flushed the other set is written, so the
+ * tables which draw jobs in other threads may still be reading stay as they are. The memory is reused, so that using
+ * many different colours over time does not use more and more memory.
+ */
+static std::array<std::unique_ptr<CustomColourPaletteTables>, 2> _custom_colour_palette_tables;
+
+/** Which set of #_custom_colour_palette_tables is written at the moment. */
+static uint _custom_colour_palette_tables_current = 0;
+
+/** How often the palette cache was flushed because it was full. */
+static uint _custom_colour_palette_flushes = 0;
+
 /** Maximum number of cached shade ramps before the cache is flushed. */
 static constexpr uint MAX_CUSTOM_COLOUR_RAMPS = 4096;
 
@@ -254,6 +273,8 @@ void ResetCustomColourPalettes()
 	_custom_colour_ramps.clear();
 	_custom_colour_palettes.clear();
 	_custom_colour_palette_base = 0;
+	/* The sprite cache no longer refers to the tables. */
+	for (auto &tables : _custom_colour_palette_tables) tables.reset();
 }
 
 /**
@@ -280,12 +301,16 @@ PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomCol
 		ResetVehicleColourMap();
 		InvalidateTemplateReplacementImages();
 		MarkWholeScreenDirty();
+		_custom_colour_palette_tables_current ^= 1;
+		_custom_colour_palette_flushes++;
 	}
 
 	const SpriteID id = _custom_colour_palette_base + static_cast<SpriteID>(_custom_colour_palettes.size());
 	if (id >= MAX_PALETTES) return base;
 
-	std::array<uint8_t, 256> remap;
+	auto &tables = _custom_colour_palette_tables[_custom_colour_palette_tables_current];
+	if (tables == nullptr) tables = std::make_unique<CustomColourPaletteTables>();
+	std::array<uint8_t, 256> &remap = (*tables)[_custom_colour_palettes.size()];
 	const uint8_t *src = GetNonSprite(GB(base, 0, PALETTE_WIDTH), SpriteType::Recolour);
 	std::copy_n(src, remap.size(), remap.begin());
 
@@ -298,7 +323,7 @@ PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomCol
 		std::copy(ramp.begin(), ramp.end(), remap.begin() + SECONDARY_CC_START);
 	}
 
-	SetGeneratedRecolourSprite(id, remap);
+	SetGeneratedRecolourSprite(id, remap.data());
 	_custom_colour_palettes.emplace(key, id);
 	return id;
 }
@@ -343,3 +368,17 @@ PixelColour GetCompanyColourGradient(CompanyID company, Shade shade)
 	if (c == nullptr) return GetColourGradient(Colours::White, shade);
 	return GetLiveryColourGradient(c->livery[LiveryScheme::Default], true, shade);
 }
+
+/** Bytes of memory used for the recolour tables of generated palettes. */
+static size_t GetCustomColourPaletteTableBytes()
+{
+	size_t bytes = 0;
+	for (const auto &tables : _custom_colour_palette_tables) {
+		if (tables != nullptr) bytes += sizeof(CustomColourPaletteTables);
+	}
+	return bytes;
+}
+
+DEBUG_BRIDGE_WATCH("custom_colour.palettes", _custom_colour_palettes.size());
+DEBUG_BRIDGE_WATCH("custom_colour.palette_flushes", _custom_colour_palette_flushes);
+DEBUG_BRIDGE_WATCH("custom_colour.palette_table_bytes", GetCustomColourPaletteTableBytes());

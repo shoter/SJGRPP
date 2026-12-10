@@ -37,6 +37,15 @@ WARMUP_COLOURS = 64
 # Group colours drawn after the company colour was set: enough to fill the cache (one palette per colour) and to then
 # hand out the template's palette id again (it is about WARMUP_COLOURS), with a margin for colours that were not drawn.
 OVERFLOW_COLOURS = MAX_CUSTOM_COLOUR_PALETTES + 512
+# A slow machine may draw fewer of the colours. More are cycled until the game reports that the cache did overflow and
+# was filled again past the template's palette id, at most this many.
+EXTRA_COLOURS = 4 * MAX_CUSTOM_COLOUR_PALETTES
+# Palettes which have to exist again after the overflow, so that the template's old palette id was handed out again.
+REFILLED = WARMUP_COLOURS + 64
+# Recolour tables the sprite cache may gain while the colours are cycled: generated palettes are not stored there.
+RECOLOUR_TABLE_GROWTH = 64
+# The generated palettes use two sets of tables in turn.
+PALETTE_TABLE_BYTES = 2 * MAX_CUSTOM_COLOUR_PALETTES * 256
 BATCH = 256
 # Frames to wait after each colour change. A command is replied to before the frame that draws its result, and when
 # the next command follows right away, about half of the colours are never drawn (measured); two frames are enough.
@@ -216,7 +225,14 @@ def run(ctx):
         b.wait_frames(3)
         return crop(read_png(ctx.screenshot(b, label)), rect)
 
-    colours = list(distinct_colours(WARMUP_COLOURS + OVERFLOW_COLOURS, {COMPANY, OTHER}))
+    colours = list(distinct_colours(WARMUP_COLOURS + OVERFLOW_COLOURS + EXTRA_COLOURS, {COMPANY, OTHER}))
+
+    def counters() -> dict:
+        names = ("custom_colour.palettes", "custom_colour.palette_flushes", "custom_colour.palette_table_bytes",
+                 "spritecache.recolour_tables")
+        values = b.get(*names)
+        return {name.split(".")[1]: int(values[name]) for name in names}
+
     # Some palettes before the company colour is set, so that its palette does not get one of the first ids: the ids
     # handed out right after an overflow would otherwise likely go to the same palettes again.
     cycle_group_colours(ctx, b, group, colours[:WARMUP_COLOURS], f"warm-up: {WARMUP_COLOURS} group colours")
@@ -228,7 +244,24 @@ def run(ctx):
     changed = differing(control, other)
     ctx.check(changed > 20, f"control: the checked template pixels follow the company colour ({changed} pixels differ)")
 
-    cycle_group_colours(ctx, b, group, colours[WARMUP_COLOURS:], f"overflow: {OVERFLOW_COLOURS} group colours")
+    before = counters()
+    used = WARMUP_COLOURS + OVERFLOW_COLOURS
+    cycle_group_colours(ctx, b, group, colours[WARMUP_COLOURS:used], f"overflow: {OVERFLOW_COLOURS} group colours")
+    # The template check below means nothing unless the cache really overflowed and the palette ids were handed out
+    # again up to the template's old id. Keep going until the game says so.
+    while used < len(colours) and not ((now := counters())["palette_flushes"] > before["palette_flushes"] and now["palettes"] >= REFILLED):
+        cycle_group_colours(ctx, b, group, colours[used:used + BATCH], f"overflow: {BATCH} more group colours")
+        used += BATCH
+    now = counters()
+    ctx.note(f"counters before the overflow {before}, after {used - WARMUP_COLOURS} colours {now}")
+    ctx.check(now["palette_flushes"] > before["palette_flushes"],
+              f"the palette cache overflowed ({now['palette_flushes'] - before['palette_flushes']} times)")
+    ctx.check(now["palettes"] >= REFILLED, f"the palette ids were handed out again past the template's old id ({now['palettes']} palettes)")
+    growth = now["recolour_tables"] - before["recolour_tables"]
+    ctx.check(growth <= RECOLOUR_TABLE_GROWTH,
+              f"cycling {used - WARMUP_COLOURS} colours does not fill the sprite cache with recolour tables ({growth} more tables)")
+    ctx.check(now["palette_table_bytes"] <= PALETTE_TABLE_BYTES,
+              f"the generated palettes use a bounded amount of memory ({now['palette_table_bytes']} bytes)")
     check_alive(ctx, [inst], "after the palette cache overflowed")
     after = template_pixels("after_overflow")
     diff = differing(control, after)
