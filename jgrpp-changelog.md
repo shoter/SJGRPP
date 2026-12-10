@@ -2,6 +2,18 @@
 
 * * *
 
+### v0.73.5 (2026-12-10)
+* Fix crash of the server or host when a company with a custom colour chatted, gave money, or was sent chat over rcon or the admin port.
+* Fix vehicles with a custom colour turning dark blue after reloading NewGRFs.
+* Fix template trains being drawn in another colour, and memory use growing, after many custom colours were drawn.
+* Fix custom colour values from savegames being used unchecked.
+* Fix a colour picked in the custom colour window being applied to another company after changing company.
+* Custom company colours:
+  * Custom colours are now picked from the colours of the game's palette, and are drawn as picked.
+  * Custom colours of existing savegames which are not palette colours are replaced by unused palette colours.
+  * A custom colour which is the main colour of another company can no longer be set as main colour.
+  * Show chat and gift messages in the chat box, and signs and station names, in the custom colour of the company.
+
 ### v0.73.4 (2026-10-12)
 * Fix crash which could occur with some extra-zoom and/or 32bpp NewGRFs/basesets.
 * Fix crash editing scheduled dispatch tag conditional orders when no tags were usable.
