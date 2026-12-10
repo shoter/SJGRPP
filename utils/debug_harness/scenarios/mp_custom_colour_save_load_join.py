@@ -352,7 +352,7 @@ def run(ctx):
     screenshot_liveries(ctx, c5, co_a, "client5_company_a_liveries")
 
     # ---- 3. a new server loads the server's save, clients join ----
-    saved = ctx.out / "cc_reference.sav"
+    saved = (ctx.out / "cc_reference.sav").resolve()  # The game runs in its own directory.
     shutil.copyfile(cluster.server.dir / "save" / "cc_reference.sav", saved)
     cluster.stop()
     ctx.clusters.remove(cluster)
