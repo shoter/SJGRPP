@@ -8,6 +8,7 @@
 /** @file openttd.cpp Functions related to starting OpenTTD. */
 
 #include "stdafx.h"
+#include "custom_colour.h"
 
 #include "blitter/factory.hpp"
 #include "sound/sound_driver.hpp"
@@ -1160,6 +1161,11 @@ static void MakeNewGameDone()
 
 	/* Overwrite colour from settings if needed
 	 * Colours::End corresponds to Random colour */
+
+	/* A starting colour from before custom colours were limited to the palette has to be picked again. */
+	for (CustomColour *setting : { &_settings_client.gui.starting_colour_custom, &_settings_client.gui.starting_colour_secondary_custom }) {
+		if (!IsUsableCustomColour(*setting)) *setting = CUSTOM_COLOUR_NONE;
+	}
 
 	if (IsCustomColour(_settings_client.gui.starting_colour_custom)) {
 		Command<Commands::SetCompanyColour>::Post(LiveryScheme::Default, true, Colours::Begin, _settings_client.gui.starting_colour_custom);

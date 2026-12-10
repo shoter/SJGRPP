@@ -2362,15 +2362,8 @@ STR_LIVERY_SHIP_GROUP_EMPTY                                     :No ship groups 
 STR_LIVERY_AIRCRAFT_GROUP_EMPTY                                 :No aircraft groups are set up
 
 STR_CUSTOM_COLOUR_CAPTION                                       :{WHITE}Custom Colour
-STR_CUSTOM_COLOUR_RED                                           :{BLACK}Red
-STR_CUSTOM_COLOUR_GREEN                                         :{BLACK}Green
-STR_CUSTOM_COLOUR_BLUE                                          :{BLACK}Blue
-STR_CUSTOM_COLOUR_VALUE                                         :{BLACK}{NUM}
-STR_CUSTOM_COLOUR_SLIDER_TOOLTIP                                :{BLACK}Click or drag to change this component of the colour
-STR_CUSTOM_COLOUR_HEX_OSKTITLE                                  :{BLACK}Enter the colour as hexadecimal RRGGBB
-STR_CUSTOM_COLOUR_HEX_TOOLTIP                                   :{BLACK}The colour as hexadecimal RRGGBB, type to change it
-STR_CUSTOM_COLOUR_PREVIEW_TOOLTIP                               :{BLACK}Preview of the colour in all its shades, as it will be shown in game. Colours are matched to the nearest colours of the game palette
-STR_CUSTOM_COLOUR_PRESETS_TOOLTIP                               :{BLACK}Click a preset colour to start from it
+STR_CUSTOM_COLOUR_GRID_TOOLTIP                                  :{BLACK}Click a colour to choose it. Each row goes from a dark to a light shade of one colour. A crossed out colour is the main colour of another company
+STR_CUSTOM_COLOUR_PREVIEW_TOOLTIP                               :{BLACK}The chosen colour, and the shades vehicles and buildings are drawn with
 STR_CUSTOM_COLOUR_STARTING                                      :{BLACK}Use as my starting colour
 STR_CUSTOM_COLOUR_STARTING_TOOLTIP                              :{BLACK}Also use this colour for new companies you start, in this and future games
 
@@ -5204,6 +5197,8 @@ STR_ERROR_MUST_DEMOLISH_RIVER_FIRST                             :must demolish r
 
 # Company related errors
 STR_ERROR_CAN_T_CHANGE_COMPANY_NAME                             :Can't change company name...
+STR_ERROR_CAN_T_CHANGE_COMPANY_COLOUR                           :Can't change company colour...
+STR_ERROR_CUSTOM_COLOUR_IN_USE                                  :... another company already uses this colour as its main colour
 STR_ERROR_CAN_T_CHANGE_PRESIDENT                                :Can't change manager's name...
 
 STR_ERROR_MAXIMUM_PERMITTED_LOAN                                :maximum permitted loan size is {CURRENCY_LONG}

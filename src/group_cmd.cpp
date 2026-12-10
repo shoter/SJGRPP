@@ -987,7 +987,7 @@ CommandCost CmdSetGroupLivery(DoCommandFlags flags, GroupID group_id, bool prima
 
 	if (g == nullptr || g->owner != _current_company) return CMD_ERROR;
 
-	if (!IsValidCustomColour(custom)) return CMD_ERROR;
+	if (!IsUsableCustomColour(custom)) return CMD_ERROR;
 	if (IsCustomColour(custom)) colour = GetNearestPresetColour(custom);
 	if (colour >= Colours::End && colour != Colours::Invalid) return CMD_ERROR;
 

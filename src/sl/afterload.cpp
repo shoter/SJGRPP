@@ -22,6 +22,8 @@
 #include "../industry.h"
 #include "../clear_map.h"
 #include "../vehicle_func.h"
+#include "../custom_colour.h"
+#include "../tbtr_template_vehicle_func.h"
 #include "../string_func.h"
 #include "../strings_func.h"
 #include "../window_func.h"
@@ -1018,6 +1020,9 @@ bool AfterLoadGame()
 		extern void LinkGraphJobSetDayLengthFactor();
 		LinkGraphJobSetDayLengthFactor();
 	}
+
+	/* Custom company colours are palette colours; games saved before that can hold any RGB value. */
+	ConvertCustomColoursToPalette();
 
 	/* Load the sprites */
 	GfxLoadSprites();
@@ -4823,6 +4828,9 @@ void ReloadNewGRFData()
 
 	/* reload grf data */
 	GfxLoadSprites();
+	/* The generated palettes of custom company colours are gone, so nothing may keep using their IDs. */
+	ResetVehicleColourMap();
+	InvalidateTemplateReplacementImages();
 	RecomputePrices();
 	LoadStringWidthTable();
 	/* reload vehicles */

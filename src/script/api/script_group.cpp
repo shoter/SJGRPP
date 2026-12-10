@@ -8,6 +8,7 @@
 /** @file script_group.cpp Implementation of ScriptGroup. */
 
 #include "../../stdafx.h"
+#include "../../custom_colour.h"
 #include "script_group.hpp"
 #include "script_engine.hpp"
 #include "../script_instance.hpp"
@@ -259,7 +260,7 @@
 	EnforcePrecondition(false, IsValidGroup(group_id));
 	EnforcePrecondition(false, rgb >= 0 && rgb <= 0xFFFFFF);
 
-	return ScriptObject::Command<Commands::SetGroupLivery>::Do(group_id, true, ::Colours::Begin, MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8)));
+	return ScriptObject::Command<Commands::SetGroupLivery>::Do(group_id, true, ::Colours::Begin, GetNearestPaletteCustomColour(MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8))));
 }
 
 /* static */ bool ScriptGroup::SetSecondaryCustomColour(GroupID group_id, SQInteger rgb)
@@ -268,7 +269,7 @@
 	EnforcePrecondition(false, IsValidGroup(group_id));
 	EnforcePrecondition(false, rgb >= 0 && rgb <= 0xFFFFFF);
 
-	return ScriptObject::Command<Commands::SetGroupLivery>::Do(group_id, false, ::Colours::Begin, MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8)));
+	return ScriptObject::Command<Commands::SetGroupLivery>::Do(group_id, false, ::Colours::Begin, GetNearestPaletteCustomColour(MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8))));
 }
 
 /* static */ SQInteger ScriptGroup::GetPrimaryCustomColour(GroupID group_id)

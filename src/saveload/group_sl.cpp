@@ -10,6 +10,7 @@
 #include "../stdafx.h"
 #include "../group.h"
 #include "../company_base.h"
+#include "../custom_colour.h"
 
 #include "saveload.h"
 #include "compat/group_sl_compat.h"
@@ -56,6 +57,8 @@ struct GRPSChunkHandler : ChunkHandler {
 		while ((index = SlIterateArray()) != -1) {
 			Group *g = Group::CreateAtIndex(GroupID(index));
 			SlObject(g, slt);
+			/* A savegame is not a trusted source. */
+			SanitiseLiveryCustomColours(g->livery);
 
 			if (IsSavegameVersionBefore(SaveLoadVersion::GroupHierarchy)) g->parent = GroupID::Invalid();
 		}

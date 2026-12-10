@@ -99,6 +99,7 @@
 #include "viewport_sprite_sorter.h"
 #include "bridge_map.h"
 #include "company_base.h"
+#include "custom_colour.h"
 #include "command_func.h"
 #include "network/network_func.h"
 #include "framerate_type.h"
@@ -178,6 +179,26 @@ struct StringSpriteToDraw {
 		this->params[1] = params_2;
 		this->colour = colour;
 	}
+
+	/**
+	 * Use the custom colour of a company, if it has one, instead of its preset colour.
+	 * The shades are looked up here, while the strings are collected in the main thread, and not when drawing.
+	 * @param owner The owner of the sign.
+	 */
+	void SetOwnerColour(Owner owner)
+	{
+		const Company *c = Company::GetIfValid(owner);
+		if (c == nullptr) return;
+		const CustomColour custom_colour = c->livery[LiveryScheme::Default].custom1;
+		if (!IsCustomColour(custom_colour)) return;
+
+		this->custom = true;
+		this->custom_shades = { GetCustomColourGradient(custom_colour, Shade::Dark), GetCustomColourGradient(custom_colour, Shade::Light),
+				GetCustomColourGradient(custom_colour, Shade::Lighter), GetCustomColourGradient(custom_colour, Shade::Lightest) };
+	}
+
+	bool custom = false; ///< Whether #custom_shades is used instead of #colour.
+	std::array<PixelColour, 4> custom_shades{}; ///< The dark, light, lighter and lightest shade of the custom colour of the owner.
 };
 
 struct TileSpriteToDraw {
@@ -2099,6 +2120,7 @@ static void ViewportAddSignStrings(ViewportDrawerDynamic *vdd, DrawPixelInfo *dp
 				colour = _company_colours[si->owner];
 			}
 			str->FillDetails(STR_SIGN_NAME, si->index.base(), 0, colour);
+			str->SetOwnerColour(si->owner);
 		}
 	}
 }
@@ -2126,6 +2148,7 @@ static void ViewportAddStationStrings(ViewportDrawerDynamic *vdd, DrawPixelInfo 
 		} else { /* Waypoint */
 			str->FillDetails(STR_WAYPOINT_NAME, st->index.base(), 0, colour);
 		}
+		if (st->IsInUse()) str->SetOwnerColour(st->owner);
 	}
 }
 
@@ -2600,14 +2623,31 @@ static void ViewportDrawStrings(ViewportDrawerDynamic *vdd, ZoomLevel zoom, cons
 
 		ExtendedTextColour colour{TextColour::White};
 		if (ss.flags.Test(ViewportStringFlag::ColourRect)) {
-			if (ss.colour != Colours::Invalid) DrawFrameRect(x, y, x + w - 1, y + h - 1, ss.colour, {});
+			if (ss.custom) {
+				/* As DrawFrameRect, with the shades of the custom colour. */
+				const Rect outer = {x, y, x + w - 1, y + h - 1};
+				const Rect inner = outer.Shrink(WidgetDimensions::scaled.bevel);
+				const PixelColour dark = ss.custom_shades[0];
+				const PixelColour light = ss.custom_shades[3];
+				GfxFillRect(outer.left,      outer.top,        inner.left - 1, inner.bottom,  light); // Left
+				GfxFillRect(inner.left,      outer.top,        inner.right,    inner.top - 1, light); // Top
+				GfxFillRect(inner.right + 1, outer.top,        outer.right,    inner.bottom,  dark);  // Right
+				GfxFillRect(outer.left,      inner.bottom + 1, outer.right,    outer.bottom,  dark);  // Bottom
+				GfxFillRect(inner.left,      inner.top,        inner.right,    inner.bottom,  ss.custom_shades[1]); // Inner
+			} else if (ss.colour != Colours::Invalid) {
+				DrawFrameRect(x, y, x + w - 1, y + h - 1, ss.colour, {});
+			}
 			colour = TextColour::Black;
 		} else if (ss.flags.Test(ViewportStringFlag::TransparentRect)) {
 			DrawFrameRect(x, y, x + w - 1, y + h - 1, ss.colour, FrameFlag::Transparent);
 		}
 
 		if (ss.flags.Test(ViewportStringFlag::TextColour)) {
-			if (ss.colour != Colours::Invalid) colour = ExtendedTextColour{GetColourGradient(ss.colour, Shade::Lighter)};
+			if (ss.custom) {
+				colour = ExtendedTextColour{ss.custom_shades[2]};
+			} else if (ss.colour != Colours::Invalid) {
+				colour = ExtendedTextColour{GetColourGradient(ss.colour, Shade::Lighter)};
+			}
 		}
 
 		int left = x + WidgetDimensions::scaled.fullbevel.left;

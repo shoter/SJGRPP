@@ -3,6 +3,7 @@ add_test_files(
     bitmath_func.cpp
     car_ferry.cpp
     command.cpp
+    custom_colour.cpp
     enum_over_optimisation.cpp
     flatset_type.cpp
     format_target.cpp

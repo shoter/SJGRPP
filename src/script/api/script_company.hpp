@@ -484,7 +484,7 @@ public:
 	 * Set a custom (RGB) primary colour for your company.
 	 * The nearest preset colour is used where only preset colours are supported, e.g. by NewGRFs.
 	 * @param scheme Livery scheme to set.
-	 * @param rgb Colour to set, as 0xRRGGBB.
+	 * @param rgb Colour to set, as 0xRRGGBB. Custom colours are colours of the game's palette: the palette colour closest to this value is used.
 	 * @game @pre ScriptCompanyMode::IsValid().
 	 * @pre rgb >= 0 && rgb <= 0xFFFFFF.
 	 * @return False if unable to set primary colour of the livery scheme.
@@ -495,7 +495,7 @@ public:
 	 * Set a custom (RGB) secondary colour for your company.
 	 * The nearest preset colour is used where only preset colours are supported, e.g. by NewGRFs.
 	 * @param scheme Livery scheme to set.
-	 * @param rgb Colour to set, as 0xRRGGBB.
+	 * @param rgb Colour to set, as 0xRRGGBB. Custom colours are colours of the game's palette: the palette colour closest to this value is used.
 	 * @game @pre ScriptCompanyMode::IsValid().
 	 * @pre rgb >= 0 && rgb <= 0xFFFFFF.
 	 * @return False if unable to set secondary colour of the livery scheme.

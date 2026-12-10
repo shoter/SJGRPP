@@ -31,6 +31,7 @@
 #include "../window_func.h"
 #include "../company_func.h"
 #include "../company_base.h"
+#include "../custom_colour.h"
 #include "../landscape_type.h"
 #include "../rev.h"
 #include "../core/pool_func.hpp"
@@ -402,7 +403,10 @@ void NetworkTextMessage(NetworkAction action, ExtendedTextColour colour, bool se
 	Debug(desync, 1, "msg: {}; {}", debug_date_dumper().HexDate(), message);
 	IConsolePrint(colour, message.to_string());
 	bool is_chat = action == NetworkAction::ChatBroadcast || action == NetworkAction::ChatTeam || action == NetworkAction::ChatClient;
-	NetworkAddChatMessage(colour, _settings_client.gui.network_chat_timeout, message, is_chat ? sender : CompanyID::Invalid());
+	/* The console and rcon only take preset colours, the chat box can show the custom colour of a company. */
+	ExtendedTextColour chat_colour = colour;
+	if ((is_chat || action == NetworkAction::GiveMoney) && Company::IsValidID(sender)) chat_colour = GetCompanyChatTextColour(sender);
+	NetworkAddChatMessage(chat_colour, _settings_client.gui.network_chat_timeout, message, is_chat ? sender : CompanyID::Invalid());
 }
 
 /**

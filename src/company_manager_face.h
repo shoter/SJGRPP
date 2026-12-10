@@ -15,6 +15,7 @@
 #include "strings_id_type.h"
 #include "company_type.h"
 #include "gfx_type.h"
+#include "custom_colour_type.h"
 #include <variant>
 
 #include "table/strings.h"
@@ -183,6 +184,6 @@ uint32_t MaskCompanyManagerFaceBits(const CompanyManagerFace &cmf, FaceVars vars
 std::string FormatCompanyManagerFaceCode(const CompanyManagerFace &cmf);
 std::optional<CompanyManagerFace> ParseCompanyManagerFaceCode(std::string_view str);
 
-void DrawCompanyManagerFace(const CompanyManagerFace &cmf, Colours colour, const Rect &r);
+void DrawCompanyManagerFace(const CompanyManagerFace &cmf, Colours colour, const Rect &r, CustomColour custom = CUSTOM_COLOUR_NONE);
 
 #endif /* COMPANY_MANAGER_FACE_H */

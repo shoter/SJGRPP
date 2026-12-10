@@ -25,6 +25,7 @@
 #include "scope_info.h"
 #include "spritecache.h"
 #include "spritecache_internal.h"
+#include "debug_bridge.h"
 #include "blitter/32bpp_base.hpp"
 
 #include "table/sprites.h"
@@ -802,10 +803,13 @@ void DupSprite(SpriteID old_spr, SpriteID new_spr)
 /**
  * Assign a recolour sprite which is generated at runtime to a sprite ID.
  * The sprite ID may be beyond the currently loaded sprites, the sprite cache is extended as required.
+ * The recolour table is not copied and not owned by the sprite cache: the caller keeps the memory valid for as long as
+ * the sprite cache is not reset, as draw jobs in other threads may still read it. This way the caller can reuse the
+ * memory of tables which are no longer needed, tables stored in the sprite cache itself are only freed when it is reset.
  * @param id Sprite ID to assign.
- * @param remap The recolour table.
+ * @param remap The recolour table of #RECOLOUR_SPRITE_SIZE bytes.
  */
-void SetGeneratedRecolourSprite(SpriteID id, std::span<const uint8_t, RECOLOUR_SPRITE_SIZE> remap)
+void SetGeneratedRecolourSprite(SpriteID id, const uint8_t *remap)
 {
 	SpriteCache *sc = AllocateSpriteCache(id); // may reallocate: so put it first
 	const SpriteCache *src = GetSpriteCache(PALETTE_RECOLOUR_START);
@@ -820,10 +824,10 @@ void SetGeneratedRecolourSprite(SpriteID id, std::span<const uint8_t, RECOLOUR_S
 	sc->flags = 0;
 	sc->SetWarned(false);
 
-	auto &buffer = _recolour_cache.GetBuffer();
-	std::copy(remap.begin(), remap.end(), buffer.begin());
-	sc->AssignRecolourSpriteData(_recolour_cache.GetCachePtr());
+	sc->AssignRecolourSpriteData(const_cast<uint8_t *>(remap));
 }
+
+DEBUG_BRIDGE_WATCH("spritecache.recolour_tables", _recolour_cache.GetAllocationCount());
 
 static size_t GetSpriteCacheUsage()
 {

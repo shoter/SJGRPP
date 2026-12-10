@@ -15,6 +15,8 @@ game runs for a period of game time while the test checks:
                   overseas station of their company and come back
   - churn:        a client leaves and rejoins its company, a spectator downloads the map, vehicles are added while
                   running, the server saves and the save loads back in a separate instance with the same content
+  - custom colours: at the end a company turns black (custom RGB colour #000000) and chats; nobody crashes, the
+                  message arrives everywhere and the game stays in sync
 
   python utils/debug_harness/full_test.py                              # 3 clients, normal profile (2 game years)
   python utils/debug_harness/full_test.py --profile quick              # 3 game months
@@ -1179,6 +1181,70 @@ class FullTest:
         finally:
             loader.stop()
 
+    def custom_colour_checks(self) -> None:
+        """
+        Custom company colours in a grown game. They are colours of the game's palette: any other RGB value is
+        refused, and so is a main colour which another company already has. The first client's company turns to the
+        darkest grey of the palette, a colour far from every preset, and chats. The chat line is printed in the
+        company's colour on the server and all clients. Run last: a crash here must not hide the other results.
+        """
+        assert self.cluster is not None
+        c = self.cluster
+        server, client = self.mon(c.server), self.mon(c.clients[0])
+        black = (1 << 24) | 0x101010  # palette index 1, the darkest colour which can be picked
+        for label, not_palette in (("#000000", 1 << 24), ("#123456", (1 << 24) | 0x123456)):
+            res = client.docmd("SetCompanyColour", 0, 0, 1, 0, not_palette)
+            self.check(not res["success"], f"custom colour: {label}, which is not a colour of the palette, is refused")
+        for primary in (1, 0):
+            res = client.docmd("SetCompanyColour", 0, 0, primary, 0, black)
+            self.check(res["success"], f"custom colour: {'primary' if primary else 'secondary'} company colour set to #101010",
+                       str(res.get("error") or ""))
+        if len(c.clients) > 1:
+            other = self.mon(c.clients[1])
+            time.sleep(3)  # the other client has to know about the first company's new colour
+            res = other.docmd("SetCompanyColour", 0, 0, 1, 0, black)
+            self.check(not res["success"], "custom colour: the main colour of another company is refused as main colour")
+            res = other.docmd("SetCompanyColour", 0, 0, 0, 0, black)
+            self.check(res["success"], "custom colour: the main colour of another company is fine as second colour",
+                       str(res.get("error") or ""))
+        time.sleep(3)  # every instance has to have run the colour change before it prints the chat line
+        message = "full test chat from the black company"
+        marks = {inst.name: self.mon(inst).last_log_seq() for inst in c.instances if inst.alive()}
+        try:
+            client.console(f'say "{message}"')
+        except (OSError, BridgeError, ConnectionError) as e:
+            self.log(f"custom colour: say failed: {e!r}")
+        arrived, missing = [], []
+        for inst in c.instances:
+            try:
+                since = marks.get(inst.name, 0)
+                while True:  # a debug line which repeats the text does not count, the console has to print it
+                    line = self.mon(inst).wait_log(message, timeout_ms=15000, since=since)
+                    if line.get("source") == "console":
+                        break
+                    since = line["seq"]
+                arrived.append(inst.name)
+            except (OSError, BridgeError, ConnectionError):
+                self.drop_mon(inst)
+                missing.append(inst.name)
+        time.sleep(2)
+        dead = [inst.name for inst in c.instances if not inst.alive()]
+        self.check(not dead, "custom colour: chat of a custom coloured company crashes nobody", f"not running: {dead}" if dead else "")
+        self.check(not missing, "custom colour: chat of a custom coloured company arrives everywhere",
+                   f"missing on {missing}" if missing else f"{len(arrived)} instances")
+        # The chat box shows the line in the company's colour; for a colour this dark that is a lighter grey of the same palette run.
+        try:
+            viewer = self.mon(c.clients[-1])
+            lines = [line for line in viewer.get("network.chat_messages")["network.chat_messages"].split("\n") if message in line]
+            palette, rgb = (lines[0].split(":", 2)[:2] if lines else ("0", "0,0,0"))
+            rgb = [int(v) for v in rgb.split(",")]
+            self.check(bool(lines) and palette == "1" and max(rgb) >= 128 and max(rgb) - min(rgb) <= 24,
+                       "custom colour: the chat box shows the black company's line in a readable grey", f"colour {rgb}, {len(lines)} lines")
+        except (OSError, BridgeError, ConnectionError) as e:
+            self.check(False, "custom colour: the chat box shows the black company's line in a readable grey", repr(e))
+        if not dead:
+            self.sync_check("custom colour")
+
     def overseas_final_checks(self, server) -> None:
         """Ships and aircraft leave for their overseas station and come back; each station is controlled by its route's company."""
         routes = self.overseas_routes()
@@ -1264,6 +1330,8 @@ class FullTest:
                 self.run_phase()
             if not self.aborted:
                 self.final_checks()
+            if not self.aborted:
+                self.custom_colour_checks()
             self.health_check("end")
         except Exception as e:  # noqa: BLE001
             self.check(False, "test harness", f"{type(e).__name__}: {e}\n{traceback.format_exc()}")

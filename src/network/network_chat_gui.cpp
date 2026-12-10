@@ -18,6 +18,8 @@
 #include "../toolbar_gui.h"
 #include "../zoom_func.h"
 #include "../company_base.h"
+#include "../debug_bridge.h"
+#include "../palette_func.h"
 #include "../face_images.h"
 #include "../palette_func.h"
 #include "../table/sprites.h"
@@ -111,6 +113,23 @@ static inline bool HaveChatMessages(bool show_all)
 
 	return false;
 }
+
+/**
+ * List the messages of the chat box for the debug bridge, newest first.
+ * @return "palette:r,g,b:text" per line, where palette is 1 for a colour from the palette (a company colour) and 0 for a normal text colour, and r,g,b is the colour of a palette colour.
+ */
+static std::string DumpChatMessages()
+{
+	format_buffer buf;
+	for (const ChatMessage &cmsg : _chatmsg_list) {
+		const bool palette = cmsg.colour.flags.Test(ExtendedTextColourFlag::IsPaletteColour);
+		const Colour rgb = palette ? _cur_palette.palette[to_underlying(cmsg.colour.colour)] : Colour{};
+		buf.format("{}:{},{},{}:{}\n", palette ? 1 : 0, rgb.r, rgb.g, rgb.b, cmsg.message);
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("network.chat_messages", DumpChatMessages());
 
 /**
  * Add a text message to the 'chat window' to be shown

@@ -16,14 +16,20 @@
 #include "stdafx.h"
 #include "custom_colour.h"
 #include "company_base.h"
+#include "company_func.h"
+#include "group.h"
 #include "livery.h"
 #include "spritecache.h"
 #include "vehicle_func.h"
 #include "window_func.h"
 #include "gfx_func.h"
+#include "debug_bridge.h"
+#include "tbtr_template_vehicle_func.h"
 #include "table/sprites.h"
 
 #include <map>
+#include <memory>
+#include <vector>
 
 #include "safeguards.h"
 
@@ -96,32 +102,59 @@ Colours GetNearestPresetColour(CustomColour colour)
 }
 
 /**
- * Generate a saturated custom colour from a random seed.
- * Only integer arithmetic is used, as this is used by game logic and must be identical on all clients.
- * @param seed Random seed.
- * @return The generated colour.
+ * Make one colour of a livery something which the livery commands could have set.
+ * @param colour The preset colour, which has to be the nearest preset of a custom colour.
+ * @param custom The custom colour.
+ * @return True iff anything was changed.
  */
-CustomColour GenerateDistinctCustomColour(uint32_t seed)
+static bool SanitiseCustomColour(Colours &colour, CustomColour &custom)
 {
-	const uint hue = GB(seed, 0, 16) % 360;
-	const uint sat = 55 + GB(seed, 16, 8) % 46;  // 55..100 %
-	const uint val = 60 + GB(seed, 24, 8) % 41;  // 60..100 %
-
-	const uint c = val * sat * 255 / 10000;       // chroma, 0..255
-	const uint h = hue % 120;
-	const uint x = c * (60 - (h > 60 ? h - 60 : 60 - h)) / 60;
-	const uint m = val * 255 / 100 - c;
-
-	uint r = 0, g = 0, b = 0;
-	switch (hue / 60) {
-		case 0: r = c; g = x; break;
-		case 1: r = x; g = c; break;
-		case 2: g = c; b = x; break;
-		case 3: g = x; b = c; break;
-		case 4: r = x; b = c; break;
-		default: r = c; b = x; break;
+	bool changed = false;
+	if (!IsCustomColour(custom)) {
+		/* Without the "in use" bit the value is not a colour at all, so the preset colour is what is shown. */
+		if (custom != CUSTOM_COLOUR_NONE) {
+			custom = CUSTOM_COLOUR_NONE;
+			changed = true;
+		}
+		return changed;
 	}
-	return MakeCustomColour(r + m, g + m, b + m);
+
+	if ((custom & ~CUSTOM_COLOUR_MASK) != 0) {
+		custom &= CUSTOM_COLOUR_MASK;
+		changed = true;
+	}
+	const Colours nearest = GetNearestPresetColour(custom);
+	if (colour != nearest) {
+		colour = nearest;
+		changed = true;
+	}
+	return changed;
+}
+
+/**
+ * Clean up the custom colours of a livery which comes from an untrusted source, i.e. a savegame.
+ * Afterwards the livery holds only values which the livery commands could have set:
+ * each custom colour is either #CUSTOM_COLOUR_NONE or a valid custom colour with its nearest preset colour next to it.
+ * Only integer arithmetic on the livery itself is used, so the result is identical on all clients.
+ * @param livery The livery to clean up.
+ * @return True iff anything was changed.
+ */
+bool SanitiseLiveryCustomColours(Livery &livery)
+{
+	const bool changed1 = SanitiseCustomColour(livery.colour1, livery.custom1);
+	const bool changed2 = SanitiseCustomColour(livery.colour2, livery.custom2);
+	return changed1 || changed2;
+}
+
+/**
+ * Clean up the custom colours of the liveries of a just loaded company, as a savegame is not a trusted source.
+ * @param c The company.
+ */
+void SanitiseCompanyCustomColours(CompanyProperties &c)
+{
+	for (Livery &livery : c.livery) SanitiseLiveryCustomColours(livery);
+	/* The company colour is the preset colour of the default livery, as CmdSetCompanyColour keeps it. */
+	if (IsCustomColour(c.livery[LiveryScheme::Default].custom1)) c.colour = c.livery[LiveryScheme::Default].colour1;
 }
 
 /** Palette indices of the primary company colour range. */
@@ -141,8 +174,263 @@ static SpriteID _custom_colour_palette_base = 0;
 /** Maximum number of generated palettes before the cache is flushed. */
 static constexpr uint MAX_CUSTOM_COLOUR_PALETTES = 4096;
 
+/** The recolour tables of all generated palettes which can exist at the same time. */
+using CustomColourPaletteTables = std::array<std::array<uint8_t, 256>, MAX_CUSTOM_COLOUR_PALETTES>;
+
+/**
+ * Storage of the recolour tables of the generated palettes, indexed by the offset of the palette's sprite ID.
+ * There are two sets which are used in turn: each time the palette cache is flushed the other set is written, so the
+ * tables which draw jobs in other threads may still be reading stay as they are. The memory is reused, so that using
+ * many different colours over time does not use more and more memory.
+ */
+static std::array<std::unique_ptr<CustomColourPaletteTables>, 2> _custom_colour_palette_tables;
+
+/** Which set of #_custom_colour_palette_tables is written at the moment. */
+static uint _custom_colour_palette_tables_current = 0;
+
+/** How often the palette cache was flushed because it was full. */
+static uint _custom_colour_palette_flushes = 0;
+
 /** Maximum number of cached shade ramps before the cache is flushed. */
 static constexpr uint MAX_CUSTOM_COLOUR_RAMPS = 4096;
+
+/** What is known about the palette colours which can be picked as custom colour. */
+struct CustomColourPaletteInfo {
+	std::vector<uint8_t> indices; ///< Palette indices of the colours which can be picked, in palette order.
+	std::vector<CustomColourRun> runs; ///< All runs of the palette, in palette order.
+	std::array<uint8_t, 256> run_of{}; ///< Index into #runs of each palette index, or 0xFF.
+	std::map<CustomColour, uint8_t> index_of; ///< Palette index of each colour which can be picked.
+
+	CustomColourPaletteInfo()
+	{
+		this->run_of.fill(0xFF);
+
+		/* The colours which sprites may use and which are not changed by palette animation or by company colour
+		 * recolouring: everything before the company colour remap area, and what is behind it up to the end of the
+		 * defined palette. See FindNearestColourIndex in palette.cpp. */
+		auto usable = [](uint i) { return (i >= 1 && i < PRIMARY_CC_START) || (i >= PRIMARY_CC_START + 8u && i < 215); };
+		auto luminance = [](uint i) {
+			const Colour c = GetDefaultPaletteColour(static_cast<uint8_t>(i));
+			return c.r * 299 + c.g * 587 + c.b * 114;
+		};
+
+		for (uint i = 0; i < 256; i++) {
+			if (!usable(i)) continue;
+
+			/* The palette is drawn as runs from dark to light: a colour which is lighter than the one before continues its run. */
+			if (!this->runs.empty() && usable(i - 1) && luminance(i) > luminance(i - 1)) {
+				this->runs.back().length++;
+			} else {
+				this->runs.push_back({ static_cast<uint8_t>(i), 1 });
+			}
+			this->run_of[i] = static_cast<uint8_t>(this->runs.size() - 1);
+
+			/* A few colours are in the palette twice, only the first one can be picked. */
+			const Colour c = GetDefaultPaletteColour(static_cast<uint8_t>(i));
+			if (this->index_of.emplace(MakeCustomColour(c.r, c.g, c.b), static_cast<uint8_t>(i)).second) this->indices.push_back(static_cast<uint8_t>(i));
+		}
+	}
+};
+
+static const CustomColourPaletteInfo &GetCustomColourPaletteInfo()
+{
+	static const CustomColourPaletteInfo info;
+	return info;
+}
+
+/**
+ * Get the palette indices of all colours which can be picked as custom colour.
+ * @return The palette indices, in palette order.
+ */
+std::span<const uint8_t> GetCustomColourPaletteIndices()
+{
+	return GetCustomColourPaletteInfo().indices;
+}
+
+/**
+ * Get all runs of the palette, each going from a dark to a light shade of one colour.
+ * @return The runs, in palette order.
+ */
+std::span<const CustomColourRun> GetCustomColourRuns()
+{
+	return GetCustomColourPaletteInfo().runs;
+}
+
+/**
+ * Get the run a palette colour is part of.
+ * @param index Palette index of a colour which can be picked.
+ * @return The run; a run of length 0 if the colour cannot be picked.
+ */
+CustomColourRun GetCustomColourRun(uint8_t index)
+{
+	const CustomColourPaletteInfo &info = GetCustomColourPaletteInfo();
+	if (info.run_of[index] == 0xFF) return { index, 0 };
+	return info.runs[info.run_of[index]];
+}
+
+/**
+ * Get the custom colour of a palette colour.
+ * @param index Palette index.
+ * @return The custom colour.
+ */
+CustomColour GetPaletteCustomColour(uint8_t index)
+{
+	const Colour c = GetDefaultPaletteColour(index);
+	return MakeCustomColour(c.r, c.g, c.b);
+}
+
+/**
+ * Get the palette index of a custom colour.
+ * @param colour The custom colour.
+ * @return The palette index, or -1 if the colour is not one of the palette colours which can be picked.
+ */
+int GetCustomColourPaletteIndex(CustomColour colour)
+{
+	const CustomColourPaletteInfo &info = GetCustomColourPaletteInfo();
+	auto it = info.index_of.find(colour);
+	return it == info.index_of.end() ? -1 : it->second;
+}
+
+/**
+ * Check whether a value may be used as custom colour of a livery: no custom colour, or one of the palette colours.
+ * @param colour The value.
+ * @return True iff the value may be used.
+ */
+bool IsUsableCustomColour(CustomColour colour)
+{
+	return colour == CUSTOM_COLOUR_NONE || GetCustomColourPaletteIndex(colour) >= 0;
+}
+
+/**
+ * Get the palette colour which is closest to any RGB colour.
+ * Only integer arithmetic on the default palette is used, so the result is identical on all clients.
+ * @param colour The colour.
+ * @return The closest custom colour which can be picked.
+ */
+CustomColour GetNearestPaletteCustomColour(CustomColour colour)
+{
+	colour = (colour & CUSTOM_COLOUR_MASK) | (1U << CUSTOM_COLOUR_VALID_BIT);
+	CustomColour best = CUSTOM_COLOUR_NONE;
+	uint32_t best_distance = UINT32_MAX;
+	for (uint8_t index : GetCustomColourPaletteIndices()) {
+		const CustomColour candidate = GetPaletteCustomColour(index);
+		const uint32_t distance = GetCustomColourDistance(colour, candidate);
+		if (distance < best_distance) {
+			best = candidate;
+			best_distance = distance;
+		}
+	}
+	return best;
+}
+
+/**
+ * Pick a palette colour which nobody uses yet.
+ * Colours which look good are preferred: those of a run which is long enough to shade vehicles with, and which are not
+ * nearly black. Among those, colours whose nearest preset colour is not in use either are preferred.
+ * Only integer arithmetic is used, so the result is identical on all clients.
+ * @param seed Random seed which chooses among the candidates.
+ * @param used Custom colours which are in use.
+ * @param used_presets Preset colours which are in use.
+ * @return The picked colour.
+ */
+CustomColour PickUnusedCustomColour(uint32_t seed, std::span<const CustomColour> used, std::span<const Colours> used_presets)
+{
+	std::vector<CustomColour> unused_preset, good, unused, all;
+	for (uint8_t index : GetCustomColourPaletteIndices()) {
+		const CustomColour colour = GetPaletteCustomColour(index);
+		all.push_back(colour);
+		if (std::ranges::find(used, colour) != used.end()) continue;
+		unused.push_back(colour);
+
+		const uint8_t brightness = std::max({ GetCustomColourRed(colour), GetCustomColourGreen(colour), GetCustomColourBlue(colour) });
+		if (GetCustomColourRun(index).length < CUSTOM_COLOUR_SHADING_RUN_LENGTH || brightness < 96) continue;
+		good.push_back(colour);
+
+		if (std::ranges::find(used_presets, GetNearestPresetColour(colour)) == used_presets.end()) unused_preset.push_back(colour);
+	}
+
+	for (const auto *candidates : { &unused_preset, &good, &unused, &all }) {
+		if (!candidates->empty()) return (*candidates)[seed % candidates->size()];
+	}
+	NOT_REACHED();
+}
+
+/**
+ * Check whether a custom colour is the main colour of a company, i.e. the primary colour of its default livery.
+ * @param colour The custom colour.
+ * @param except Company to ignore.
+ * @return True iff another company uses the colour as its main colour.
+ */
+bool IsCompanyCustomColourInUse(CustomColour colour, CompanyID except)
+{
+	if (!IsCustomColour(colour)) return false;
+	for (const Company *c : Company::Iterate()) {
+		if (c->index != except && c->livery[LiveryScheme::Default].custom1 == colour) return true;
+	}
+	return false;
+}
+
+/**
+ * Replace all custom colours of companies and groups which are not palette colours by palette colours nobody uses.
+ * Games saved before custom colours were limited to the palette hold any RGB value. Within a company each old colour is
+ * replaced by the same new colour everywhere, so liveries which shared a colour still do.
+ * The choice only depends on the saved game, so it is identical on all clients.
+ */
+void ConvertCustomColoursToPalette()
+{
+	std::vector<CustomColour> used;
+	std::vector<Colours> used_presets;
+	auto collect = [&](const Livery &livery) {
+		for (CustomColour custom : { livery.custom1, livery.custom2 }) {
+			if (IsCustomColour(custom) && IsUsableCustomColour(custom)) used.push_back(custom);
+		}
+	};
+	for (const Company *c : Company::Iterate()) {
+		for (const Livery &livery : c->livery) collect(livery);
+		used_presets.push_back(c->livery[LiveryScheme::Default].colour1);
+	}
+	for (const Group *g : Group::Iterate()) collect(g->livery);
+
+	bool changed = false;
+	for (Company *c : Company::Iterate()) {
+		std::map<CustomColour, CustomColour> replacements;
+		auto convert = [&](Colours &colour, CustomColour &custom) {
+			if (!IsCustomColour(custom) || IsUsableCustomColour(custom)) return;
+			auto it = replacements.find(custom);
+			if (it == replacements.end()) {
+				/* Mix the company and the old colour into the seed, there is no need for more than that. */
+				const uint32_t seed = (custom * 2654435761U) ^ (c->index.base() * 40503U + 0x9E3779B9U);
+				const CustomColour replacement = PickUnusedCustomColour(seed >> 8, used, used_presets);
+				used.push_back(replacement);
+				it = replacements.emplace(custom, replacement).first;
+			}
+			custom = it->second;
+			colour = GetNearestPresetColour(custom);
+			changed = true;
+		};
+		auto convert_livery = [&](Livery &livery) {
+			convert(livery.colour1, livery.custom1);
+			convert(livery.colour2, livery.custom2);
+		};
+
+		/* The default livery first, so the main colour of the company gets the first choice. */
+		convert_livery(c->livery[LiveryScheme::Default]);
+		for (Livery &livery : c->livery) convert_livery(livery);
+		for (Group *g : Group::Iterate()) {
+			if (g->owner == c->index) convert_livery(g->livery);
+		}
+
+		if (IsCustomColour(c->livery[LiveryScheme::Default].custom1)) {
+			c->colour = c->livery[LiveryScheme::Default].colour1;
+			_company_colours[c->index] = c->colour;
+		}
+	}
+
+	if (changed) {
+		ResetVehicleColourMap();
+		InvalidateTemplateReplacementImages();
+	}
+}
 
 /**
  * Get the eight shade palette ramp of a custom colour.
@@ -163,15 +451,28 @@ static std::array<uint8_t, to_underlying(Shade::End)> GetCustomColourRamp(Custom
 	static constexpr std::array<uint, to_underlying(Shade::End)> whiten = { 0, 0, 0, 0, 0, 20, 50, 100 };
 
 	std::array<uint8_t, to_underlying(Shade::End)> ramp{};
-	const uint rgb[3] = { GetCustomColourRed(colour), GetCustomColourGreen(colour), GetCustomColourBlue(colour) };
-	for (uint shade = 0; shade < ramp.size(); shade++) {
-		uint out[3];
-		for (uint i = 0; i < 3; i++) {
-			uint v = std::min<uint>(255, rgb[i] * scale[shade] / 256);
-			v += (255 - v) * whiten[shade] / 256;
-			out[i] = v;
+	const int index = GetCustomColourPaletteIndex(colour);
+	const CustomColourRun run = index >= 0 ? GetCustomColourRun(static_cast<uint8_t>(index)) : CustomColourRun{};
+	if (run.length >= CUSTOM_COLOUR_SHADING_RUN_LENGTH) {
+		/* A colour of a long enough run of the palette is shaded with its neighbours in that run, as the run is drawn
+		 * for exactly that. Near the end of a run there are fewer darker or lighter colours, the last one is repeated. */
+		for (uint shade = 0; shade < ramp.size(); shade++) {
+			const int offset = static_cast<int>(shade) - to_underlying(Shade::Light);
+			ramp[shade] = static_cast<uint8_t>(Clamp(index + offset, run.start, run.start + run.length - 1));
 		}
-		ramp[shade] = GetNearestColourIndex(out[0], out[1], out[2]);
+	} else {
+		const uint rgb[3] = { GetCustomColourRed(colour), GetCustomColourGreen(colour), GetCustomColourBlue(colour) };
+		for (uint shade = 0; shade < ramp.size(); shade++) {
+			uint out[3];
+			for (uint i = 0; i < 3; i++) {
+				uint v = std::min<uint>(255, rgb[i] * scale[shade] / 256);
+				v += (255 - v) * whiten[shade] / 256;
+				out[i] = v;
+			}
+			ramp[shade] = GetNearestColourIndex(out[0], out[1], out[2]);
+		}
+		/* The colour itself is shown exactly. */
+		if (index >= 0) ramp[to_underlying(Shade::Light)] = static_cast<uint8_t>(index);
 	}
 
 	_custom_colour_ramps.emplace(colour, ramp);
@@ -197,6 +498,8 @@ void ResetCustomColourPalettes()
 	_custom_colour_ramps.clear();
 	_custom_colour_palettes.clear();
 	_custom_colour_palette_base = 0;
+	/* The sprite cache no longer refers to the tables. */
+	for (auto &tables : _custom_colour_palette_tables) tables.reset();
 }
 
 /**
@@ -217,16 +520,22 @@ PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomCol
 
 	if (_custom_colour_palette_base == 0) _custom_colour_palette_base = GetMaxSpriteID();
 	if (_custom_colour_palettes.size() >= MAX_CUSTOM_COLOUR_PALETTES) {
-		/* Too many different palettes, start again. Cached vehicle palettes have to be recalculated. */
+		/* Too many different palettes, start again. Everything which remembers a generated palette has to ask for it again,
+		 * as the palette IDs are handed out again for other colours. */
 		_custom_colour_palettes.clear();
 		ResetVehicleColourMap();
+		InvalidateTemplateReplacementImages();
 		MarkWholeScreenDirty();
+		_custom_colour_palette_tables_current ^= 1;
+		_custom_colour_palette_flushes++;
 	}
 
 	const SpriteID id = _custom_colour_palette_base + static_cast<SpriteID>(_custom_colour_palettes.size());
 	if (id >= MAX_PALETTES) return base;
 
-	std::array<uint8_t, 256> remap;
+	auto &tables = _custom_colour_palette_tables[_custom_colour_palette_tables_current];
+	if (tables == nullptr) tables = std::make_unique<CustomColourPaletteTables>();
+	std::array<uint8_t, 256> &remap = (*tables)[_custom_colour_palettes.size()];
 	const uint8_t *src = GetNonSprite(GB(base, 0, PALETTE_WIDTH), SpriteType::Recolour);
 	std::copy_n(src, remap.size(), remap.begin());
 
@@ -239,7 +548,7 @@ PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomCol
 		std::copy(ramp.begin(), ramp.end(), remap.begin() + SECONDARY_CC_START);
 	}
 
-	SetGeneratedRecolourSprite(id, remap);
+	SetGeneratedRecolourSprite(id, remap.data());
 	_custom_colour_palettes.emplace(key, id);
 	return id;
 }
@@ -284,3 +593,74 @@ PixelColour GetCompanyColourGradient(CompanyID company, Shade shade)
 	if (c == nullptr) return GetColourGradient(Colours::White, shade);
 	return GetLiveryColourGradient(c->livery[LiveryScheme::Default], true, shade);
 }
+
+/** Text in the chat box is on a dark background: the brightest colour channel has to be at least this to be readable. */
+static constexpr uint8_t MIN_CHAT_TEXT_BRIGHTNESS = 128;
+
+/**
+ * Get the colour for the text of a company in the chat box.
+ * For a custom company colour this is the custom colour itself, or the first lighter shade of it which is readable on
+ * the dark chat box: a lighter colour of its palette run, or else of its shades. When none is bright enough the lightest
+ * shade is used. Unlike #GetDrawStringCompanyColour this is not necessarily a preset colour, so it may neither be used
+ * for the console nor be sent to other clients or admins.
+ * @param company The company.
+ * @return The text colour.
+ */
+ExtendedTextColour GetCompanyChatTextColour(CompanyID company)
+{
+	const Company *c = Company::GetIfValid(company);
+	if (c == nullptr) return ExtendedTextColour{GetColourGradient(Colours::White, Shade::Normal)};
+
+	const CustomColour custom = c->livery[LiveryScheme::Default].custom1;
+	if (IsCustomColour(custom)) {
+		/* A dark colour of a palette run: go up the run, which is the same colour getting lighter, until it is readable. */
+		const int index = GetCustomColourPaletteIndex(custom);
+		if (index >= 0) {
+			const CustomColourRun run = GetCustomColourRun(static_cast<uint8_t>(index));
+			const uint last = run.start + run.length - 1;
+			if (GetColourBrightness(_cur_palette.palette[last]) >= MIN_CHAT_TEXT_BRIGHTNESS) {
+				uint i = index;
+				while (i < last && GetColourBrightness(_cur_palette.palette[i]) < MIN_CHAT_TEXT_BRIGHTNESS) i++;
+				return ExtendedTextColour{PixelColour{static_cast<uint8_t>(i)}};
+			}
+		}
+
+		/* Shade::Light is the custom colour itself. */
+		PixelColour pc{};
+		for (uint shade = to_underlying(Shade::Light); shade < to_underlying(Shade::End); shade++) {
+			pc = GetCustomColourGradient(custom, static_cast<Shade>(shade));
+			if (GetColourBrightness(_cur_palette.palette[pc.p]) >= MIN_CHAT_TEXT_BRIGHTNESS) break;
+		}
+		return ExtendedTextColour{pc};
+	}
+	return ExtendedTextColour{GetColourGradient(c->colour, Shade::Normal)};
+}
+
+/** Bytes of memory used for the recolour tables of generated palettes. */
+static size_t GetCustomColourPaletteTableBytes()
+{
+	size_t bytes = 0;
+	for (const auto &tables : _custom_colour_palette_tables) {
+		if (tables != nullptr) bytes += sizeof(CustomColourPaletteTables);
+	}
+	return bytes;
+}
+
+/**
+ * List the colours of the default livery of every company for the debug bridge.
+ * @return "company:colour1:colour2:custom1:custom2;" for each company.
+ */
+static std::string DumpCompanyCustomColours()
+{
+	std::string out;
+	for (const Company *c : Company::Iterate()) {
+		const Livery &l = c->livery[LiveryScheme::Default];
+		out += fmt::format("{}:{}:{}:{}:{};", c->index.base(), to_underlying(l.colour1), to_underlying(l.colour2), l.custom1, l.custom2);
+	}
+	return out;
+}
+
+DEBUG_BRIDGE_WATCH("custom_colour.company_colours", DumpCompanyCustomColours());
+DEBUG_BRIDGE_WATCH("custom_colour.palettes", _custom_colour_palettes.size());
+DEBUG_BRIDGE_WATCH("custom_colour.palette_flushes", _custom_colour_palette_flushes);
+DEBUG_BRIDGE_WATCH("custom_colour.palette_table_bytes", GetCustomColourPaletteTableBytes());

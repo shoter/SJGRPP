@@ -16,11 +16,33 @@
 #include "palette_func.h"
 
 struct Livery;
+struct CompanyProperties;
 
 CustomColour GetPresetColourRGB(Colours colour);
 Colours GetNearestPresetColour(CustomColour colour);
-CustomColour GenerateDistinctCustomColour(uint32_t seed);
 uint32_t GetCustomColourDistance(CustomColour a, CustomColour b);
+bool SanitiseLiveryCustomColours(Livery &livery);
+
+/** A run of palette colours which goes from a dark to a light shade of one colour. */
+struct CustomColourRun {
+	uint8_t start;  ///< Palette index of the darkest colour of the run.
+	uint8_t length; ///< Number of colours in the run.
+};
+
+/** Number of shades a run needs to shade a company colour with it. */
+static constexpr uint8_t CUSTOM_COLOUR_SHADING_RUN_LENGTH = 8;
+
+std::span<const uint8_t> GetCustomColourPaletteIndices();
+std::span<const CustomColourRun> GetCustomColourRuns();
+CustomColourRun GetCustomColourRun(uint8_t index);
+CustomColour GetPaletteCustomColour(uint8_t index);
+int GetCustomColourPaletteIndex(CustomColour colour);
+bool IsUsableCustomColour(CustomColour colour);
+CustomColour GetNearestPaletteCustomColour(CustomColour colour);
+CustomColour PickUnusedCustomColour(uint32_t seed, std::span<const CustomColour> used, std::span<const Colours> used_presets);
+void ConvertCustomColoursToPalette();
+bool IsCompanyCustomColourInUse(CustomColour colour, CompanyID except);
+void SanitiseCompanyCustomColours(CompanyProperties &c);
 
 PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomColour secondary);
 PixelColour GetCustomColourGradient(CustomColour colour, Shade shade);
@@ -29,5 +51,6 @@ void ResetCustomColourPalettes();
 PaletteID GetLiveryPalette(const Livery &livery, bool twocc, PaletteID base = 0);
 PixelColour GetLiveryColourGradient(const Livery &livery, bool primary, Shade shade);
 PixelColour GetCompanyColourGradient(CompanyID company, Shade shade);
+ExtendedTextColour GetCompanyChatTextColour(CompanyID company);
 
 #endif /* CUSTOM_COLOUR_H */
