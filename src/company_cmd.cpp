@@ -191,8 +191,11 @@ void SetLocalCompany(CompanyID new_company)
  */
 ExtendedTextColour GetDrawStringCompanyColour(CompanyID company)
 {
-	if (!Company::IsValidID(company)) return ExtendedTextColour{GetColourGradient(Colours::White, Shade::Normal)};
-	return ExtendedTextColour{GetCompanyColourGradient(company, Shade::Normal)};
+	const Company *c = Company::GetIfValid(company);
+	if (c == nullptr) return ExtendedTextColour{GetColourGradient(Colours::White, Shade::Normal)};
+	/* Text is always drawn in a preset colour: the console and the network protocol accept nothing else, and a custom
+	 * colour is not necessarily readable as text. For a custom company colour this is its nearest preset colour. */
+	return ExtendedTextColour{GetColourGradient(c->colour, Shade::Normal)};
 }
 
 /**

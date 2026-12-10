@@ -9,6 +9,7 @@
 
 #include "../stdafx.h"
 #include "../company_func.h"
+#include "../custom_colour.h"
 #include "../company_manager_face.h"
 #include "../fios.h"
 #include "../load_check.h"
@@ -641,6 +642,7 @@ static void Load_PLYR()
 		if (!SlIsTableChunk()) {
 			helper.Load_PLYR_common(c, cprops);
 		}
+		SanitiseCompanyCustomColours(*c);
 		_company_colours[CompanyID(index)] = (Colours)c->colour;
 
 		/* settings moved from game settings to company settings */

@@ -13,6 +13,7 @@
 #include "compat/company_sl_compat.h"
 
 #include "../company_func.h"
+#include "../custom_colour.h"
 #include "../company_manager_face.h"
 #include "../fios.h"
 #include "../load_check.h"
@@ -428,6 +429,7 @@ struct PLYRChunkHandler : ChunkHandler {
 			Company *c = Company::CreateAtIndex(CompanyID(index));
 			SetDefaultCompanySettings(c->index);
 			SlObject((CompanyProperties *)c, slt);
+			SanitiseCompanyCustomColours(*c);
 			_company_colours[CompanyID(index)] = c->colour;
 		}
 	}

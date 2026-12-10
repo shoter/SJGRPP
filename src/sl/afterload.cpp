@@ -22,6 +22,7 @@
 #include "../industry.h"
 #include "../clear_map.h"
 #include "../vehicle_func.h"
+#include "../tbtr_template_vehicle_func.h"
 #include "../string_func.h"
 #include "../strings_func.h"
 #include "../window_func.h"
@@ -4823,6 +4824,9 @@ void ReloadNewGRFData()
 
 	/* reload grf data */
 	GfxLoadSprites();
+	/* The generated palettes of custom company colours are gone, so nothing may keep using their IDs. */
+	ResetVehicleColourMap();
+	InvalidateTemplateReplacementImages();
 	RecomputePrices();
 	LoadStringWidthTable();
 	/* reload vehicles */

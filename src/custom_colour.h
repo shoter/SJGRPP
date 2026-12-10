@@ -16,11 +16,14 @@
 #include "palette_func.h"
 
 struct Livery;
+struct CompanyProperties;
 
 CustomColour GetPresetColourRGB(Colours colour);
 Colours GetNearestPresetColour(CustomColour colour);
 CustomColour GenerateDistinctCustomColour(uint32_t seed);
 uint32_t GetCustomColourDistance(CustomColour a, CustomColour b);
+bool SanitiseLiveryCustomColours(Livery &livery);
+void SanitiseCompanyCustomColours(CompanyProperties &c);
 
 PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomColour secondary);
 PixelColour GetCustomColourGradient(CustomColour colour, Shade shade);

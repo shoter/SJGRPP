@@ -21,6 +21,7 @@
 #include "vehicle_func.h"
 #include "window_func.h"
 #include "gfx_func.h"
+#include "tbtr_template_vehicle_func.h"
 #include "table/sprites.h"
 
 #include <map>
@@ -93,6 +94,62 @@ Colours GetNearestPresetColour(CustomColour colour)
 		}
 	}
 	return best;
+}
+
+/**
+ * Make one colour of a livery something which the livery commands could have set.
+ * @param colour The preset colour, which has to be the nearest preset of a custom colour.
+ * @param custom The custom colour.
+ * @return True iff anything was changed.
+ */
+static bool SanitiseCustomColour(Colours &colour, CustomColour &custom)
+{
+	bool changed = false;
+	if (!IsCustomColour(custom)) {
+		/* Without the "in use" bit the value is not a colour at all, so the preset colour is what is shown. */
+		if (custom != CUSTOM_COLOUR_NONE) {
+			custom = CUSTOM_COLOUR_NONE;
+			changed = true;
+		}
+		return changed;
+	}
+
+	if ((custom & ~CUSTOM_COLOUR_MASK) != 0) {
+		custom &= CUSTOM_COLOUR_MASK;
+		changed = true;
+	}
+	const Colours nearest = GetNearestPresetColour(custom);
+	if (colour != nearest) {
+		colour = nearest;
+		changed = true;
+	}
+	return changed;
+}
+
+/**
+ * Clean up the custom colours of a livery which comes from an untrusted source, i.e. a savegame.
+ * Afterwards the livery holds only values which the livery commands could have set:
+ * each custom colour is either #CUSTOM_COLOUR_NONE or a valid custom colour with its nearest preset colour next to it.
+ * Only integer arithmetic on the livery itself is used, so the result is identical on all clients.
+ * @param livery The livery to clean up.
+ * @return True iff anything was changed.
+ */
+bool SanitiseLiveryCustomColours(Livery &livery)
+{
+	const bool changed1 = SanitiseCustomColour(livery.colour1, livery.custom1);
+	const bool changed2 = SanitiseCustomColour(livery.colour2, livery.custom2);
+	return changed1 || changed2;
+}
+
+/**
+ * Clean up the custom colours of the liveries of a just loaded company, as a savegame is not a trusted source.
+ * @param c The company.
+ */
+void SanitiseCompanyCustomColours(CompanyProperties &c)
+{
+	for (Livery &livery : c.livery) SanitiseLiveryCustomColours(livery);
+	/* The company colour is the preset colour of the default livery, as CmdSetCompanyColour keeps it. */
+	if (IsCustomColour(c.livery[LiveryScheme::Default].custom1)) c.colour = c.livery[LiveryScheme::Default].colour1;
 }
 
 /**
@@ -217,9 +274,11 @@ PaletteID GetCustomColourPalette(PaletteID base, CustomColour primary, CustomCol
 
 	if (_custom_colour_palette_base == 0) _custom_colour_palette_base = GetMaxSpriteID();
 	if (_custom_colour_palettes.size() >= MAX_CUSTOM_COLOUR_PALETTES) {
-		/* Too many different palettes, start again. Cached vehicle palettes have to be recalculated. */
+		/* Too many different palettes, start again. Everything which remembers a generated palette has to ask for it again,
+		 * as the palette IDs are handed out again for other colours. */
 		_custom_colour_palettes.clear();
 		ResetVehicleColourMap();
+		InvalidateTemplateReplacementImages();
 		MarkWholeScreenDirty();
 	}
 
