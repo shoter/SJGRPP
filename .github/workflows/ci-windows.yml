@@ -42,7 +42,8 @@ jobs:
         echo "::endgroup::"
 
         echo "::group::Unpack OpenGFX"
-        unzip opengfx-all.zip
+        # Not every image of the Windows runner has unzip.
+        powershell -NoProfile -Command "Expand-Archive -Path opengfx-all.zip -DestinationPath . -Force"
         echo "::endgroup::"
 
         rm -f opengfx-all.zip
