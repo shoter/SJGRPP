@@ -114,6 +114,17 @@ const uint8_t PALETTE_INDEX_START = 1; ///< Palette index of start of defined pa
 const uint8_t PALETTE_INDEX_END = 215; ///< Palette index of end of defined palette.
 
 /**
+ * Get a colour of the default palette, i.e. the palette without any animation applied.
+ * This is the same in every game on every computer, so it may be used by game logic.
+ * @param index Palette index.
+ * @return The colour.
+ */
+Colour GetDefaultPaletteColour(uint8_t index)
+{
+	return _palette.palette[index];
+}
+
+/**
  * Find nearest colour palette index for a 32bpp pixel.
  * @param r Red component.
  * @param g Green component.

@@ -8,6 +8,7 @@
 /** @file script_company.cpp Implementation of ScriptCompany. */
 
 #include "../../stdafx.h"
+#include "../../custom_colour.h"
 #include "script_company.hpp"
 #include "script_error.hpp"
 #include "script_companymode.hpp"
@@ -409,14 +410,14 @@
 {
 	EnforceCompanyModeValid(false);
 	EnforcePrecondition(false, rgb >= 0 && rgb <= 0xFFFFFF);
-	return ScriptObject::Command<Commands::SetCompanyColour>::Do((::LiveryScheme)scheme, true, ::Colours::Begin, MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8)));
+	return ScriptObject::Command<Commands::SetCompanyColour>::Do((::LiveryScheme)scheme, true, ::Colours::Begin, GetNearestPaletteCustomColour(MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8))));
 }
 
 /* static */ bool ScriptCompany::SetSecondaryLiveryCustomColour(LiveryScheme scheme, SQInteger rgb)
 {
 	EnforceCompanyModeValid(false);
 	EnforcePrecondition(false, rgb >= 0 && rgb <= 0xFFFFFF);
-	return ScriptObject::Command<Commands::SetCompanyColour>::Do((::LiveryScheme)scheme, false, ::Colours::Begin, MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8)));
+	return ScriptObject::Command<Commands::SetCompanyColour>::Do((::LiveryScheme)scheme, false, ::Colours::Begin, GetNearestPaletteCustomColour(MakeCustomColour(GB(rgb, 16, 8), GB(rgb, 8, 8), GB(rgb, 0, 8))));
 }
 
 /* static */ SQInteger ScriptCompany::GetPrimaryLiveryCustomColour(ScriptCompany::LiveryScheme scheme)

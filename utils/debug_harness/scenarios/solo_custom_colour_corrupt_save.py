@@ -1,14 +1,15 @@
 """
-Custom (RGB) colours from a damaged savegame. The colour commands only accept CUSTOM_COLOUR_NONE or bit 24 plus an RGB
-value, and always store the nearest preset colour next to a custom colour; loading a savegame reads both fields as they
-are. This scenario saves a game uncompressed (savegame_format "none"), patches the custom colour fields of the company's
+Custom colours from a damaged or an old savegame. The colour commands only accept CUSTOM_COLOUR_NONE or bit 24 plus
+the RGB value of a colour of the game's palette, and always store the nearest preset colour next to a custom colour;
+loading a savegame reads both fields as they are. Games saved before custom colours were limited to the palette hold
+any RGB value: such a colour is replaced by a palette colour which is not in use, the same one on every load. This scenario saves a game uncompressed (savegame_format "none"), patches the custom colour fields of the company's
 default livery and of a group livery to values no command can produce, loads each patched save, lets the game run while
 the company, livery and graph windows draw the colours, saves again and reads the stored state back from that save.
 
 Every case must leave the game running without crash files, and the colours it ends up with must be ones a command
-could have produced: a valid custom colour (CUSTOM_COLOUR_NONE or bit 24 + RGB) with the nearest preset colour next to
-it. Controls: the unpatched save and a save patched to another valid custom colour load and show that colour, which
-proves that the patching hits the right bytes.
+could have produced: CUSTOM_COLOUR_NONE or a palette colour (bit 24 + RGB) with the nearest preset colour next to it.
+Controls: the unpatched save and a save patched to another palette colour load and show that colour, which proves that
+the patching hits the right bytes and that palette colours are kept as they are.
 """
 
 import sys
@@ -16,13 +17,15 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import DEFAULT_LIVERY, SMALL_MAP, check_alive, crash_summary, custom_colour, widget  # noqa: E402
+from custom_colour import (DEFAULT_LIVERY, PALETTE, PICKABLE, SMALL_MAP, check_alive, crash_summary, custom_colour,  # noqa: E402
+                           palette_colour, widget)
 
-# Recognisable colours, so the fields are easy to find in the uncompressed save (values are stored big-endian).
-COMPANY_PRIMARY = custom_colour(0xAB, 0xCD, 0xEF)
-COMPANY_SECONDARY = custom_colour(0xFE, 0xDC, 0xBA)
-GROUP_PRIMARY = custom_colour(0x12, 0x34, 0x56)
-GROUP_SECONDARY = custom_colour(0x65, 0x43, 0x21)
+# Four different palette colours; the fields are found in the uncompressed save by their values (stored big-endian).
+COMPANY_PRIMARY = palette_colour(42)
+COMPANY_SECONDARY = palette_colour(100)
+GROUP_PRIMARY = palette_colour(150)
+GROUP_SECONDARY = palette_colour(180)
+PICKABLE_RGB = {PALETTE[i] for i in PICKABLE}
 
 VALID_BIT = 1 << 24
 OBJECT_HQ = 4  # src/object_type.h
@@ -80,6 +83,8 @@ def sane(colour: int, custom: int) -> str:
         if not is_custom(custom):
             return f"custom value 0x{custom:08X} is neither CUSTOM_COLOUR_NONE nor a custom colour (bit 24 clear)"
         return f"custom value 0x{custom:08X} has bits above bit 24 set"
+    if is_custom(custom) and rgb(custom) not in PICKABLE_RGB:
+        return f"custom #{custom & 0xFFFFFF:06X} is not a colour of the palette"
     if is_custom(custom) and colour != nearest_preset(custom):
         return (f"preset colour {COLOUR_NAMES[colour]} is not the nearest preset ({COLOUR_NAMES[nearest_preset(custom)]}) "
                 f"of custom #{custom & 0xFFFFFF:06X}")
@@ -141,20 +146,27 @@ def wait_file(path: Path, timeout: float = 60.0) -> bytes:
 # the colour commands do.
 CASES = [
     ("control_unpatched", "company", None, None, None),
-    ("control_valid_custom", "company", "custom1", custom_colour(0x33, 0xCC, 0x66), "nearest"),
+    ("control_valid_custom", "company", "custom1", palette_colour(60), "nearest"),
+    # Colours of a game saved before custom colours were limited to the palette. The second load of the same save has
+    # to give the same replacement colours.
+    ("primary_not_palette", "company", "custom1", custom_colour(0xAB, 0xCD, 0xEF), "nearest"),
+    ("primary_not_palette_again", "company", "custom1", custom_colour(0xAB, 0xCD, 0xEF), "nearest"),
+    ("secondary_not_palette", "company", "custom2", custom_colour(0x00, 0x00, 0x00), "nearest"),
+    ("group_not_palette", "group", "custom1", custom_colour(0x12, 0x34, 0x56), "nearest"),
+    ("group_not_palette_again", "group", "custom1", custom_colour(0x12, 0x34, 0x56), "nearest"),
     ("primary_bit24_clear", "company", "custom1", 0x00ABCDEF, None),
     ("primary_high_bits", "company", "custom1", 0xFFABCDEF, None),
     ("primary_bit31_only_rgb", "company", "custom1", 0x81ABCDEF, None),
     ("primary_high_bit_no_rgb", "company", "custom1", 0x80000000, None),
     ("primary_all_ones", "company", "custom1", 0xFFFFFFFF, None),
-    ("primary_preset_mismatch", "company", "custom1", custom_colour(0xFF, 0x00, 0x00), None),
+    ("primary_preset_mismatch", "company", "custom1", palette_colour(183), None),
     ("secondary_bit24_clear", "company", "custom2", 0x00FEDCBA, None),
     ("secondary_high_bits", "company", "custom2", 0xFEFEDCBA | VALID_BIT, None),
     ("group_bit24_clear", "group", "custom1", 0x00123456, None),
     ("group_high_bits", "group", "custom1", 0xFF123456, None),
     ("group_secondary_all_ones", "group", "custom2", 0xFFFFFFFF, None),
 ]
-SCREENSHOT_CASES = {"control_valid_custom", "primary_high_bits", "primary_bit24_clear", "group_high_bits"}
+SCREENSHOT_CASES = {"control_valid_custom", "primary_high_bits", "primary_bit24_clear", "group_high_bits", "primary_not_palette"}
 
 
 def originals(target: str) -> tuple[int, int]:
@@ -261,6 +273,7 @@ def run(ctx):
                   f"{sane(state['colour2'], state['custom2'])}")
 
     failures = []
+    converted = {}
     for name, target, field, value, colour_patch in CASES:
         what = f"[{name}]"
         rec = records[target]
@@ -323,6 +336,19 @@ def run(ctx):
                        + (f": {'; '.join(problems)}" if problems else ""), soft=True)
         if not ok:
             failures.append(f"{what} {'; '.join(problems)}")
+
+        if "_not_palette" in name:
+            # An old RGB colour is replaced by a palette colour, by the same one whenever the save is loaded.
+            now = state[field]
+            used = set(originals("company") + originals("group")) - {originals(target)[0 if field == "custom1" else 1]}
+            ctx.check(is_custom(now) and rgb(now) in PICKABLE_RGB and now != value,
+                      f"{what} #{value & 0xFFFFFF:06X}, which is not in the palette, became the palette colour #{now & 0xFFFFFF:06X}")
+            ctx.check(now not in used, f"{what} the new colour #{now & 0xFFFFFF:06X} is not one of the other colours in use")
+            first = converted.setdefault(name.removesuffix("_again"), now)
+            if name.endswith("_again"):
+                ctx.check_eq(now, first, f"{what} loading the same save again gives the same colour")
+            other = "custom2" if field == "custom1" else "custom1"
+            ctx.check_eq(state[other], patched_state[other], f"{what} the other colour of the livery, a palette colour, is kept")
 
         if name.startswith("control"):
             ctx.check_eq((state["custom1"], state["custom2"]), (patched_state["custom1"], patched_state["custom2"]),

@@ -722,7 +722,12 @@ private:
 		GroupID group = GroupID::Invalid(); ///< Selected group.
 	} sel{}; ///< Current selection.
 	LiveryClass livery_class{};
-	bool custom_colour_all_schemes = false; ///< Whether the custom colour being picked is applied to all visible schemes.
+	/** What the custom colour picker was opened for. A colour which is picked goes there, whatever is selected by then. */
+	struct {
+		LiveryClass livery_class{}; ///< Livery class which was shown.
+		LiverySchemes schemes{}; ///< Schemes to set the colour of.
+		GroupID group = GroupID::Invalid(); ///< Group to set the colour of.
+	} picker_target{};
 	Dimension square{};
 	uint rows = 0;
 	uint line_height = 0;
@@ -1138,7 +1143,9 @@ public:
 			const bool primary = widget == WID_SCL_PRI_COL_DROPDOWN;
 			CustomColour initial = GetLiveryCustomColour(livery, primary);
 			if (!IsCustomColour(initial)) initial = GetPresetColourRGB(primary ? livery.colour1 : livery.colour2);
-			this->custom_colour_all_schemes = _ctrl_pressed;
+			this->picker_target.livery_class = this->livery_class;
+			this->picker_target.schemes = _ctrl_pressed ? this->visible_schemes : this->sel.schemes;
+			this->picker_target.group = this->sel.group;
 
 			/* Offer to remember the colour as starting colour when changing the default livery. */
 			std::optional<bool> starting_colour;
@@ -1149,9 +1156,20 @@ public:
 
 			ShowCustomColourPicker(this, widget, initial, [](Window *w, WidgetID widget, CustomColour colour, bool starting_colour) {
 				SelectCompanyLiveryWindow *lw = static_cast<SelectCompanyLiveryWindow *>(w);
-				lw->ApplyColour(widget, GetNearestPresetColour(colour), colour, lw->custom_colour_all_schemes);
+				/* The colour was picked for the company of this window, not for whichever company is played now. */
+				if (static_cast<CompanyID>(lw->window_number) != _local_company) return;
 
-				if (lw->livery_class < LiveryClass::GroupRail && lw->sel.schemes.Test(LiveryScheme::Default)) {
+				const bool primary = widget == WID_SCL_PRI_COL_DROPDOWN;
+				const auto &target = lw->picker_target;
+				if (target.livery_class < LiveryClass::GroupRail) {
+					for (LiveryScheme scheme : target.schemes) {
+						Command<Commands::SetCompanyColour>::Post(STR_ERROR_CAN_T_CHANGE_COMPANY_COLOUR, scheme, primary, GetNearestPresetColour(colour), colour);
+					}
+				} else if (Group::IsValidID(target.group)) {
+					Command<Commands::SetGroupLivery>::Post(target.group, primary, GetNearestPresetColour(colour), colour);
+				}
+
+				if (target.livery_class < LiveryClass::GroupRail && target.schemes.Test(LiveryScheme::Default)) {
 					CustomColour &setting = (widget == WID_SCL_PRI_COL_DROPDOWN) ? _settings_client.gui.starting_colour_custom : _settings_client.gui.starting_colour_secondary_custom;
 					if (starting_colour) {
 						setting = colour;
@@ -1268,12 +1286,13 @@ void ShowCompanyLiveryWindow(CompanyID company, GroupID group)
 /**
  * Draw a placeholder for a face image that is not available.
  * @param colour The (background) colour of the gradient.
+ * @param custom The custom colour to use instead of \a colour, or #CUSTOM_COLOUR_NONE.
  * @param r Rectangle to fill.
  */
-static void DrawMissingFace(Colours colour, const Rect &r)
+static void DrawMissingFace(Colours colour, CustomColour custom, const Rect &r)
 {
 	Dimension d = GetSpriteSize(SPR_GRADIENT);
-	DrawSprite(SPR_GRADIENT, GetColourPalette(colour), CentreBounds(r.left, r.right, d.width), CentreBounds(r.top, r.bottom, d.height));
+	DrawSprite(SPR_GRADIENT, GetCustomColourPalette(GetColourPalette(colour), custom, CUSTOM_COLOUR_NONE), CentreBounds(r.left, r.right, d.width), CentreBounds(r.top, r.bottom, d.height));
 	DrawStringMultiLine(r, "?", TextColour::White, {AlignmentH::Centre, AlignmentV::Middle}, false, FontSize::Large);
 }
 
@@ -1282,8 +1301,9 @@ static void DrawMissingFace(Colours colour, const Rect &r)
  * @param cmf   the company manager's face
  * @param colour the (background) colour of the gradient
  * @param r      position to draw the face
+ * @param custom the custom colour to use instead of \a colour, or #CUSTOM_COLOUR_NONE
  */
-void DrawCompanyManagerFace(const CompanyManagerFace &cmf, Colours colour, const Rect &r)
+void DrawCompanyManagerFace(const CompanyManagerFace &cmf, Colours colour, const Rect &r, CustomColour custom)
 {
 	/* The face box has the size of the gradient sprite, centred in the drawing rect. */
 	Dimension d = GetScaledSpriteSize(SPR_GRADIENT);
@@ -1294,7 +1314,7 @@ void DrawCompanyManagerFace(const CompanyManagerFace &cmf, Colours colour, const
 	const FaceImageInfo *info = GetCompanyFaceImage(cmf);
 	if (info != nullptr && DrawFaceImage(info->id, box)) return;
 
-	DrawMissingFace(colour, box);
+	DrawMissingFace(colour, custom, box);
 }
 
 /** Nested widget description for the company manager face gallery */
@@ -1534,7 +1554,7 @@ public:
 				const Company *c = Company::Get((CompanyID)this->window_number);
 				CompanyManagerFace face = c->face;
 				face.image = this->selected;
-				DrawCompanyManagerFace(face, c->colour, r);
+				DrawCompanyManagerFace(face, c->colour, r, c->livery[LiveryScheme::Default].custom1);
 				break;
 			}
 
@@ -2438,7 +2458,7 @@ struct CompanyWindow : Window
 		const Company *c = Company::Get((CompanyID)this->window_number);
 		switch (widget) {
 			case WID_C_FACE:
-				DrawCompanyManagerFace(c->face, c->colour, r);
+				DrawCompanyManagerFace(c->face, c->colour, r, c->livery[LiveryScheme::Default].custom1);
 				break;
 
 			case WID_C_FACE_TITLE:
@@ -2788,7 +2808,7 @@ struct BuyCompanyWindow : Window {
 		switch (widget) {
 			case WID_BC_FACE: {
 				const Company *c = Company::Get((CompanyID)this->window_number);
-				DrawCompanyManagerFace(c->face, c->colour, r);
+				DrawCompanyManagerFace(c->face, c->colour, r, c->livery[LiveryScheme::Default].custom1);
 				break;
 			}
 

@@ -18,6 +18,7 @@ extern Palette _cur_palette; ///< Current palette
 void GfxInitPalettes();
 
 uint8_t GetNearestColourIndex(uint8_t r, uint8_t g, uint8_t b);
+Colour GetDefaultPaletteColour(uint8_t index);
 uint8_t GetNearestColourReshadeIndex(uint8_t b);
 
 inline uint8_t GetNearestColourIndex(const Colour colour)

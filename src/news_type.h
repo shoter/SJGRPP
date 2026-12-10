@@ -12,6 +12,7 @@
 
 #include "core/enum_type.hpp"
 #include "company_type.h"
+#include "custom_colour_type.h"
 #include "date_type.h"
 #include "engine_type.h"
 #include "industry_type.h"
@@ -173,6 +174,7 @@ struct CompanyNewsInformation : NewsAllocatedData {
 	StringID title;
 	CompanyManagerFace face; ///< The face of the president
 	Colours colour; ///< The colour related to the company
+	CustomColour custom_colour = CUSTOM_COLOUR_NONE; ///< The custom colour of the company, if it has one
 
 	CompanyNewsInformation(StringID title, const struct Company *c, const struct Company *other = nullptr);
 };

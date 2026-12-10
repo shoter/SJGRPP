@@ -549,7 +549,7 @@ struct NewsWindow : Window {
 					break;
 				}
 				const CompanyNewsInformation *cni = static_cast<const CompanyNewsInformation*>(this->ni->data.get());
-				DrawCompanyManagerFace(cni->face, cni->colour, r);
+				DrawCompanyManagerFace(cni->face, cni->colour, r, cni->custom_colour);
 				GfxFillRect(r, PALETTE_NEWSPAPER, FillRectMode::Recolour);
 				break;
 			}

@@ -278,7 +278,7 @@ public:
 	/**
 	 * Set a custom (RGB) primary colour for a group.
 	 * @param group_id The group id to set the colour of.
-	 * @param rgb Colour to set, as 0xRRGGBB.
+	 * @param rgb Colour to set, as 0xRRGGBB. Custom colours are colours of the game's palette: the palette colour closest to this value is used.
 	 * @pre IsValidGroup(group_id).
 	 * @pre rgb >= 0 && rgb <= 0xFFFFFF.
 	 * @game @pre ScriptCompanyMode::IsValid().
@@ -289,7 +289,7 @@ public:
 	/**
 	 * Set a custom (RGB) secondary colour for a group.
 	 * @param group_id The group id to set the colour of.
-	 * @param rgb Colour to set, as 0xRRGGBB.
+	 * @param rgb Colour to set, as 0xRRGGBB. Custom colours are colours of the game's palette: the palette colour closest to this value is used.
 	 * @pre IsValidGroup(group_id).
 	 * @pre rgb >= 0 && rgb <= 0xFFFFFF.
 	 * @game @pre ScriptCompanyMode::IsValid().

@@ -23,7 +23,7 @@ import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import (BLACK, DEFAULT_LIVERY, SMALL_MAP, SPECTATOR, WHITE, check_alive, company_of, custom_colour,  # noqa: E402
+from custom_colour import (BLACK, DEFAULT_LIVERY, SMALL_MAP, SPECTATOR, WHITE, check_alive, company_of, nearest_palette_colour,  # noqa: E402
                            open_company_window, widget)
 from mp import Cluster  # noqa: E402
 from ottd import Instance  # noqa: E402
@@ -38,12 +38,12 @@ PRIMARY, SECONDARY = 1, 2  # Livery::Flags
 ROAD = 1  # VehicleType::Road
 INVALID_GROUP = 0xFFFF
 
-MAGENTA = custom_colour(255, 0, 255)
-LIME = custom_colour(0, 255, 0)
-SKY = custom_colour(0x20, 0xC0, 0xF0)
-RUST = custom_colour(0x80, 0x40, 0x00)
-NAVY = custom_colour(0x11, 0x22, 0x33)
-PASTEL = custom_colour(0xAB, 0xCD, 0xEF)
+MAGENTA = nearest_palette_colour(255, 0, 255)
+LIME = nearest_palette_colour(0, 255, 0)
+SKY = nearest_palette_colour(0x20, 0xC0, 0xF0)
+RUST = nearest_palette_colour(0x80, 0x40, 0x00)
+NAVY = nearest_palette_colour(0x11, 0x22, 0x33)
+PASTEL = nearest_palette_colour(0xAB, 0xCD, 0xEF)
 RUN_TICKS = 300
 
 # ---- custom colour model (port of custom_colour.cpp, to know the preset colour the game must store) ----

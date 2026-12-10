@@ -14,17 +14,7 @@
 enum CustomColourPickerWidgets : WidgetID {
 	WID_CCP_CAPTION,        ///< Caption of the window.
 	WID_CCP_PREVIEW,        ///< Preview of the colour and its shades.
-	WID_CCP_RED_LABEL,      ///< Label of the red component.
-	WID_CCP_RED,            ///< Slider of the red component.
-	WID_CCP_RED_VALUE,      ///< Value of the red component.
-	WID_CCP_GREEN_LABEL,    ///< Label of the green component.
-	WID_CCP_GREEN,          ///< Slider of the green component.
-	WID_CCP_GREEN_VALUE,    ///< Value of the green component.
-	WID_CCP_BLUE_LABEL,     ///< Label of the blue component.
-	WID_CCP_BLUE,           ///< Slider of the blue component.
-	WID_CCP_BLUE_VALUE,     ///< Value of the blue component.
-	WID_CCP_HEX,            ///< Hexadecimal entry of the colour.
-	WID_CCP_PRESETS,        ///< Preset colours to start from.
+	WID_CCP_GRID,           ///< The palette colours to choose from.
 	WID_CCP_STARTING_SEL,   ///< Selection to show or hide the starting colour toggle.
 	WID_CCP_STARTING,       ///< Toggle to use the colour as starting colour of new companies.
 	WID_CCP_OK,             ///< Apply the colour.

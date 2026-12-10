@@ -175,6 +175,8 @@ void SetLocalCompany(CompanyID new_company)
 	InvalidateWindowClassesData(WindowClass::SignList, -1);
 	InvalidateWindowClassesData(WindowClass::GoalList);
 	InvalidateWindowClassesData(WindowClass::CompanyLivery, -1);
+	/* A colour picked for the previous company is not to be applied to this one. */
+	CloseWindowByClass(WindowClass::CustomColourPicker);
 	ResetVehicleColourMap();
 
 	ClearZoningCaches();
@@ -585,25 +587,17 @@ static std::pair<Colours, CustomColour> GenerateCompanyColour()
 	/* Return the first available colour */
 	if (!colours.empty()) return { colours.front(), CUSTOM_COLOUR_NONE };
 
-	/* There are more companies than preset colours: generate a custom colour which is as different as possible from all others. */
+	/* There are more companies than preset colours: pick a palette colour which no company uses as its main colour. */
 	std::vector<CustomColour> used;
+	std::vector<Colours> used_presets;
 	for (const Company *c : Company::Iterate()) {
 		const Livery &l = c->livery[LiveryScheme::Default];
-		used.push_back(IsCustomColour(l.custom1) ? l.custom1 : GetPresetColourRGB(l.colour1));
+		if (IsCustomColour(l.custom1)) used.push_back(l.custom1);
+		used_presets.push_back(l.colour1);
 	}
 
-	CustomColour best = CUSTOM_COLOUR_NONE;
-	uint32_t best_distance = 0;
-	for (uint i = 0; i < 32; i++) {
-		const CustomColour candidate = GenerateDistinctCustomColour(Random());
-		uint32_t distance = UINT32_MAX;
-		for (CustomColour other : used) distance = std::min(distance, GetCustomColourDistance(candidate, other));
-		if (best == CUSTOM_COLOUR_NONE || distance > best_distance) {
-			best = candidate;
-			best_distance = distance;
-		}
-	}
-	return { GetNearestPresetColour(best), best };
+	const CustomColour custom = PickUnusedCustomColour(Random(), used, used_presets);
+	return { GetNearestPresetColour(custom), custom };
 }
 
 /**
@@ -976,6 +970,7 @@ CompanyNewsInformation::CompanyNewsInformation(StringID title, const Company *c,
 
 	this->title = title;
 	this->colour = c->colour;
+	this->custom_colour = c->livery[LiveryScheme::Default].custom1;
 	this->face = c->face;
 
 }
@@ -1310,12 +1305,15 @@ void UpdateCompanyLiveries(Company *c)
  */
 CommandCost CmdSetCompanyColour(DoCommandFlags flags, LiveryScheme scheme, bool primary, Colours colour, CustomColour custom)
 {
-	if (!IsValidCustomColour(custom)) return CMD_ERROR;
+	if (!IsUsableCustomColour(custom)) return CMD_ERROR;
 	if (IsCustomColour(custom)) colour = GetNearestPresetColour(custom);
 	if (scheme >= LiveryScheme::End || (colour >= Colours::End && colour != Colours::Invalid)) return CMD_ERROR;
 
 	/* Default scheme can't be reset to invalid. */
 	if (scheme == LiveryScheme::Default && colour == Colours::Invalid) return CMD_ERROR;
+
+	/* The main colour of a company is its own: no two companies can have the same custom colour. */
+	if (scheme == LiveryScheme::Default && primary && IsCompanyCustomColourInUse(custom, _current_company)) return CommandCost(STR_ERROR_CUSTOM_COLOUR_IN_USE);
 
 	Company *c = Company::Get(_current_company);
 
@@ -1370,6 +1368,7 @@ CommandCost CmdSetCompanyColour(DoCommandFlags flags, LiveryScheme scheme, bool 
 		ResetVehicleColourMap();
 		InvalidateTemplateReplacementImages();
 		MarkWholeScreenDirty();
+		SetWindowClassesDirty(WindowClass::CustomColourPicker);
 
 		/* All graph related to companies use the company colour. */
 		InvalidateWindowData(WindowClass::IncomeGraph, 0);

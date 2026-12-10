@@ -1,6 +1,6 @@
 """
 More companies than preset colours: with 16 companies in the game every preset colour is taken, so the 17th company
-gets a generated custom (RGB) colour without anybody touching the colour picker. A client joins as that 17th company
+gets a generated custom colour, a colour of the game's palette, without anybody touching the colour picker. A client joins as that 17th company
 and chats; its chat lines are printed in a text colour that is not a preset company colour. Nobody may crash or lose
 the connection, and the message has to arrive.
 """
@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import PRESET_COLOURS, SMALL_MAP, check_alive, check_connected, company_of, console, wait_message  # noqa: E402
+from custom_colour import (PALETTE, PICKABLE, PRESET_COLOURS, SMALL_MAP, check_alive, check_connected, company_colours, company_of,  # noqa: E402
+                           console, rgb_of, run_of, wait_message)
 from ottd import Instance  # noqa: E402
 
 CONFIG = {k: dict(v) for k, v in SMALL_MAP.items()}
@@ -50,6 +51,16 @@ def run(ctx):
     ctx.check_eq(len(colours), PRESET_COLOURS + 1, "the joining client founded the 17th company")
     ctx.check_eq(len(set(colours)), PRESET_COLOURS, "the 17th company has no preset colour of its own, so its colour is a generated custom colour")
     ctx.note(f"company {co2} of client2 is listed with the nearest preset colour '{colours[-1]}'")
+    # The generated colour is a colour of the game's palette which is shaded with its own palette run and is not
+    # nearly black; server and clients agree on it.
+    seen = {name: company_colours(b).get(co2, {}).get("custom1", 0) for name, b in (("server", server), ("client1", c1), ("client2", c2))}
+    ctx.check_eq(len(set(seen.values())), 1, f"server and clients agree on the colour of the 17th company ({seen})")
+    generated = seen["server"]
+    index = next((i for i in PICKABLE if generated >> 24 == 1 and PALETTE[i] == rgb_of(generated)), None)
+    ctx.check(index is not None, f"the generated colour #{generated & 0xFFFFFF:06X} is a palette colour which can be picked (index {index})")
+    if index is not None:
+        ctx.check(len(run_of(index)) >= 8 and max(PALETTE[index]) >= 96,
+                  f"the generated colour is part of a long palette run and not too dark (run of {len(run_of(index))}, {PALETTE[index]})")
     check_alive(ctx, cluster.instances, "17th company founded", settle=2.0)
 
     marks = {name: b.last_log_seq() for name, b in (("server", server), ("client1", c1), ("client2", c2))}

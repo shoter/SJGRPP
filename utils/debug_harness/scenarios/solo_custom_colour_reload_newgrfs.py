@@ -20,16 +20,20 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import SMALL_MAP, check_alive, console, custom_colour  # noqa: E402
+from custom_colour import PALETTE, SMALL_MAP, check_alive, console, nearest_palette_colour, palette_colour, run_of, shades_of  # noqa: E402
 from ottd import parse_enum  # noqa: E402
 from transport import Builder  # noqa: E402
 
 CONFIG = {k: dict(v) for k, v in SMALL_MAP.items()}
 CONFIG["gui"] = {"newgrf_developer_tools": "true", "smooth_scroll": "false"}  # reload_newgrfs is a developer tool
 
-LIME = custom_colour(0, 230, 0)
-MAGENTA = custom_colour(255, 0, 255)
-CYAN = custom_colour(0, 230, 230)
+# Custom colours are colours of the palette. The two bus colours are part of long palette runs (the same colour from
+# dark to light), whose colours are the shades the bus is drawn with.
+LIME = nearest_palette_colour(0, 230, 0)
+MAGENTA_INDEX = 141  # a violet, of the run 135..142
+CYAN_INDEX = 150     # a blue, of the run 143..152
+MAGENTA = palette_colour(MAGENTA_INDEX)
+CYAN = palette_colour(CYAN_INDEX)
 VEH_HIDDEN = 1 << 0  # VehState::Hidden
 VEH_STOPPED = 1 << 1  # VehState::Stopped
 MIN_PIXELS = 30  # the bus zoomed in has a few hundred company coloured pixels
@@ -173,6 +177,16 @@ def run(ctx):
     ctx.note(f"bus pixels: {len(mask)}; company colour {colours_at(mask, preset)}, cyan {colours_at(mask, cyan)}, "
              f"magenta {colours_at(mask, magenta)}")
     ctx.check(len(mask) >= MIN_PIXELS, f"control: setting a custom bus colour recolours the bus ({len(mask)} pixels)")
+    # The bus is drawn with the colours of the palette run of its colour only, the picked colour itself among them.
+    for label, index, pixels in (("violet", MAGENTA_INDEX, magenta), ("blue", CYAN_INDEX, cyan)):
+        drawn = Counter(pixels[i] for i in mask)
+        run = {PALETTE[i] for i in run_of(index)}
+        shades = {PALETTE[i] for i in shades_of(index)}
+        outside = {c: n for c, n in drawn.items() if c not in run}
+        ctx.check(not outside, f"the {label} bus (palette colour {index}) is drawn with colours of its palette run only"
+                  + (f"; others: {outside}" if outside else f" ({len(drawn)} of them)"))
+        ctx.check(set(drawn) <= shades, f"the {label} bus uses the eight shades around its colour ({sorted(set(drawn) - shades)} are not)")
+        ctx.check(drawn[PALETTE[index]] > 0, f"the {label} bus shows palette colour {index} itself ({drawn[PALETTE[index]]} pixels)")
     differ = len(mask) - matching(mask, cyan, magenta)
     ctx.check(differ >= len(mask) * 9 // 10, f"control: the bus looks different in cyan and magenta ({differ} of {len(mask)} pixels)")
 

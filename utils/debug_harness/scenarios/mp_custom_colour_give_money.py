@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import (BLACK, SMALL_MAP, chat_box, check_alive, check_connected, company_of, custom_colour,  # noqa: E402
+from custom_colour import (BLACK, SMALL_MAP, chat_box, check_alive, check_connected, company_of, nearest_palette_colour,  # noqa: E402
                            open_company_window, set_custom_colour, widget, window_names)
 
 AMOUNT = 100_000
@@ -79,7 +79,7 @@ def run(ctx):
     rgb = transfer(c1, "client1", co2, c2, "black company gives money")
     ctx.check(max(rgb) - min(rgb) <= 24 and max(rgb) >= 90, f"the gift of the black company is announced in a grey ({rgb})")
 
-    set_custom_colour(ctx, c1, custom_colour(0, 230, 0), "lime company")
+    set_custom_colour(ctx, c1, nearest_palette_colour(0, 230, 0), "lime company")
     server.wait_ticks(5, timeout_ms=10000)
     rgb = transfer(c1, "client1", co2, c2, "lime company gives money")
     ctx.check(rgb[1] >= rgb[0] + 40 and rgb[1] >= rgb[2] + 40, f"the gift of the lime company is announced in green ({rgb})")

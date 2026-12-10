@@ -10,11 +10,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from custom_colour import (SMALL_MAP, chat_box_line, check_alive, check_connected, company_of, console, custom_colour,  # noqa: E402
+from custom_colour import (BLACK, SMALL_MAP, chat_box_line, check_alive, check_connected, company_of, console, nearest_palette_colour,  # noqa: E402
+                           palette_colour,
                            read_png, set_custom_colour, wait_message)
 
 READABLE = 128  # MIN_CHAT_TEXT_BRIGHTNESS in src/custom_colour.cpp: the brightest channel of readable chat text
-LIGHTEST_BLACK = 90  # the lightest shade of black is a grey of about 99
 # The chat box is in the lower left corner of the screen; only that part of a screenshot is searched for text pixels.
 CHAT_AREA = (0.0, 0.6, 0.45, 1.0)
 
@@ -26,14 +26,14 @@ def dominant(channel: int, margin: int = 40):
 
 # label: (custom colour, what the colour of the chat line has to be like, description of that, least brightness)
 COLOURS = {
-    "lime": (custom_colour(0, 230, 0), dominant(1), "green", READABLE),
-    "red": (custom_colour(255, 0, 0), dominant(0), "red", READABLE),
-    "blue": (custom_colour(0, 0, 255), dominant(2), "blue", READABLE),
-    "white": (custom_colour(255, 255, 255), lambda rgb: min(rgb) >= 200, "white", READABLE),
-    # Too dark as it is: a lighter shade of the same colour is used.
-    "navy": (custom_colour(0, 0, 60), lambda rgb: rgb[2] > rgb[0] and rgb[2] > rgb[1], "a lighter blue", READABLE),
-    # Black has no bright shade: its lightest shade, a grey, is used.
-    "black": (custom_colour(0, 0, 0), lambda rgb: max(rgb) - min(rgb) <= 24, "a grey", LIGHTEST_BLACK),
+    "lime": (nearest_palette_colour(0, 230, 0), dominant(1), "green", READABLE),
+    "red": (nearest_palette_colour(255, 0, 0), dominant(0), "red", READABLE),
+    "blue": (nearest_palette_colour(0, 0, 255), dominant(2), "blue", READABLE),
+    "white": (nearest_palette_colour(255, 255, 255), lambda rgb: min(rgb) >= 200, "white", READABLE),
+    # Too dark as it is (0, 24, 108): a lighter colour of the same palette run is used.
+    "navy": (palette_colour(144), lambda rgb: rgb[2] > rgb[0] and rgb[2] > rgb[1], "a lighter blue", READABLE),
+    # The darkest grey of the palette, nearly black: a lighter grey of the same palette run is used.
+    "black": (BLACK, lambda rgb: max(rgb) - min(rgb) <= 24, "a grey", READABLE),
 }
 
 
