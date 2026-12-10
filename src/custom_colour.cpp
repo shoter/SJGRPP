@@ -369,6 +369,35 @@ PixelColour GetCompanyColourGradient(CompanyID company, Shade shade)
 	return GetLiveryColourGradient(c->livery[LiveryScheme::Default], true, shade);
 }
 
+/** Text in the chat box is on a dark background: the brightest colour channel has to be at least this to be readable. */
+static constexpr uint8_t MIN_CHAT_TEXT_BRIGHTNESS = 128;
+
+/**
+ * Get the colour for the text of a company in the chat box.
+ * For a custom company colour this is the custom colour itself, or the first lighter shade of it which is readable on
+ * the dark chat box. When no shade is bright enough, e.g. for black, the lightest shade is used. Unlike #GetDrawStringCompanyColour this is not necessarily a preset colour, so it may neither be
+ * used for the console nor be sent to other clients or admins.
+ * @param company The company.
+ * @return The text colour.
+ */
+ExtendedTextColour GetCompanyChatTextColour(CompanyID company)
+{
+	const Company *c = Company::GetIfValid(company);
+	if (c == nullptr) return ExtendedTextColour{GetColourGradient(Colours::White, Shade::Normal)};
+
+	const CustomColour custom = c->livery[LiveryScheme::Default].custom1;
+	if (IsCustomColour(custom)) {
+		/* Shade::Light is the custom colour itself. */
+		PixelColour pc{};
+		for (uint shade = to_underlying(Shade::Light); shade < to_underlying(Shade::End); shade++) {
+			pc = GetCustomColourGradient(custom, static_cast<Shade>(shade));
+			if (GetColourBrightness(_cur_palette.palette[pc.p]) >= MIN_CHAT_TEXT_BRIGHTNESS) break;
+		}
+		return ExtendedTextColour{pc};
+	}
+	return ExtendedTextColour{GetColourGradient(c->colour, Shade::Normal)};
+}
+
 /** Bytes of memory used for the recolour tables of generated palettes. */
 static size_t GetCustomColourPaletteTableBytes()
 {

@@ -32,5 +32,6 @@ void ResetCustomColourPalettes();
 PaletteID GetLiveryPalette(const Livery &livery, bool twocc, PaletteID base = 0);
 PixelColour GetLiveryColourGradient(const Livery &livery, bool primary, Shade shade);
 PixelColour GetCompanyColourGradient(CompanyID company, Shade shade);
+ExtendedTextColour GetCompanyChatTextColour(CompanyID company);
 
 #endif /* CUSTOM_COLOUR_H */

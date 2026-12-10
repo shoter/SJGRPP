@@ -8,6 +8,7 @@ from __future__ import annotations
 import socket
 import struct
 import time
+import zlib
 from pathlib import Path
 
 from ottd import BridgeError, Instance, free_port, parse_enum
@@ -34,6 +35,79 @@ BLACK = custom_colour(0, 0, 0)
 WHITE = custom_colour(255, 255, 255)
 # Colours which are not close to the "normal" shade of any preset company colour.
 AWKWARD_COLOURS = {"black": BLACK, "white": WHITE, "magenta": custom_colour(255, 0, 255), "lime": custom_colour(0, 255, 0)}
+
+
+def read_png(path: str) -> tuple[int, int, list[tuple[int, int, int]]]:
+    """Decode an 8 bit, non-interlaced PNG (RGB, RGBA or palette) into (width, height, RGB pixels)."""
+    data = Path(path).read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{path} is no PNG"
+    pos, idat, plte = 8, b"", b""
+    width = height = colour_type = 0
+    while pos < len(data):
+        length = int.from_bytes(data[pos:pos + 4], "big")
+        kind, body = data[pos + 4:pos + 8], data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height = int.from_bytes(body[0:4], "big"), int.from_bytes(body[4:8], "big")
+            depth, colour_type, interlace = body[8], body[9], body[12]
+            assert depth == 8 and interlace == 0 and colour_type in (2, 3, 6), f"unsupported PNG {body.hex()}"
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"IDAT":
+            idat += body
+    bpp = {2: 3, 3: 1, 6: 4}[colour_type]
+    raw = zlib.decompress(idat)
+    stride = width * bpp
+    prev = bytearray(stride)
+    pixels: list[tuple[int, int, int]] = []
+    for y in range(height):
+        f = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], (prev[i - bpp] if i >= bpp else 0)
+            if f == 1:
+                line[i] = (line[i] + a) & 0xFF
+            elif f == 2:
+                line[i] = (line[i] + b) & 0xFF
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 0xFF
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 0xFF
+        prev = line
+        if colour_type == 3:
+            pixels += [tuple(plte[3 * v:3 * v + 3]) for v in line]
+        else:
+            pixels += [tuple(line[i:i + 3]) for i in range(0, stride, bpp)]
+    return width, height, pixels
+
+
+def chat_box(b) -> list[dict]:
+    """
+    The messages of the chat box, newest first: {"palette": the text colour is a company colour from the palette,
+    "rgb": that colour, "text": the message}.
+    """
+    lines = []
+    for line in b.get("network.chat_messages")["network.chat_messages"].split("\n"):
+        if not line:
+            continue
+        palette, rgb, text = line.split(":", 2)
+        lines.append({"palette": palette == "1", "rgb": tuple(int(v) for v in rgb.split(",")), "text": text})
+    return lines
+
+
+def chat_box_line(b, needle: str, timeout: float = 10.0) -> dict | None:
+    """The newest chat box message with the text, waiting for it to show up; None when it does not."""
+    deadline = time.monotonic() + timeout
+    while True:
+        for line in chat_box(b):
+            if needle in line["text"]:
+                return line
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.2)
 
 
 def widget(header: str, enum_decl: str, name: str) -> int:

@@ -1220,6 +1220,16 @@ class FullTest:
         self.check(not dead, "custom colour: chat of a custom coloured company crashes nobody", f"not running: {dead}" if dead else "")
         self.check(not missing, "custom colour: chat of a custom coloured company arrives everywhere",
                    f"missing on {missing}" if missing else f"{len(arrived)} instances")
+        # The chat box shows the line in a company colour from the palette; for black that is its lightest shade, a grey.
+        try:
+            viewer = self.mon(c.clients[-1])
+            lines = [line for line in viewer.get("network.chat_messages")["network.chat_messages"].split("\n") if message in line]
+            palette, rgb = (lines[0].split(":", 2)[:2] if lines else ("0", "0,0,0"))
+            rgb = [int(v) for v in rgb.split(",")]
+            self.check(bool(lines) and palette == "1" and max(rgb) >= 90 and max(rgb) - min(rgb) <= 24,
+                       "custom colour: the chat box shows the black company's line in a readable grey", f"colour {rgb}, {len(lines)} lines")
+        except (OSError, BridgeError, ConnectionError) as e:
+            self.check(False, "custom colour: the chat box shows the black company's line in a readable grey", repr(e))
         if not dead:
             self.sync_check("custom colour")
 
