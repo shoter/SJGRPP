@@ -1039,8 +1039,16 @@ class FullTest:
                     b = self.mon(inst)
                     seq = b.last_log_seq()
                     b.fail_saves(1)
-                    b.console(f"save {name}", timeout=120)
-                    line = b.wait_log("File not writeable", timeout_ms=90000, since=seq)["text"]
+                    # A save still being written (the save churn event on a large map) makes the game ignore this
+                    # one without failing it: ask again until it is attempted.
+                    for attempt in range(8):
+                        b.console(f"save {name}", timeout=120)
+                        try:
+                            line = b.wait_log("File not writeable", timeout_ms=12000, since=seq)["text"]
+                            break
+                        except BridgeError as e:
+                            if "timeout" not in str(e) or attempt == 7:
+                                raise
                     info = b.info()
                     detail = line if info["networking"] else f"no longer in the network game after: {line}"
                     reported = info["networking"] and "Game save failed" in line and "No space left on device" in line
