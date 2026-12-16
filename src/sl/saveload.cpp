@@ -53,6 +53,7 @@
 #include "../timer/timer_game_tick.h"
 #include "../session_stats.h"
 #include <atomic>
+#include <cerrno>
 #include <string>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -479,11 +480,6 @@ static void SlNullPointers()
 
 	assert(_sl.action == SaveLoadAction::Null);
 }
-
-struct ThreadSlErrorException {
-	StringID string;
-	std::string extra_msg;
-};
 
 /**
  * Error handler. Sets everything up to show an error message and to clean
@@ -3222,11 +3218,35 @@ struct FileReader : LoadFilter {
 	}
 };
 
+/** Number of next savegame files that fail to write as on a full disk, see #SlDebugFailNextSaves. */
+static uint _sl_debug_failing_saves = 0;
+
+/**
+ * Make the next savegame files fail to write, as if the disk were full: the operating system refuses every write
+ * to the file, and closing it fails too. For the debug bridge, to test that the game handles a failed save.
+ * @param count The number of savegame files to fail, 0 to stop failing them.
+ */
+void SlDebugFailNextSaves(uint count)
+{
+	_sl_debug_failing_saves = count;
+}
+
+/**
+ * Report that the savegame file cannot be written, with the reason the operating system gave for it.
+ * @param error_number The errno value of the failed operation, 0 when it did not set one.
+ */
+[[noreturn]] static void SlErrorFileNotWriteable(int error_number)
+{
+	if (error_number == 0) SlError(STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE);
+	SlError(STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE_REASON, StrErrorDumper().Get(error_number));
+}
+
 /** Yes, simply writing to a file. */
 struct FileWriter : SaveFilter {
 	std::optional<FileHandle> file; ///< The file to write to.
 	std::string temp_name;
 	std::string target_name;
+	bool simulate_full_disk = false; ///< Fail every write and the close with "no space left", see #SlDebugFailNextSaves.
 
 	/**
 	 * Create the file writer, so it writes to a specific file.
@@ -3236,11 +3256,17 @@ struct FileWriter : SaveFilter {
 	 */
 	FileWriter(FileHandle &&file, std::string temp_name, std::string target_name) : SaveFilter(nullptr), file(std::move(file)), temp_name(std::move(temp_name)), target_name(std::move(target_name))
 	{
+		if (_sl_debug_failing_saves > 0) {
+			_sl_debug_failing_saves--;
+			this->simulate_full_disk = true;
+		}
 	}
 
 	/** Make sure everything is cleaned up. */
 	~FileWriter()
 	{
+		/* The file is still open only when saving failed, and that failure is reported already. If closing fails as
+		 * well there is nothing to add, and an error raised from a destructor would end the game. */
 		this->CloseFile();
 		if (!this->temp_name.empty()) FioRemove(this->temp_name);
 	}
@@ -3250,12 +3276,14 @@ struct FileWriter : SaveFilter {
 		/* We're in the process of shutting down, i.e. in "failure" mode. */
 		if (!this->file.has_value()) return;
 
-		if (fwrite(buf, 1, size, *this->file) != size) SlError(STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE);
+		errno = 0;
+		bool written = !this->simulate_full_disk && fwrite(buf, 1, size, *this->file) == size;
+		if (!written) SlErrorFileNotWriteable(this->simulate_full_disk ? ENOSPC : errno);
 	}
 
 	void Finish() override
 	{
-		this->CloseFile();
+		if (auto error_number = this->CloseFile(); error_number.has_value()) SlErrorFileNotWriteable(*error_number);
 
 		size_t save_size = 0;
 		if (_game_session_stats.savegame_size.has_value()) save_size = _game_session_stats.savegame_size.value();
@@ -3281,18 +3309,39 @@ struct FileWriter : SaveFilter {
 	}
 
 private:
-	void CloseFile()
+	/**
+	 * Close the file, when it is still open.
+	 * @return The errno value when closing failed, so the end of the savegame may not have reached the disk (0 when the
+	 *         operating system gave no reason); std::nullopt when the file is closed.
+	 */
+	std::optional<int> CloseFile()
 	{
-		if (this->file.has_value()) {
-			_game_session_stats.savegame_size = ftell(*this->file);
-			int res = this->file->Close();
-			this->file.reset();
-			if (res != 0) {
-				SlError(STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE);
-			}
-		}
+		if (!this->file.has_value()) return std::nullopt;
+
+		_game_session_stats.savegame_size = ftell(*this->file);
+		errno = 0;
+		int res = this->file->Close();
+		int error_number = errno;
+		this->file.reset();
+
+		if (this->simulate_full_disk) return ENOSPC;
+		if (res != 0) return error_number;
+		return std::nullopt;
 	}
 };
+
+/**
+ * Create the filter at the end of the chain, which writes the savegame to a file. The file gets its target name once
+ * the whole savegame is written; when saving fails the temporary file is removed.
+ * @param file The file to write to.
+ * @param temp_name The temporary name of the file being written to.
+ * @param target_name The target name of the file to rename to, on success.
+ * @return The created save filter.
+ */
+std::shared_ptr<SaveFilter> CreateFileWriter(FileHandle &&file, std::string temp_name, std::string target_name)
+{
+	return std::make_shared<FileWriter>(std::move(file), std::move(temp_name), std::move(target_name));
+}
 
 /*******************************************
  ********** START OF LZO CODE **************
@@ -4553,7 +4602,7 @@ SaveLoadResult SaveOrLoad(const std::string &filename, SaveLoadOperation fop, De
 			Debug(desync, 1, "save: {}; {}", debug_date_dumper().HexDate(), filename);
 			if (!_settings_client.gui.threaded_saves) threaded = false;
 
-			return DoSave(std::make_shared<FileWriter>(std::move(*fh), temp_save_filename, temp_save_filename.substr(0, temp_save_filename.size() - temp_save_filename_suffix.size())), threaded);
+			return DoSave(CreateFileWriter(std::move(*fh), temp_save_filename, temp_save_filename.substr(0, temp_save_filename.size() - temp_save_filename_suffix.size())), threaded);
 		}
 
 		/* LOAD game */

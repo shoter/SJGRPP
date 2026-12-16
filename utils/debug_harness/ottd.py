@@ -229,6 +229,10 @@ class Bridge:
         if not any("successfully saved" in line for line in out):
             raise BridgeError(f"save {name}: {out}")
 
+    def fail_saves(self, count: int = 1) -> None:
+        """Make the next count savegame files fail to write and close as on a full disk (0: stop failing them)."""
+        self.call("fail_saves", count)
+
     def load_game(self, name: str, timeout: float = 120.0) -> None:
         """
         Load a savegame from <personal dir>/save and return once it is loaded.

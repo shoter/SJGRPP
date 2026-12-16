@@ -12,6 +12,12 @@
 
 #include "../strings_id_type.h"
 
+/** What SlError() throws on a thread that is neither the main nor the game thread, unless that thread is saving a game. */
+struct ThreadSlErrorException {
+	StringID string;       ///< The translatable error message to show.
+	std::string extra_msg; ///< An extra error message, e.g. from one of the APIs.
+};
+
 [[noreturn]] void SlError(StringID string, std::string extra_msg = {});
 
 #endif /* SL_SAVELOAD_COMMON_ERROR_H */

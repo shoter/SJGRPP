@@ -33,6 +33,7 @@
 #include "network/network.h"
 #include "network/network_func.h"
 #include "network/core/os_abstraction.h"
+#include "sl/saveload_func.h"
 
 #include "3rdparty/nlohmann/json.hpp"
 
@@ -481,6 +482,7 @@ static void RegisterBuiltinWatches()
 
 static const char HELP_TEXT[] =
 	"ping | help | info | quit | crash yes-really [segv]  (deliberate crash, to test crash tooling)\n"
+	"fail_saves <count>                the next <count> savegame files fail to write and close as on a full disk (0: none)\n"
 	"console <command line>            run a console command, returns its output lines\n"
 	"log [since_seq] [max]             console + debug output ring buffer (returns lines with seq numbers)\n"
 	"wait_log <substring> [timeout_ms] [since_seq]   wait until a log line containing substring appears\n"
@@ -526,6 +528,14 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 			*null_ptr = 0;
 		}
 		NOT_REACHED();
+	}
+
+	if (cmd == "fail_saves") {
+		/* Deliberately fail saving, to test that the game reports it and carries on. */
+		int64_t count = ParseInt(Arg(args, 1, "count"), "count");
+		if (count < 0 || count > UINT16_MAX) throw BridgeError{ "count out of range" };
+		SlDebugFailNextSaves(static_cast<uint>(count));
+		return "ok";
 	}
 
 	if (cmd == "console") {

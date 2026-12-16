@@ -55,18 +55,18 @@ from transport import FERRY_BOARD, FERRY_LEAVE, INVALID_CARGO, MOF_FERRY_ACTION,
 
 PROFILES = {
     # months of game time after the build phase, seconds between checks, state comparison every n checks
-    "quick": {"months": 3, "check_interval": 20, "sync_every": 2, "churn": ["rejoin", "spectator"]},
+    "quick": {"months": 3, "check_interval": 20, "sync_every": 2, "churn": ["failed_save", "rejoin", "spectator"]},
     "normal": {"months": 24, "check_interval": 45, "sync_every": 3,
-               "churn": ["save", "rejoin", "spectator", "rejoin", "save", "spectator"]},
+               "churn": ["save", "failed_save", "rejoin", "spectator", "rejoin", "save", "spectator"]},
     # 28 companies on 1024x1024; every game month each company adds a route (2 new stations, connected, with vehicles).
     "max-28": {"months": 24, "check_interval": 60, "sync_every": 3, "clients": 28, "map_bits": 10,
                "monthly_growth": True, "monthly_join": True, "resolution": (640, 480),
-               "churn": ["save", "rejoin", "spectator", "rejoin", "save", "spectator"]},
+               "churn": ["save", "failed_save", "rejoin", "spectator", "rejoin", "save", "spectator"]},
     # Infrastructure sharing for every transport type with inflation: companies run vehicles on each other's networks
     # (buses also cross on each other's car ferries) and pay fees; halfway the server doubles the price inflation.
     # Fees must follow inflation on every instance.
     "sharing": {"months": 12, "check_interval": 45, "sync_every": 2, "sharing": True,
-                "churn": ["save", "rejoin", "spectator"]},
+                "churn": ["save", "failed_save", "rejoin", "spectator"]},
 }
 
 # Sharing fee settings of the sharing profile, per vehicle type (rail per tile of train length): money per day of 74 ticks.
@@ -970,6 +970,35 @@ class FullTest:
             out = self.mon(c.server).console(f"save {name}", timeout=120)
             self.check(any("saved" in l.lower() or "saving" in l.lower() for l in out) or not out, "server save mid-game",
                        "; ".join(out)[:200], severity="warn")
+        elif event == "failed_save":
+            # A client and the server each make a save the disk refuses (every write and the close fail, as on a full
+            # disk). Both have to report it and play on; the health checks and state comparisons that follow cover the rest.
+            name = f"full_refused{index}"
+            for inst in (c.clients[index % len(c.clients)], c.server):
+                self.log(f"churn: {inst.name} saves {name} while the disk refuses the write")
+                line = detail = ""
+                try:
+                    b = self.mon(inst)
+                    seq = b.last_log_seq()
+                    b.fail_saves(1)
+                    b.console(f"save {name}", timeout=120)
+                    line = b.wait_log("File not writeable", timeout_ms=90000, since=seq)["text"]
+                    info = b.info()
+                    detail = line if info["networking"] else f"no longer in the network game after: {line}"
+                    reported = info["networking"] and "Game save failed" in line and "No space left on device" in line
+                    if inst is not c.server:
+                        windows = b.find_windows("ErrorMessage")
+                        self.check(len(windows) == 1, f"{inst.name} shows an error window for the refused save",
+                                   f"{len(windows)} error windows")
+                        for w in windows:
+                            b.close_window("ErrorMessage", w["number"])
+                except (BridgeError, ConnectionError, OSError, TimeoutError) as e:
+                    reported = False
+                    detail = f"{type(e).__name__}: {e}; crash files: {[p.name for p in inst.crash_files()]}"
+                    self.drop_mon(inst)
+                self.check(reported and inst.alive(), f"{inst.name} reports a save the disk refuses and plays on", detail[:300])
+                left = sorted(p.name for p in (inst.dir / "save").glob(f"{name}.sav*"))
+                self.check(not left, f"{inst.name} leaves no file of the refused save", ", ".join(left))
 
     def gui_round(self, ci: int, label: str, windows: int = 8) -> None:
         """Open/draw/click many windows on one client; a crash shows up in the health check."""
@@ -1397,7 +1426,7 @@ def main() -> int:
     ap.add_argument("--start-year", type=int, default=1990)
     ap.add_argument("--routes", type=int, default=1, help="routes per transport type per client")
     ap.add_argument("--scale", type=int, default=1, help="vehicle count multiplier")
-    ap.add_argument("--no-churn", action="store_true", help="no rejoin/spectator/save events")
+    ap.add_argument("--no-churn", action="store_true", help="no rejoin/spectator/save/failed save events")
     ap.add_argument("--no-expand", action="store_true", help="do not add vehicles while running")
     ap.add_argument("--join-every-month", action="store_true",
                     help="a fresh client joins every game month and must stay in sync (always on in max-28)")
