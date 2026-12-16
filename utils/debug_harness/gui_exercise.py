@@ -29,7 +29,8 @@ SM_CENTERMAP = 14
 CLICK_SAFE = {"towns", "industries", "industry_cargoes", "subsidies", "messages", "framerate", "linkgraph_legend",
               "cargo_payment_rates", "company_value_graph", "income_graph", "operating_profit_graph",
               "delivered_cargo_graph", "performance_graph", "performance_detail", "performance_league", "league",
-              "finances", "town", "station_cargo", "departures"}
+              "finances", "town", "station_cargo", "departures",
+              "used_trains", "used_road_vehicles", "used_ships", "used_aircraft"}
 KEEP_OPEN = {"MainWindow", "MainToolbar", "Statusbar", "NewsWindow", "SendNetworkMsg", "NetworkStatusWindow"}
 CLICK_TYPES = {"WWT_PUSHTXTBTN", "WWT_PUSHIMGBTN", "WWT_TEXTBTN", "WWT_TEXTBTN_2", "WWT_IMGBTN", "WWT_IMGBTN_2",
                "WWT_DROPDOWN", "NWID_BUTTON_DROPDOWN", "WWT_TEXT", "WWT_LABEL"}

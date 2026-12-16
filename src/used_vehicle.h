@@ -51,6 +51,7 @@ struct UsedVehicleListing {
 	VehicleOwnerHistory history;             ///< Previous owners, oldest first.
 
 	Money GetPrice() const;
+	uint GetDiscountPercent() const;
 	uint16_t GetReliability() const;
 };
 
@@ -68,6 +69,7 @@ bool IsUsedEngineBuildable(EngineID engine, VehicleType type, CompanyID company)
 UsedVehicleListing *GetUsedVehicleListing(uint32_t id);
 void RemoveUsedVehicleListing(uint32_t id);
 
+uint GetUsedVehicleDiscountPercent(Money used_price, Money new_price);
 int GetUsedVehicleMaxAgeYears(CalTime::DateDelta life_length, CalTime::DateDelta since_intro);
 
 void InitializeUsedVehicleMarket();
