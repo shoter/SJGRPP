@@ -10,6 +10,8 @@
 #ifndef SL_SAVELOAD_FILTER_H
 #define SL_SAVELOAD_FILTER_H
 
+#include "../fileio_type.h"
+
 /** Interface for filtering a savegame till it is loaded. */
 struct LoadFilter {
 	/** Chained to the (savegame) filters. */
@@ -97,5 +99,7 @@ template <typename T> std::shared_ptr<SaveFilter> CreateSaveFilter(std::shared_p
 {
 	return std::make_shared<T>(chain, compression_level);
 }
+
+std::shared_ptr<SaveFilter> CreateFileWriter(FileHandle &&file, std::string temp_name, std::string target_name);
 
 #endif /* SL_SAVELOAD_FILTER_H */

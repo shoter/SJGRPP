@@ -60,6 +60,8 @@ STR_TIMETABLE_DEPARTURE_ABBREVIATION                            :O:{SPACE}{SPACE
 
 # Plans window
 
+STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE_REASON               :Plik nie jest zapisywalny: {RAW_STRING}
+
 # Clear area query
 
 # Plan related errors

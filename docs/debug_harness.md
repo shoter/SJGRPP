@@ -86,6 +86,8 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
 - `lockstep on|off`, `step <n>` (lockstep only; replies after the ticks ran and were drawn),
   `wait_ticks <n> [timeout_ms]`, `wait_frames <n>`.
 - `quit`, `crash yes-really [segv]` (to test crash tooling).
+- `fail_saves <count>` – the next `<count>` savegame files fail to write and close as on a full disk ("no space left"),
+  to test that a failed save is reported and the game carries on; `0` stops it.
 
 Commands run on the game thread from `InputLoop()`, i.e. at the same point GUI input is processed, so they
 are safe to use with game state; in multiplayer, commands issued from a client go through the normal command
@@ -138,7 +140,8 @@ every transport type and inflation, every client runs a bus on the next client's
 client2's rail route, the server doubles the price inflation halfway; at each state comparison the fees must equal
 setting x inflation on every instance and fees paid must equal fees received). The server tops up company money monthly.
 Checks: crashes/desyncs/disconnects, paused server/client state comparison, game speed and tick times (`fps`),
-memory, command latency, join times, vehicles moving and earning, rejoin/spectator/save churn, save reload. Results in
+memory, command latency, join times, vehicles moving and earning, rejoin/spectator/save churn, a save the disk refuses
+(reported by a client and the server, both play on), save reload. Results in
 `build/harness_runs/full/<run>/` (summary.txt, report.json, perf.csv); `--save-baseline` / `--baseline` compare
 performance between runs. `--setting NAME=VALUE` (repeatable) changes a game setting on the server before the clients
 join, e.g. `--setting debug.chicken_bits=512` to check every realistic braking lookahead cutoff against all items (a

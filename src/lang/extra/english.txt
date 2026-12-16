@@ -2102,6 +2102,7 @@ STR_GAME_SAVELOAD_ERROR_UNKNOWN_FEATURE                         :Savegame{0:STRI
 
 STR_GAME_SAVELOAD_ERROR_HUGE_AIRPORTS_PRESENT                   :Savegame uses huge airports
 STR_GAME_SAVELOAD_ERROR_HELI_OILRIG_BUG                         :Savegame has a helicopter on approach to a buggy oil rig
+STR_GAME_SAVELOAD_ERROR_FILE_NOT_WRITEABLE_REASON               :File not writeable: {RAW_STRING}
 
 # Clear area query
 STR_QUERY_CLEAR_AREA_CAPTION                                    :{WHITE}Clear area

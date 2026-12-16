@@ -47,6 +47,7 @@ EncodedString GetSaveLoadErrorType();
 EncodedString GetSaveLoadErrorMessage();
 SaveLoadResult SaveOrLoad(const std::string &filename, SaveLoadOperation fop, DetailedFileType dft, Subdirectory sb, bool threaded = true, SaveModeFlags flags = SMF_NONE);
 void WaitTillSaved();
+void SlDebugFailNextSaves(uint count);
 void ProcessAsyncSaveFinish();
 void DoExitSave();
 
