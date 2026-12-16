@@ -19,6 +19,7 @@
 #include "querystring_gui.h"
 #include "stringfilter_type.h"
 #include "date_func.h"
+#include "debug_bridge.h"
 #include "depot_map.h"
 #include "engine_base.h"
 #include "engine_gui.h"
@@ -42,7 +43,7 @@
 
 #include "safeguards.h"
 
-static constexpr uint USED_VEHICLE_DETAILS_LINES = 13;      ///< Height of the details panel in lines.
+static constexpr uint USED_VEHICLE_DETAILS_LINES = 13;      ///< Minimum height of the details panel in lines.
 static constexpr uint USED_VEHICLE_MAX_HISTORY_LINES = 4;   ///< Maximum number of previous owners shown in the details panel.
 
 static constexpr std::initializer_list<NWidgetPart> _nested_buy_used_vehicle_widgets = {
@@ -83,6 +84,7 @@ enum class UsedVehicleSort : uint8_t {
 	Reliability,
 	MaxSpeed,
 	RunningCost,
+	Discount,
 	End,
 };
 
@@ -93,6 +95,7 @@ static const std::initializer_list<const StringID> _used_vehicle_sort_names = {
 	STR_SORT_BY_RELIABILITY,
 	STR_SORT_BY_MAX_SPEED,
 	STR_SORT_BY_RUNNING_COST,
+	STR_USED_VEHICLE_SORT_BY_DISCOUNT,
 };
 
 static VehicleTypeIndexArray<UsedVehicleSort> _used_vehicle_last_sort = {UsedVehicleSort::Name, UsedVehicleSort::Name, UsedVehicleSort::Name, UsedVehicleSort::Name}; ///< Last sort criteria, for each vehicle type.
@@ -111,6 +114,8 @@ struct BuyUsedVehicleWindow : Window {
 	UsedVehicleSort sort_criteria;         ///< Sort criteria.
 	bool descending;                       ///< Sort in descending order.
 	CargoType cargo_filter;                ///< Cargo filter criteria.
+	uint details_height = USED_VEHICLE_DETAILS_LINES; ///< Height of the details panel in lines, it grows to fit the text.
+	uint details_lines = 0;                ///< Number of lines the details of the selected listing took when last drawn.
 	StringFilter string_filter{};          ///< Filter for vehicle names.
 	QueryString filter_editbox{MAX_LENGTH_VEHICLE_NAME_CHARS * MAX_CHAR_LENGTH, MAX_LENGTH_VEHICLE_NAME_CHARS}; ///< Name filter editbox.
 
@@ -187,6 +192,7 @@ struct BuyUsedVehicleWindow : Window {
 				case UsedVehicleSort::Reliability: key = l.GetReliability(); break;
 				case UsedVehicleSort::MaxSpeed: key = e->GetDisplayMaxSpeed(); break;
 				case UsedVehicleSort::RunningCost: key = e->GetDisplayRunningCost(); break;
+				case UsedVehicleSort::Discount: key = l.GetDiscountPercent(); break;
 				default: break;
 			}
 			entries.push_back({&l, std::move(name), key});
@@ -257,7 +263,7 @@ struct BuyUsedVehicleWindow : Window {
 				break;
 
 			case WID_UV_PANEL:
-				size.height = GetCharacterHeight(FontSize::Normal) * USED_VEHICLE_DETAILS_LINES + padding.height;
+				size.height = GetCharacterHeight(FontSize::Normal) * this->details_height + padding.height;
 				break;
 
 			case WID_UV_SORT_ASCENDING_DESCENDING: {
@@ -294,6 +300,7 @@ struct BuyUsedVehicleWindow : Window {
 			if (const UsedVehicleListing *l = GetUsedVehicleListing(*it); l != nullptr) max_price = std::max(max_price, l->GetPrice());
 		}
 		int price_width = GetStringBoundingBox(GetString(STR_USED_VEHICLE_ROW_PRICE, max_price)).width;
+		int discount_width = GetStringBoundingBox(GetString(STR_USED_VEHICLE_ROW_DISCOUNT, 100)).width;
 
 		Rect ir = r.WithHeight(step_size).Shrink(WidgetDimensions::scaled.matrix, RectPadding::zero);
 		for (auto it = first; it != last; ++it, ir = ir.Translate(0, step_size)) {
@@ -314,57 +321,67 @@ struct BuyUsedVehicleWindow : Window {
 			tr = tr.Indent(price_width + WidgetDimensions::scaled.hsep_wide, !rtl);
 			Rect age_rect = tr.WithWidth(age_width, !rtl);
 			tr = tr.Indent(age_width + WidgetDimensions::scaled.hsep_wide, !rtl);
+			Rect discount_rect = tr.WithWidth(discount_width, !rtl);
+			tr = tr.Indent(discount_width + WidgetDimensions::scaled.hsep_wide, !rtl);
 
 			const ExtendedTextColour tc = shaded ? ExtendedTextColour{TextColour::Grey, {ExtendedTextColourFlag::Forced, ExtendedTextColourFlag::NoShade}} : ExtendedTextColour{TextColour::Black};
 			DrawString(price_rect.left, price_rect.right, text_y, GetString(STR_USED_VEHICLE_ROW_PRICE, l->GetPrice()), tc, AlignmentH::ForceRight);
 			DrawString(age_rect.left, age_rect.right, text_y, GetString(STR_USED_VEHICLE_ROW_AGE, DateDeltaToYearDelta(l->age)), tc, AlignmentH::ForceRight);
+			const uint discount = l->GetDiscountPercent();
+			DrawString(discount_rect.left, discount_rect.right, text_y, discount == 0 ? GetString(STR_USED_VEHICLE_ROW_NO_DISCOUNT) : GetString(STR_USED_VEHICLE_ROW_DISCOUNT, discount), tc, AlignmentH::ForceRight);
 			const uint64_t engine_param = PackEngineNameDParam(l->engine, EngineNameContext::PurchaseList);
 			DrawString(tr.left, tr.right, text_y, l->name.empty() ? GetString(STR_USED_VEHICLE_ROW_NAME, engine_param) : GetString(STR_USED_VEHICLE_ROW_NAME_CUSTOM, engine_param, l->name), tc);
 		}
 	}
 
-	void DrawDetails(const Rect &r) const
+	/**
+	 * Draw the details of a listing: everything the purchase window shows for a new vehicle of the model,
+	 * followed by what is specific to this used vehicle.
+	 * @param r Area to draw in.
+	 * @param l Listing to draw.
+	 * @return The y position below the last line.
+	 */
+	int DrawDetails(const Rect &r, const UsedVehicleListing &l) const
 	{
-		const UsedVehicleListing *l = this->GetSelected();
-		if (l == nullptr) return;
-		const Engine *e = Engine::Get(l->engine);
+		const Engine *e = Engine::Get(l.engine);
 		const int line = GetCharacterHeight(FontSize::Normal);
 
-		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
+		TestedEngineDetails te{};
+		te.FillDefaultCapacities(e);
+		Rect tr = r;
+		tr.top = DrawVehiclePurchaseInfo(tr.left, tr.right, tr.top, l.engine, te) + WidgetDimensions::scaled.vsep_normal;
+
 		auto draw = [&](std::string &&str) {
-			if (tr.top + line > tr.bottom + 1) return;
-			DrawString(tr, str);
+			DrawString(tr.left, tr.right, tr.top, str);
 			tr.top += line;
 		};
 
-		draw(GetString(STR_USED_VEHICLE_INFO_ENGINE, PackEngineNameDParam(l->engine, EngineNameContext::PurchaseList)));
-		if (!l->name.empty()) draw(GetString(STR_USED_VEHICLE_INFO_NAME, l->name));
-		draw(GetString(STR_USED_VEHICLE_INFO_AGE, DateDeltaToYearDelta(l->age), DateDeltaToYearDelta(e->GetLifeLengthInDays())));
-		draw(GetString(STR_USED_VEHICLE_INFO_PRICE, l->GetPrice(), e->GetCost()));
-		draw(GetString(STR_USED_VEHICLE_INFO_RELIABILITY, ToPercent16(l->GetReliability())));
-		draw(GetString(EconTime::UsingWallclockUnits() ? STR_USED_VEHICLE_INFO_RUNNING_COST_PERIOD : STR_USED_VEHICLE_INFO_RUNNING_COST, e->GetDisplayRunningCost()));
+		if (!l.name.empty()) draw(GetString(STR_USED_VEHICLE_INFO_NAME, l.name));
+		draw(GetString(STR_USED_VEHICLE_INFO_AGE, DateDeltaToYearDelta(l.age), DateDeltaToYearDelta(e->GetLifeLengthInDays())));
+		draw(GetString(STR_USED_VEHICLE_INFO_PRICE, l.GetPrice(), e->GetCost()));
+		draw(GetString(STR_USED_VEHICLE_INFO_RELIABILITY, ToPercent16(l.GetReliability())));
 		if (!e->flags.Test(EngineFlag::Available) || e->company_avail.None()) draw(GetString(STR_USED_VEHICLE_INFO_NOT_ON_SALE));
-		if (this->tile != INVALID_TILE && !this->CanBuyHere(*l)) draw(GetString(STR_USED_VEHICLE_INFO_NOT_HERE));
+		if (this->tile != INVALID_TILE && !this->CanBuyHere(l)) draw(GetString(STR_USED_VEHICLE_INFO_NOT_HERE));
 
-		if (l->history.empty()) {
+		if (l.history.empty()) {
 			draw(GetString(STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS_UNKNOWN));
-			return;
+			return tr.top;
 		}
 		draw(GetString(STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS));
 		tr = tr.Indent(WidgetDimensions::scaled.hsep_indent, _current_text_dir == TD_RTL);
-		const size_t shown = std::min<size_t>(l->history.size(), USED_VEHICLE_MAX_HISTORY_LINES);
-		for (size_t i = l->history.size() - shown; i < l->history.size(); i++) {
-			const VehicleOwnerRecord &rec = l->history[i];
+		const size_t shown = std::min<size_t>(l.history.size(), USED_VEHICLE_MAX_HISTORY_LINES);
+		for (size_t i = l.history.size() - shown; i < l.history.size(); i++) {
+			const VehicleOwnerRecord &rec = l.history[i];
 			draw(GetString(STR_VEHICLE_INFO_OWNER_HISTORY_ENTRY, rec.GetCompanyName(), rec.start, rec.end));
 		}
-		if (l->history.size() > shown) draw(GetString(STR_VEHICLE_INFO_OWNER_HISTORY_MORE, l->history.size() - shown));
+		if (l.history.size() > shown) draw(GetString(STR_VEHICLE_INFO_OWNER_HISTORY_MORE, l.history.size() - shown));
+		return tr.top;
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
 		switch (widget) {
 			case WID_UV_LIST: this->DrawList(r); break;
-			case WID_UV_PANEL: this->DrawDetails(r); break;
 			case WID_UV_SORT_ASCENDING_DESCENDING: this->DrawSortButton(widget, this->descending); break;
 		}
 	}
@@ -374,6 +391,23 @@ struct BuyUsedVehicleWindow : Window {
 		const UsedVehicleListing *l = this->GetSelected();
 		this->SetWidgetDisabledState(WID_UV_BUY, l == nullptr || !this->CanBuyHere(*l) || !Company::IsValidID(_local_company) || this->owner != _local_company);
 		this->DrawWidgets();
+
+		if (this->IsShaded()) return;
+
+		/* Draw the details panel, and enlarge it when it is not high enough for the text. */
+		uint needed_height = this->details_height;
+		this->details_lines = 0;
+		if (l != nullptr) {
+			const Rect r = this->GetWidget<NWidgetBase>(WID_UV_PANEL)->GetCurrentRect().Shrink(WidgetDimensions::scaled.framerect);
+			const int text_end = this->DrawDetails(r, *l);
+			this->details_lines = CeilDiv(std::max(0, text_end - r.top), GetCharacterHeight(FontSize::Normal));
+			needed_height = std::max(needed_height, this->details_lines);
+		}
+		if (needed_height != this->details_height) {
+			const int resize = needed_height - this->details_height;
+			this->details_height = needed_height;
+			this->ReInit(0, resize * GetCharacterHeight(FontSize::Normal));
+		}
 	}
 
 	void Buy()
@@ -452,6 +486,25 @@ struct BuyUsedVehicleWindow : Window {
 		this->vscroll->SetCapacityFromWidget(this, WID_UV_LIST);
 	}
 };
+
+/**
+ * The open used vehicle windows as "vehicle type:sort criteria:descending:selected listing:lines of details:listings in
+ * display order separated by ','" separated by ';', for the debug bridge.
+ */
+static std::string DumpUsedVehicleWindows()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		if (w->window_class != WindowClass::BuyUsedVehicle) continue;
+		const BuyUsedVehicleWindow *uw = static_cast<const BuyUsedVehicleWindow *>(w);
+		buf.format("{}:{}:{}:{}:{}:", to_underlying(uw->vehicle_type), to_underlying(uw->sort_criteria), uw->descending ? 1 : 0, uw->selected, uw->details_lines);
+		for (size_t i = 0; i < uw->listings.size(); i++) buf.format("{}{}", i == 0 ? "" : ",", uw->listings[i]);
+		buf.push_back(';');
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("used_vehicles.windows", DumpUsedVehicleWindows());
 
 static WindowDesc _buy_used_vehicle_desc(__FILE__, __LINE__,
 	WindowPosition::Automatic, "buy_used_vehicle", 340, 300,

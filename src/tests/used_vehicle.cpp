@@ -39,3 +39,34 @@ TEST_CASE("GetUsedVehicleMaxAgeYears - engine introduced in the future")
 	/* Engines available before their introduction date (e.g. via cheats or NewGRF) must not give a negative age. */
 	CHECK(GetUsedVehicleMaxAgeYears(Days(15 * DAYS_IN_LEAP_YEAR), Days(-500)) == 0);
 }
+
+TEST_CASE("GetUsedVehicleDiscountPercent - percent of the price of a new vehicle")
+{
+	CHECK(GetUsedVehicleDiscountPercent(100000, 100000) == 0);
+	CHECK(GetUsedVehicleDiscountPercent(95000, 100000) == 5);
+	CHECK(GetUsedVehicleDiscountPercent(65000, 100000) == 35);
+	CHECK(GetUsedVehicleDiscountPercent(25000, 100000) == 75);
+	CHECK(GetUsedVehicleDiscountPercent(274944, 366592) == 25);
+}
+
+TEST_CASE("GetUsedVehicleDiscountPercent - rounds to the nearest percent")
+{
+	CHECK(GetUsedVehicleDiscountPercent(9951, 10000) == 0);
+	CHECK(GetUsedVehicleDiscountPercent(9950, 10000) == 1);
+	CHECK(GetUsedVehicleDiscountPercent(6551, 10000) == 34);
+	CHECK(GetUsedVehicleDiscountPercent(6550, 10000) == 35);
+	CHECK(GetUsedVehicleDiscountPercent(1, 3) == 67);
+}
+
+TEST_CASE("GetUsedVehicleDiscountPercent - stays between 0 and 100")
+{
+	/* A used vehicle is never shown as more expensive than a new one. */
+	CHECK(GetUsedVehicleDiscountPercent(120000, 100000) == 0);
+	/* Models that cost nothing, or have a negative price from a NewGRF, have no discount. */
+	CHECK(GetUsedVehicleDiscountPercent(0, 0) == 0);
+	CHECK(GetUsedVehicleDiscountPercent(-50, -100) == 0);
+	CHECK(GetUsedVehicleDiscountPercent(0, 100000) == 100);
+	CHECK(GetUsedVehicleDiscountPercent(-5, 100000) == 100);
+	/* Large prices do not overflow. */
+	CHECK(GetUsedVehicleDiscountPercent(Money{INT64_C(30000000000000000)}, Money{INT64_C(40000000000000000)}) == 25);
+}

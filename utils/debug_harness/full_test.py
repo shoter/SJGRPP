@@ -51,6 +51,7 @@ from collect import collect  # noqa: E402
 from gui_exercise import GuiExerciser  # noqa: E402
 from mp import Cluster  # noqa: E402
 from ottd import Bridge, BridgeError, DEFAULT_RUN_ROOT, Instance  # noqa: E402
+import used_market  # noqa: E402
 from transport import FERRY_BOARD, FERRY_LEAVE, INVALID_CARGO, MOF_FERRY_ACTION, ROADTYPE_ROAD, BuildError, Builder, Route  # noqa: E402
 
 PROFILES = {
@@ -229,7 +230,9 @@ class FullTest:
                            "vehicle_breakdowns": 0, "money_cheat_in_multiplayer": "true", "max_no_competitors": 0},
             "station": {"never_expire_airports": "true"},
             "pf": {"forbid_90_deg": "false"},
-            "vehicle": {"plane_crashes": 0, "train_braking_model": 1},  # realistic braking
+            # Realistic braking; a used vehicle market large enough that sorting it by discount means something.
+            "vehicle": {"plane_crashes": 0, "train_braking_model": 1,
+                        **{f"used_vehicle_initial_max_{kind}": 100 for kind in ("road", "train", "ship", "aircraft")}},
             "economy": {"inflation": "true" if self.profile.get("sharing") else "false",
                         "overseas_stations": 60, "overseas_trip_min_days": OVERSEAS_TRIP_MIN_DAYS},
             "network": {"pause_on_join": "false", "max_clients": a.clients + 8,
@@ -290,6 +293,60 @@ class FullTest:
         # under another expense type: per payment up to 1 off. Fees are hundreds per tick, so allow 1%.
         self.check(abs(paid - received) <= max(len(totals), received // 100), f"sharing fees paid = received ({label})",
                    f"paid {paid:,}, received {received:,}")
+
+    # ---- used vehicle market ----
+
+    def used_vehicle_check(self, label: str) -> None:
+        """While paused: every listing's discount follows from its prices, and prices match on every instance."""
+        ref = used_market.prices(self.mon(self.cluster.server))
+        problems = used_market.discount_problems(ref)
+        distinct = len({p["discount"] for p in ref.values()})
+        self.check(distinct >= 5, f"used vehicle market offers vehicles at different discounts ({label})",
+                   f"{len(ref)} listings, {distinct} different discounts")
+        self.check(not problems, f"used vehicle discounts follow from the prices ({label})",
+                   f"{len(ref)} listings" + ("; " + "; ".join(problems[:4]) if problems else ""))
+        mismatches = [c.name for c in self.cluster.clients if used_market.prices(self.mon(c)) != ref]
+        self.check(not mismatches, f"used vehicle prices and discounts match on every client ({label})", ", ".join(mismatches))
+
+    def used_vehicle_gui_check(self, ci: int) -> None:
+        """On one client: every used vehicle window sorts by discount and shows the details of a selected listing."""
+        client = self.cluster.clients[ci]
+        b = self.mon(client)
+        problems, sorted_windows, detailed = [], 0, 0
+        try:
+            for kind in used_market.VEHICLE_TYPES:
+                used_market.open_window(b, kind)
+                for descending in (False, True):
+                    state = used_market.sort_by(b, kind, "discount", descending)
+                    # Prices are read after the order: the market only changes at the start of a year, read again if it did.
+                    listed = used_market.prices(b)
+                    if set(state["listings"]) - set(listed):
+                        state, listed = used_market.windows(b)[used_market.VEHICLE_TYPES[kind]], used_market.prices(b)
+                    if state["sort"] != "discount" or state["descending"] != descending:
+                        problems.append(f"{kind}: sort is {state['sort']}/{state['descending']}")
+                    elif not used_market.is_sorted_by_discount(state, listed, descending):
+                        problems.append(f"{kind}: not sorted by discount ({'descending' if descending else 'ascending'})")
+                    else:
+                        sorted_windows += 1
+                if state["listings"]:
+                    state = used_market.select_row(b, kind, 0)
+                    height = used_market.panel_height(b, kind)
+                    if state["selected"] == 0:
+                        problems.append(f"{kind}: clicking a row selected nothing")
+                    elif state["details_lines"] < used_market.MIN_DETAILS_LINES:
+                        problems.append(f"{kind}: only {state['details_lines']} lines of details")
+                    elif height < state["details_lines"] * 10:
+                        problems.append(f"{kind}: details panel of {height}px is too small for {state['details_lines']} lines")
+                    else:
+                        detailed += 1
+                b.screenshot()  # draws the window with the discount column and the details
+                used_market.sort_by(b, kind, "name")
+                b.close_window(used_market.WINDOW_CLASS, used_market.VEHICLE_TYPES[kind])
+        except (BridgeError, ConnectionError, OSError, TimeoutError, KeyError, StopIteration) as e:
+            problems.append(f"{type(e).__name__}: {e}")
+            self.drop_mon(client)
+        self.check(not problems and client.alive(), f"used vehicle windows sort by discount and show details on {client.name}",
+                   f"{sorted_windows} sorted lists, {detailed} listings with details" + ("; " + "; ".join(problems[:4]) if problems else ""))
 
     def add_foreign_vehicles(self) -> None:
         """Every client runs a bus on the next client's road route; client1's train replaces client2's train."""
@@ -604,6 +661,7 @@ class FullTest:
                        f"{len(ref['vehicles'])} vehicles" + (" | " + " | ".join(mismatches) if mismatches else ""))
             if self.profile.get("sharing"):
                 self.sharing_check(label)
+            self.used_vehicle_check(label)
         finally:
             self.unpause()
 
@@ -981,8 +1039,16 @@ class FullTest:
                     b = self.mon(inst)
                     seq = b.last_log_seq()
                     b.fail_saves(1)
-                    b.console(f"save {name}", timeout=120)
-                    line = b.wait_log("File not writeable", timeout_ms=90000, since=seq)["text"]
+                    # A save still being written (the save churn event on a large map) makes the game ignore this
+                    # one without failing it: ask again until it is attempted.
+                    for attempt in range(8):
+                        b.console(f"save {name}", timeout=120)
+                        try:
+                            line = b.wait_log("File not writeable", timeout_ms=12000, since=seq)["text"]
+                            break
+                        except BridgeError as e:
+                            if "timeout" not in str(e) or attempt == 7:
+                                raise
                     info = b.info()
                     detail = line if info["networking"] else f"no longer in the network game after: {line}"
                     reported = info["networking"] and "Game save failed" in line and "No space left on device" in line
@@ -1144,6 +1210,7 @@ class FullTest:
             self.check(all(cl.alive() for cl in c.clients), "GUI exercise",
                        f"{st['rounds']} rounds, {st['windows']} windows, {st['clicks']} clicks on clients")
             self.check(not st["errors"], "GUI exercise without bridge errors", "; ".join(st["errors"][:6]), severity="warn")
+            self.used_vehicle_gui_check(0)
         self.sync_check("final")
         if self.profile.get("sharing"):
             self.sharing_final_checks()

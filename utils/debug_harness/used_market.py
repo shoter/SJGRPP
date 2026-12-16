@@ -1,0 +1,95 @@
+"""
+Used vehicle market helpers for scenarios and the full test: prices and discounts of the listings, and driving the
+used vehicle window (opening it, sorting it by discount, selecting a listing).
+"""
+
+from __future__ import annotations
+
+from custom_colour import click_dropdown_row, widget
+from ottd import Bridge
+
+WINDOW_CLASS = "BuyUsedVehicle"
+SHOW_NAMES = {"train": "used_trains", "road": "used_road_vehicles", "ship": "used_ships", "aircraft": "used_aircraft"}
+VEHICLE_TYPES = {"train": 0, "road": 1, "ship": 2, "aircraft": 3}   # VehicleType, also the number of the view-only window
+SORT_CRITERIA = ["name", "age", "price", "reliability", "max_speed", "running_cost", "discount"]   # UsedVehicleSort
+MAX_DISCOUNT = 75          # a used vehicle costs at least 25% of a new one
+MIN_DETAILS_LINES = 9      # what the purchase window shows for any model (5+) and for this used vehicle (4+)
+
+
+def uv_widget(name: str) -> int:
+    return widget("used_vehicle_widget.h", "enum BuyUsedVehicleWidgets", name)
+
+
+def expected_discount(price: int, new_price: int) -> int:
+    """Percent off the price of a new vehicle, rounded to the nearest percent, like GetUsedVehicleDiscountPercent."""
+    if new_price <= 0 or price >= new_price:
+        return 0
+    if price <= 0:
+        return 100
+    return ((new_price - price) * 100 + new_price // 2) // new_price
+
+
+def prices(b: Bridge) -> dict[int, dict]:
+    """Every listing: {id: {"price", "new_price", "discount"}}."""
+    out = {}
+    for item in filter(None, b.get("used_vehicles.prices")["used_vehicles.prices"].split(";")):
+        lid, price, new_price, discount = (int(x) for x in item.split(":"))
+        out[lid] = {"price": price, "new_price": new_price, "discount": discount}
+    return out
+
+
+def discount_problems(listed: dict[int, dict]) -> list[str]:
+    """Listings whose discount is not what their prices give, or is outside 0..MAX_DISCOUNT."""
+    return [f"listing {lid}: {p}" for lid, p in listed.items()
+            if p["discount"] != expected_discount(p["price"], p["new_price"]) or not 0 <= p["discount"] <= MAX_DISCOUNT]
+
+
+def windows(b: Bridge) -> dict[int, dict]:
+    """The open used vehicle windows by vehicle type: sort criteria, direction, selected listing, lines of details, listings in display order."""
+    out = {}
+    for item in filter(None, b.get("used_vehicles.windows")["used_vehicles.windows"].split(";")):
+        vtype, sort, descending, selected, lines, ids = item.split(":")
+        out[int(vtype)] = {"sort": SORT_CRITERIA[int(sort)], "descending": descending == "1", "selected": int(selected),
+                           "details_lines": int(lines), "listings": [int(x) for x in ids.split(",") if x]}
+    return out
+
+
+def open_window(b: Bridge, kind: str) -> dict:
+    """Open the view-only used vehicle window of a vehicle type and return its state."""
+    b.call("show", SHOW_NAMES[kind])
+    b.wait_frames(3)
+    return windows(b)[VEHICLE_TYPES[kind]]
+
+
+def sort_by(b: Bridge, kind: str, criteria: str, descending: bool = False) -> dict:
+    """Pick the sort criteria from the dropdown of the window and set the direction; returns the window's state."""
+    num = VEHICLE_TYPES[kind]
+    if windows(b)[num]["sort"] != criteria:
+        b.click_widget(WINDOW_CLASS, num, uv_widget("WID_UV_SORT_DROPDOWN"))
+        b.wait_frames(3)
+        click_dropdown_row(b, SORT_CRITERIA.index(criteria), len(SORT_CRITERIA))
+    if windows(b)[num]["descending"] != descending:
+        b.click_widget(WINDOW_CLASS, num, uv_widget("WID_UV_SORT_ASCENDING_DESCENDING"))
+        b.wait_frames(3)
+    return windows(b)[num]
+
+
+def select_row(b: Bridge, kind: str, row: int = 0) -> dict:
+    """Click a visible row of the list; returns the window's state once the details are drawn."""
+    num = VEHICLE_TYPES[kind]
+    widgets = {w["index"]: w for w in b.widgets(WINDOW_CLASS, num)["widgets"]}
+    lst = widgets[uv_widget("WID_UV_LIST")]
+    rows = 8  # the list is created 8 rows high
+    b.click(lst["x"] + lst["width"] // 3, lst["y"] + lst["height"] * (2 * row + 1) // (2 * rows))
+    b.wait_frames(4)  # the panel may grow to fit the details, which takes another paint
+    return windows(b)[num]
+
+
+def panel_height(b: Bridge, kind: str) -> int:
+    widgets = {w["index"]: w for w in b.widgets(WINDOW_CLASS, VEHICLE_TYPES[kind])["widgets"]}
+    return widgets[uv_widget("WID_UV_PANEL")]["height"]
+
+
+def is_sorted_by_discount(state: dict, listed: dict[int, dict], descending: bool = False) -> bool:
+    discounts = [listed[lid]["discount"] for lid in state["listings"] if lid in listed]
+    return discounts == sorted(discounts, reverse=descending)

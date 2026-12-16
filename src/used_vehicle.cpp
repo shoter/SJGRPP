@@ -40,6 +40,19 @@ static std::string DumpUsedVehicleListings()
 	return buf.to_string();
 }
 
+/** Prices of the listings as "id:price:price of a new vehicle:discount" separated by ';', for the debug bridge. */
+static std::string DumpUsedVehiclePrices()
+{
+	format_buffer buf;
+	for (const UsedVehicleListing &l : _used_vehicle_market.listings) {
+		const Engine *e = Engine::GetIfValid(l.engine);
+		if (e == nullptr) continue;
+		buf.format("{}:{}:{}:{};", l.id, static_cast<int64_t>(l.GetPrice()), static_cast<int64_t>(e->GetCost()), l.GetDiscountPercent());
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("used_vehicles.prices", DumpUsedVehiclePrices());
 DEBUG_BRIDGE_WATCH("used_vehicles.count", _used_vehicle_market.listings.size());
 DEBUG_BRIDGE_WATCH("used_vehicles.listings", DumpUsedVehicleListings());
 
@@ -75,6 +88,30 @@ Money UsedVehicleListing::GetPrice() const
 		permyriad = 9500 - (7000 * num * num) / (den * den);
 	}
 	return e->GetCost() * permyriad / 10000;
+}
+
+/**
+ * Get how much cheaper a used vehicle is than a new one.
+ * @param used_price Price of the used vehicle.
+ * @param new_price Price of a new vehicle of the same model.
+ * @return The discount in percent of the price of a new vehicle, rounded to the nearest percent, between 0 and 100.
+ */
+uint GetUsedVehicleDiscountPercent(Money used_price, Money new_price)
+{
+	if (new_price <= 0 || used_price >= new_price) return 0;
+	if (used_price <= 0) return 100;
+	const int64_t saved = static_cast<int64_t>(new_price - used_price);
+	const int64_t full = static_cast<int64_t>(new_price);
+	return static_cast<uint>((saved * 100 + full / 2) / full);
+}
+
+/**
+ * Get the discount of this used vehicle compared to a new vehicle of the same model.
+ * @return The discount in percent.
+ */
+uint UsedVehicleListing::GetDiscountPercent() const
+{
+	return GetUsedVehicleDiscountPercent(this->GetPrice(), Engine::Get(this->engine)->GetCost());
 }
 
 /**

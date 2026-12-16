@@ -6141,20 +6141,20 @@ STR_USED_VEHICLE_LIST_TOOLTIP                                   :{BLACK}Used veh
 STR_USED_VEHICLE_ROW_NAME                                       :{BLACK}{ENGINE}
 STR_USED_VEHICLE_ROW_NAME_CUSTOM                                :{BLACK}{ENGINE} {GRAY}"{RAW_STRING}"
 STR_USED_VEHICLE_ROW_AGE                                        :{BLACK}{NUM} yr
+STR_USED_VEHICLE_ROW_DISCOUNT                                   :{BLACK}-{NUM}%
+STR_USED_VEHICLE_ROW_NO_DISCOUNT                                :{BLACK}0%
 STR_USED_VEHICLE_ROW_PRICE                                      :{GOLD}{CURRENCY_LONG}
 STR_USED_VEHICLE_EMPTY                                          :{GRAY}No used vehicles are offered at the moment
 STR_USED_VEHICLE_DISABLED                                       :{GRAY}The used vehicle market is disabled
-STR_USED_VEHICLE_INFO_ENGINE                                    :{BLACK}Model: {GOLD}{ENGINE}
 STR_USED_VEHICLE_INFO_NAME                                      :{BLACK}Name: {GOLD}{RAW_STRING}
 STR_USED_VEHICLE_INFO_AGE                                       :{BLACK}Age: {GOLD}{NUM} year{P "" s} {BLACK}(lifespan: {NUM} year{P "" s})
-STR_USED_VEHICLE_INFO_PRICE                                     :{BLACK}Price: {GOLD}{CURRENCY_LONG} {BLACK}(new: {CURRENCY_LONG})
-STR_USED_VEHICLE_INFO_RELIABILITY                               :{BLACK}Reliability: {GOLD}{COMMA}%
-STR_USED_VEHICLE_INFO_RUNNING_COST                              :{BLACK}Running cost: {GOLD}{CURRENCY_LONG}/yr
-STR_USED_VEHICLE_INFO_RUNNING_COST_PERIOD                       :{BLACK}Running cost: {GOLD}{CURRENCY_LONG}/period
+STR_USED_VEHICLE_INFO_PRICE                                     :{BLACK}Used price: {GOLD}{CURRENCY_LONG} {BLACK}(new: {CURRENCY_LONG})
+STR_USED_VEHICLE_INFO_RELIABILITY                               :{BLACK}Current reliability: {GOLD}{COMMA}%
 STR_USED_VEHICLE_INFO_NOT_ON_SALE                               :{BLACK}This model is no longer sold new
 STR_USED_VEHICLE_INFO_NOT_HERE                                  :{RED}Can't be used in this depot
 STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS                           :{BLACK}Previous owners:
 STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS_UNKNOWN                   :{BLACK}Previous owners: {GOLD}unknown
+STR_USED_VEHICLE_SORT_BY_DISCOUNT                               :Discount
 STR_USED_VEHICLE_BUY_BUTTON                                     :{BLACK}Buy Used Vehicle
 STR_USED_VEHICLE_BUY_TOOLTIP                                    :{BLACK}Buy the selected used vehicle. Shift+Click shows estimated cost without purchase
 

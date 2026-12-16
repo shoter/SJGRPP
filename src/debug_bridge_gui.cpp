@@ -24,6 +24,7 @@
 #include "station_func.h"
 #include "timetable.h"
 #include "town.h"
+#include "used_vehicle.h"
 #include "vehicle_base.h"
 #include "vehicle_gui.h"
 #include "linkgraph/linkgraph_gui.h"
@@ -115,6 +116,10 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "road_vehicles", company([](CompanyID c) { ShowVehicleListWindow(c, VehicleType::Road); }) },
 		{ "ships", company([](CompanyID c) { ShowVehicleListWindow(c, VehicleType::Ship); }) },
 		{ "aircraft", company([](CompanyID c) { ShowVehicleListWindow(c, VehicleType::Aircraft); }) },
+		{ "used_trains", plain([]() { ShowBuyUsedVehicleWindow(INVALID_TILE, VehicleType::Train); }) },
+		{ "used_road_vehicles", plain([]() { ShowBuyUsedVehicleWindow(INVALID_TILE, VehicleType::Road); }) },
+		{ "used_ships", plain([]() { ShowBuyUsedVehicleWindow(INVALID_TILE, VehicleType::Ship); }) },
+		{ "used_aircraft", plain([]() { ShowBuyUsedVehicleWindow(INVALID_TILE, VehicleType::Aircraft); }) },
 		{ "station", station(ShowStationViewWindow) },
 		{ "station_cargo", station(ShowStationCargo) },
 		{ "departures", station(ShowDeparturesWindow) },
