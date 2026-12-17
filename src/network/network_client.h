@@ -152,6 +152,7 @@ struct NetworkJoinInfo {
 	CompanyID company;             ///< The company to join.
 	std::string server_password;   ///< The password of the server to join.
 	std::string company_password;  ///< The password of the company to join.
+	bool rejoin_last_company = false; ///< Once in the game, move to the company remembered from the last visit (the "Join Last" button).
 };
 
 extern NetworkJoinInfo _network_join;

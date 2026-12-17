@@ -2274,6 +2274,7 @@ STR_INTRO_PLAY_SCENARIO                                         :{BLACK}Play Sce
 STR_INTRO_PLAY_HEIGHTMAP                                        :{BLACK}Play Heightmap
 STR_INTRO_SCENARIO_EDITOR                                       :{BLACK}Scenario Editor
 STR_INTRO_MULTIPLAYER                                           :{BLACK}Multiplayer
+STR_INTRO_JOIN_LAST                                             :{BLACK}Join Last
 
 STR_INTRO_GAME_OPTIONS                                          :{BLACK}Game Options
 STR_INTRO_HIGHSCORE                                             :{BLACK}Highscore Table
@@ -2287,6 +2288,7 @@ STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Start a 
 STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Start a new game, using a customised scenario
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Create a customised game world/scenario
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Start a multiplayer game
+STR_INTRO_TOOLTIP_JOIN_LAST                                     :{BLACK}Join the multiplayer server you joined last, and the company you were in there
 
 STR_INTRO_TOOLTIP_TEMPERATE                                     :{BLACK}Select 'temperate' landscape style
 STR_INTRO_TOOLTIP_SUB_ARCTIC_LANDSCAPE                          :{BLACK}Select 'sub-arctic' landscape style

@@ -15,6 +15,7 @@
 #include "textbuf_gui.h"
 #include "help_gui.h"
 #include "network/network.h"
+#include "network/network_func.h"
 #include "genworld.h"
 #include "network/network_gui.h"
 #include "network/network_content.h"
@@ -282,6 +283,9 @@ struct SelectGameWindow : public Window {
 
 		bool missing_lang = _current_language->missing >= _settings_client.gui.missing_strings_threshold && !disable_missing;
 		this->GetWidget<NWidgetStacked>(WID_SGI_TRANSLATION_SELECTION)->SetDisplayedPlane(missing_lang ? 0 : SZSP_NONE);
+
+		/* Nothing to go back to before the first server was joined. */
+		this->SetWidgetDisabledState(WID_SGI_JOIN_LAST, _settings_client.network.last_joined.empty());
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -348,6 +352,14 @@ struct SelectGameWindow : public Window {
 				}
 				break;
 
+			case WID_SGI_JOIN_LAST:
+				if (!_network_available) {
+					ShowErrorMessage(GetEncodedString(STR_NETWORK_ERROR_NOTAVAILABLE), {}, WarningLevel::Error);
+				} else {
+					NetworkClientJoinLastGame();
+				}
+				break;
+
 			case WID_SGI_OPTIONS:         ShowGameOptions(); break;
 			case WID_SGI_HIGHSCORE:       ShowHighscoreTable(); break;
 			case WID_SGI_HELP:            ShowHelpWindow(); break;
@@ -380,6 +392,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_select_game_widgets 
 			/* Multi player */
 			NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_PLAY_NETWORK), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_COMPANY_GENERAL, STR_INTRO_MULTIPLAYER, STR_INTRO_TOOLTIP_MULTIPLAYER), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
+				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_JOIN_LAST), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_COMPANY_LIST, STR_INTRO_JOIN_LAST, STR_INTRO_TOOLTIP_JOIN_LAST), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 			EndContainer(),
 
 			NWidget(NWID_SELECTION, Colours::Invalid, WID_SGI_BASESET_SELECTION),

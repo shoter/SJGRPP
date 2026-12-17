@@ -60,6 +60,8 @@ void NetworkClientsToSpectators(CompanyID cid);
 bool NetworkClientConnectGame(std::string_view connection_string, CompanyID default_company, std::string_view join_server_password = {}, std::string_view join_company_password = {});
 void NetworkClientJoinGame();
 void NetworkClientRequestMove(CompanyID company, std::string_view pass = {});
+bool NetworkClientJoinLastGame();
+void NetworkClientRememberCompany(CompanyID company);
 void NetworkClientSendRcon(std::string_view password, std::string_view command);
 void NetworkClientSendSettingsPassword(std::string_view password);
 void NetworkClientSendChat(NetworkAction action, NetworkChatDestinationType type, int dest, std::string_view msg, NetworkTextMessageData data = NetworkTextMessageData());

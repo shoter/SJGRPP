@@ -27,6 +27,7 @@ enum SelectGameIntroWidgets : WidgetID {
 	WID_SGI_HELP,                  ///< Help and manuals button.
 	WID_SGI_CONTENT_DOWNLOAD,      ///< Content Download button.
 	WID_SGI_EXIT,                  ///< Exit button.
+	WID_SGI_JOIN_LAST,             ///< Join last server button.
 
 	WID_SGI_TEMPERATE_LANDSCAPE,   ///< Select temperate landscape button.
 	WID_SGI_ARCTIC_LANDSCAPE,      ///< Select arctic landscape button.
