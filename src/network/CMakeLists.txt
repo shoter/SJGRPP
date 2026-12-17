@@ -25,6 +25,7 @@ add_files(
     network_gui.cpp
     network_gui.h
     network_internal.h
+    network_join_last.h
     network_query.cpp
     network_query.h
     network_server.cpp

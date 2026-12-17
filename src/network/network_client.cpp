@@ -29,6 +29,7 @@
 #include "network_base.h"
 #include "network_client.h"
 #include "network_gamelist.h"
+#include "network_join_last.h"
 #include "../core/backup_type.hpp"
 #include "../thread.h"
 #include "../social_integration.h"
@@ -40,6 +41,8 @@
 #include "../debug_settings.h"
 #include "../time_chrono.h"
 #include "../session_stats.h"
+#include "../settings_func.h"
+#include "../openttd.h"
 #include "../3rdparty/monocypher/monocypher.h"
 
 #include <tuple>
@@ -51,6 +54,7 @@
 /* This file handles all the client-commands */
 
 static void ResetClientConnectionKeyStates();
+static void RejoinLastCompany();
 
 /** Read some packets, and when do use that data as initial load filter. */
 struct PacketReader : LoadFilter {
@@ -358,6 +362,8 @@ void ClientNetworkGameSocketHandler::ClientError(NetworkRecvStatus res)
 		}
 	}
 
+	if (_network_join.rejoin_last_company) RejoinLastCompany();
+
 	if (_network_sync_record_counts.size() >= 128) {
 		/* Remove records from start of queue */
 		_network_sync_records.erase(_network_sync_records.begin(), _network_sync_records.begin() + _network_sync_record_counts[0]);
@@ -400,6 +406,50 @@ std::string _network_server_name;
 
 /** Information about the game to join to. */
 NetworkJoinInfo _network_join;
+
+/** The company password sent to the server, not known to be right until the server lets us into the company. */
+static SentCompanyPassword _sent_company_password;
+
+/** Write the server and company "Join Last" goes to to private.cfg and secrets.cfg; the game might not exit cleanly. */
+static void SaveLastJoined()
+{
+	if (_save_config) SaveToConfig(STCF_PRIVATE | STCF_SECRETS);
+}
+
+/**
+ * Remember the company this client is in now, for the "Join Last" button of the main menu.
+ * @param company The company the client is in, or COMPANY_SPECTATOR.
+ */
+void NetworkClientRememberCompany(CompanyID company)
+{
+	if (!_networking || _network_server) return;
+
+	if (!Company::IsValidID(company)) company = COMPANY_SPECTATOR;
+	_settings_client.network.last_joined_company = company.base();
+	_settings_client.network.last_joined_company_pass = _sent_company_password.TakeFor(company);
+	SaveLastJoined();
+}
+
+/**
+ * After "Join Last": ask the server to move us to the company we were in on our last visit.
+ * Does nothing until we have caught up with the server, as it refuses the request before that.
+ */
+static void RejoinLastCompany()
+{
+	/* The server takes the request only from a client it considers caught up, which it decides from the
+	 * frame in our acknowledgements: at most a day behind. Wait until we are well within that, to leave
+	 * room for frames the server ran in the meantime, and tell the server where we are. */
+	if (_network_first_time || _frame_counter + DAY_TICKS / 4 < _frame_counter_server) return;
+	_network_join.rejoin_last_company = false;
+
+	const CompanyID company{_settings_client.network.last_joined_company};
+	/* Gone, or taken over by an AI; we stay a spectator. */
+	if (!Company::IsValidHumanID(company)) return;
+
+	MyClient::SendAck();
+	/* When the password is no longer right the server ignores the request, and we stay a spectator. */
+	MyClient::SendMove(company, _settings_client.network.last_joined_company_pass);
+}
 
 /** Make sure the server ID length is the same as a md5 hash. */
 static_assert(NETWORK_SERVER_ID_LENGTH == MD5_HASH_BYTES * 2 + 1);
@@ -526,6 +576,8 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::SendAuthResponse()
  */
 NetworkRecvStatus ClientNetworkGameSocketHandler::SendCompanyPassword(std::string_view password)
 {
+	_sent_company_password.Set(_network_join.company, password);
+
 	auto p = std::make_unique<Packet>(my_client, PacketGameType::ClientCompanyPassword, TCP_MTU);
 	p->Send_string(GenerateCompanyPasswordHash(password, _company_password_server_id, _company_password_game_seed));
 	my_client->SendPacket(std::move(p));
@@ -710,6 +762,12 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::SendDesyncSyncData()
  */
 NetworkRecvStatus ClientNetworkGameSocketHandler::SendSetPassword(std::string_view password)
 {
+	if (Company::IsValidID(_local_company)) {
+		/* Our company gets another password; "Join Last" needs the new one. */
+		_settings_client.network.last_joined_company_pass = password;
+		SaveLastJoined();
+	}
+
 	auto p = std::make_unique<Packet>(my_client, PacketGameType::ClientSetPassword, TCP_MTU);
 
 	p->Send_string(GenerateCompanyPasswordHash(password, _company_password_server_id, _company_password_game_seed));
@@ -762,6 +820,8 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::SendRCon(std::string_view pass
  */
 NetworkRecvStatus ClientNetworkGameSocketHandler::SendMove(CompanyID company, std::string_view password)
 {
+	_sent_company_password.Set(company, password);
+
 	auto p = std::make_unique<Packet>(my_client, PacketGameType::ClientMove, TCP_MTU);
 	p->Send_uint8(company);
 	p->Send_string(GenerateCompanyPasswordHash(password, _company_password_server_id, _company_password_game_seed));
@@ -1167,6 +1227,13 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerMapDone(Packet &)
 		SetLocalCompany(_network_join.company);
 	}
 
+	/* We are in: remember where for "Join Last", unless that is about to take us back to the company it remembers. */
+	if (_network_join.rejoin_last_company) {
+		SaveLastJoined();
+	} else {
+		NetworkClientRememberCompany(_local_company);
+	}
+
 	SocialIntegration::EventEnterMultiplayer(Map::SizeX(), Map::SizeY());
 
 	return NetworkRecvStatus::Okay;
@@ -1454,6 +1521,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerMove(Packet &p)
 
 	if (client_id == _network_own_client_id) {
 		SetLocalCompany(company_id);
+		NetworkClientRememberCompany(company_id);
 	}
 
 	return NetworkRecvStatus::Okay;
@@ -1561,6 +1629,7 @@ void NetworkClient_Connected()
 	_frame_counter = 0;
 	_frame_counter_server = 0;
 	last_ack_frame = 0;
+	_sent_company_password = {};
 	ResetClientConnectionKeyStates();
 	/* Request the game-info */
 	MyClient::SendJoin();

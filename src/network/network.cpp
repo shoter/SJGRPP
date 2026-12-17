@@ -942,6 +942,7 @@ bool NetworkClientConnectGame(std::string_view connection_string, CompanyID defa
 	_network_join.company = join_as;
 	_network_join.server_password = join_server_password;
 	_network_join.company_password = join_company_password;
+	_network_join.rejoin_last_company = false;
 
 	if (_game_mode == GameMode::Menu) {
 		/* From the menu we can immediately continue with the actual join. */
@@ -958,6 +959,24 @@ bool NetworkClientConnectGame(std::string_view connection_string, CompanyID defa
 }
 
 /**
+ * Join the server that was joined last, also when that was in an earlier session of the game,
+ * and once in the game move to the company the client was in there.
+ * @return Whether the join has started.
+ */
+bool NetworkClientJoinLastGame()
+{
+	/* A copy, as joining writes to the setting. */
+	const std::string last_joined = _settings_client.network.last_joined;
+	if (last_joined.empty()) return false;
+
+	/* Join as spectator and ask for the company afterwards. Asking for it while joining would get us
+	 * refused by the server when the company is gone or its password changed; this way we are in at least. */
+	if (!NetworkClientConnectGame(last_joined, COMPANY_SPECTATOR)) return false;
+	_network_join.rejoin_last_company = true;
+	return true;
+}
+
+/**
  * Actually perform the joining to the server. Use #NetworkClientConnectGame
  * when you want to connect to a specific server/company. This function
  * assumes _network_join is already fully set up.
@@ -967,6 +986,11 @@ void NetworkClientJoinGame()
 	NetworkDisconnect();
 	NetworkInitialize();
 
+	if (_settings_client.network.last_joined != _network_join.connection_string) {
+		/* Another server: the company remembered for "Join Last" belongs to the previous one. */
+		_settings_client.network.last_joined_company = COMPANY_SPECTATOR.base();
+		_settings_client.network.last_joined_company_pass.clear();
+	}
 	_settings_client.network.last_joined = _network_join.connection_string;
 	_network_join_status = NetworkJoinStatus::Connecting;
 	ShowJoinStatusWindow();

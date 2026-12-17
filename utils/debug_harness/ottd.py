@@ -429,7 +429,8 @@ class Instance:
                  port: int | None = None, resolution: tuple[int, int] = (1280, 720), lockstep: bool = False,
                  client_name: str | None = None, server_port: int | None = None, debug: str = "",
                  config: dict[str, dict[str, Any]] | None = None, content: Path | str | None = DEFAULT_CONTENT,
-                 extra_args: Iterable[str] = (), clean: bool = True):
+                 extra_args: Iterable[str] = (), clean: bool = True,
+                 save_config: bool = False):
         self.name = name
         self.mode = mode
         self.root = (Path(root) if root else DEFAULT_RUN_ROOT).resolve()
@@ -445,6 +446,7 @@ class Instance:
         self.content = Path(content) if content else None
         self.extra_args = list(extra_args)
         self.clean = clean
+        self.save_config = save_config  # let the game write its .cfg files, as it does for a player
         self.proc: subprocess.Popen | None = None
         self._bridge: Bridge | None = None
         self._stdout = None
@@ -494,6 +496,8 @@ class Instance:
 
     def command_line(self, args: Iterable[str] = ()) -> list[str]:
         cmd = [str(self.exe), "-c", str(self.dir / "openttd.cfg"), "-x", "-s", "null", "-m", "null"]
+        if self.save_config:
+            cmd.remove("-x")
         if self.mode == "dedicated":
             cmd += ["-D", f"127.0.0.1:{self.server_port}" if self.server_port else ""]
             cmd = [c for c in cmd if c != ""]
@@ -510,9 +514,13 @@ class Instance:
 
     # ---- lifecycle ----
 
-    def start(self, *args: str, wait: float = 60.0) -> "Instance":
-        """Start the process (extra args are appended to the command line) and wait for the bridge."""
-        self.prepare()
+    def start(self, *args: str, wait: float = 60.0, prepare: bool = True) -> "Instance":
+        """
+        Start the process (extra args are appended to the command line) and wait for the bridge.
+        prepare=False starts it again in the personal dir as the last run left it (with save_config: its .cfg files).
+        """
+        if prepare:
+            self.prepare()
         env = dict(os.environ)
         env["OTTD_DEBUG_BRIDGE"] = str(self.port)
         cmd = self.command_line(args)

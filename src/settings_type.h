@@ -633,6 +633,8 @@ struct NetworkSettings {
 	uint8_t       min_active_clients;                     ///< minimum amount of active clients to unpause the game
 	bool        reload_cfg;                               ///< reload the config file before restarting
 	std::string last_joined;                              ///< Last joined server
+	uint8_t     last_joined_company;                      ///< Company the client was in on the last joined server, COMPANY_SPECTATOR when it was in none
+	std::string last_joined_company_pass;                 ///< Password of that company, empty when it has none or it is not known
 	UseRelayService use_relay_service;                    ///< Use relay service?
 	ParticipateSurvey participate_survey;                 ///< Participate in the automated survey
 
