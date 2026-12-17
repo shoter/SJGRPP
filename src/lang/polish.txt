@@ -2652,6 +2652,7 @@ STR_INTRO_PLAY_SCENARIO                                         :{BLACK}Scenariu
 STR_INTRO_PLAY_HEIGHTMAP                                        :{BLACK}Mapy Wysokości
 STR_INTRO_SCENARIO_EDITOR                                       :{BLACK}Edytor Scenariuszy
 STR_INTRO_MULTIPLAYER                                           :{BLACK}Gra Wieloosobowa
+STR_INTRO_JOIN_LAST                                             :{BLACK}Dołącz do ostatniego
 
 STR_INTRO_GAME_OPTIONS                                          :{BLACK}Opcje Gry
 STR_INTRO_HIGHSCORE                                             :{BLACK}Najwyższe Wyniki
@@ -2665,6 +2666,7 @@ STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Rozpoczn
 STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Rozpocznij nową rozgrywkę, korzystając z przygotowanego scenariusza
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Stwórz własny świat/scenariusz
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Rozpocznij rozgrywkę wieloosobową
+STR_INTRO_TOOLTIP_JOIN_LAST                                     :{BLACK}Dołącz do serwera gry wieloosobowej, do którego ostatnio dołączono, i do firmy, w której tam grano
 
 STR_INTRO_TOOLTIP_TEMPERATE                                     :{BLACK}Wybierz krajobraz „umiarkowany”
 STR_INTRO_TOOLTIP_SUB_ARCTIC_LANDSCAPE                          :{BLACK}Wybierz krajobraz „arktyczny”

@@ -409,6 +409,8 @@ NetworkJoinInfo _network_join;
 
 /** The company password sent to the server, not known to be right until the server lets us into the company. */
 static SentCompanyPassword _sent_company_password;
+/** The server password sent to the server, not known to be right until the server lets us in. */
+static std::string _sent_server_password;
 
 /** Write the server and company "Join Last" goes to to private.cfg and secrets.cfg; the game might not exit cleanly. */
 static void SaveLastJoined()
@@ -978,6 +980,12 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerError(Packet &p)
 		ShowErrorMessage(GetEncodedString(err), {}, WarningLevel::Critical);
 	}
 
+	if (error == NetworkErrorCode::WrongPassword && this->status == ServerStatus::AuthGame) {
+		/* The server password was changed; forget ours so that "Join Last" asks for it. */
+		_settings_client.network.last_joined_server_pass.clear();
+		SaveLastJoined();
+	}
+
 	/* Perform an emergency save if we had already entered the game */
 	if (this->status == ServerStatus::Active) ClientNetworkEmergencySave();
 
@@ -1019,6 +1027,11 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerCheckNewGRFs(Pack
 /** Handles requests by immediately returning the server password, or show the user to password window. */
 class ClientGamePasswordRequestHandler : public NetworkAuthenticationPasswordRequestHandler {
 	void SendResponse() override { MyClient::SendAuthResponse(); }
+	void Reply(const std::string &password) override
+	{
+		_sent_server_password = password;
+		this->NetworkAuthenticationPasswordRequestHandler::Reply(password);
+	}
 	void AskUserForPassword(std::shared_ptr<NetworkAuthenticationPasswordRequest> request) override
 	{
 		if (!_network_join.server_password.empty()) {
@@ -1062,6 +1075,10 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerEnableEncryption(
 	this->authentication_handler = nullptr;
 
 	this->status = ServerStatus::Encrypted;
+
+	/* The server let us in, so the password we sent (none, when it did not ask) is the one "Join Last" needs. */
+	_settings_client.network.last_joined_server_pass = std::move(_sent_server_password);
+	_sent_server_password.clear();
 
 	return this->SendIdentify();
 }
@@ -1630,6 +1647,7 @@ void NetworkClient_Connected()
 	_frame_counter_server = 0;
 	last_ack_frame = 0;
 	_sent_company_password = {};
+	_sent_server_password.clear();
 	ResetClientConnectionKeyStates();
 	/* Request the game-info */
 	MyClient::SendJoin();

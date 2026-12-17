@@ -967,11 +967,12 @@ bool NetworkClientJoinLastGame()
 {
 	/* A copy, as joining writes to the setting. */
 	const std::string last_joined = _settings_client.network.last_joined;
+	const std::string server_password = _settings_client.network.last_joined_server_pass;
 	if (last_joined.empty()) return false;
 
 	/* Join as spectator and ask for the company afterwards. Asking for it while joining would get us
 	 * refused by the server when the company is gone or its password changed; this way we are in at least. */
-	if (!NetworkClientConnectGame(last_joined, COMPANY_SPECTATOR)) return false;
+	if (!NetworkClientConnectGame(last_joined, COMPANY_SPECTATOR, server_password)) return false;
 	_network_join.rejoin_last_company = true;
 	return true;
 }
@@ -987,9 +988,10 @@ void NetworkClientJoinGame()
 	NetworkInitialize();
 
 	if (_settings_client.network.last_joined != _network_join.connection_string) {
-		/* Another server: the company remembered for "Join Last" belongs to the previous one. */
+		/* Another server: the company and passwords remembered for "Join Last" belong to the previous one. */
 		_settings_client.network.last_joined_company = COMPANY_SPECTATOR.base();
 		_settings_client.network.last_joined_company_pass.clear();
+		_settings_client.network.last_joined_server_pass.clear();
 	}
 	_settings_client.network.last_joined = _network_join.connection_string;
 	_network_join_status = NetworkJoinStatus::Connecting;
