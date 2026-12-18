@@ -120,11 +120,7 @@ def run(ctx):
         b.wait_frames(3)
 
         # Closing and opening the list keeps the selection; a plain click then selects one cargo only.
-        b.click_widget(window_class, number, filter_widget)
-        b.wait_frames(5)
-        if vl.dropdown_items(b):
-            b.key("esc")
-            b.wait_frames(5)
+        vl.close_dropdown(b, window_class, number, filter_widget)
         ctx.check(not vl.dropdown_items(b), f"{label}: the drop down list can be closed without a selection")
         check_list([m, c], f"{label}: the selection is kept when the list is closed")
         open_dropdown()
@@ -137,8 +133,8 @@ def run(ctx):
     vli = number   # the window number of a vehicle list is its packed VehicleListIdentifier
 
     # "Start all" acts on the filtered trains only (mail and coal are selected).
-    b.key("esc")
-    b.wait_frames(5)
+    vl.close_dropdown(b, "TrainList", number, vl.vl_widget("WID_VL_FILTER_BY_CARGO"))
+    ctx.check(not vl.dropdown_items(b), "the drop down list is closed before using the buttons of the window")
     ctx.check(all(vl.stopped(b, t) for t in trains), "every train is stopped in the depot")
     b.click_widget("TrainList", number, vl.vl_widget("WID_VL_START_ALL"))
     b.step(2)
@@ -183,7 +179,6 @@ def run(ctx):
     b.console("setting advanced_vehicle_list 2")
     b.call("show", "trains")
     b.wait_frames(3)
-    run_list("TrainList", vl.gl_widget("WID_GL_FILTER_BY_CARGO"), "groups")
-    b.key("esc")
-    b.wait_frames(5)
+    _, number = run_list("TrainList", vl.gl_widget("WID_GL_FILTER_BY_CARGO"), "groups")
+    vl.close_dropdown(b, "TrainList", number, vl.gl_widget("WID_GL_FILTER_BY_CARGO"))
     ctx.check(not ctx.health_problems(), "game still running")

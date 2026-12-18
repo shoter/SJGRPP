@@ -73,6 +73,13 @@ def click_dropdown_item(b: Bridge, result: int, ctrl: bool = False) -> None:
     b.wait_frames(10)
 
 
+def close_dropdown(b: Bridge, window_class: str, number: int, button: int) -> None:
+    """Close the open drop down list without selecting an item, by clicking its button again."""
+    if dropdown_items(b):
+        b.click_widget(window_class, number, button)
+        b.wait_frames(5)
+
+
 def cargo_filter(cargoes: set[int] | None = None, special: int = CF_ANY) -> bytes:
     """A VehicleListCargoFilter as commands carry it: the special criteria, then the mask of the cargoes."""
     return struct.pack("<BQ", special, sum(1 << c for c in cargoes or ()))

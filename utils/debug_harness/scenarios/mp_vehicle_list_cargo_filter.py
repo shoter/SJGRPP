@@ -53,8 +53,8 @@ def run(ctx):
     vl.click_dropdown_item(c1, p, ctrl=True)
     vl.click_dropdown_item(c1, m, ctrl=True)
     ctx.check(len(vl.dropdown_items(c1)) > 0, "the drop down list stays open while cargoes are selected with Ctrl+Click")
-    c1.key("esc")
-    c1.wait_frames(5)
+    vl.close_dropdown(c1, "TrainList", number, vl.vl_widget("WID_VL_FILTER_BY_CARGO"))
+    ctx.check(not vl.dropdown_items(c1), "the drop down list closes when its button is clicked again")
     shown = vl.windows(c1)[0]
     ctx.check_eq(sorted(shown["cargoes"]), sorted([p, m]), "client1 selected passengers and mail")
     ctx.check_eq(sorted(shown["vehicles"]), carrying(p, m), "client1's list shows the trains carrying passengers and mail")
