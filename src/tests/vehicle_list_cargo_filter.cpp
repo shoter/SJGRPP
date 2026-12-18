@@ -40,7 +40,7 @@ TEST_CASE("VehicleListCargoFilter - single criteria")
 	VehicleListCargoFilter last(LAST_CARGO);
 	CHECK(last.GetSingle() == LAST_CARGO);
 
-	for (CargoType special : {CargoFilterCriteria::CF_FREIGHT, CargoFilterCriteria::CF_NONE}) {
+	for (CargoType special : {CargoFilterCriteria::CF_FREIGHT, CargoFilterCriteria::CF_NONE, CargoFilterCriteria::CF_ENGINES}) {
 		VehicleListCargoFilter filter(special);
 		CHECK_FALSE(filter.IsAny());
 		CHECK(filter.cargoes.None());
@@ -85,6 +85,15 @@ TEST_CASE("VehicleListCargoFilter - special criteria are not combined")
 	CHECK(filter == VehicleListCargoFilter(COAL));
 	filter.Toggle(COAL);
 	CHECK(filter.IsAny());
+
+	/* The criterion of the purchase lists for locomotives only behaves the same. */
+	filter.Toggle(MAIL);
+	filter.Toggle(CargoFilterCriteria::CF_ENGINES);
+	CHECK(filter == VehicleListCargoFilter(CargoFilterCriteria::CF_ENGINES));
+	CHECK(filter.GetSingle() == CargoFilterCriteria::CF_ENGINES);
+	CHECK_FALSE(filter.IsAny());
+	filter.Toggle(MAIL);
+	CHECK(filter == VehicleListCargoFilter(MAIL));
 
 	filter.Toggle(CargoFilterCriteria::CF_NONE);
 	CHECK(filter == VehicleListCargoFilter(CargoFilterCriteria::CF_NONE));

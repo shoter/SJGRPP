@@ -281,6 +281,7 @@ STR_TOOLTIP_GROUP_ORDER                                         :{BLACK}Select g
 STR_TOOLTIP_SORT_ORDER                                          :{BLACK}Select sorting order (descending/ascending)
 STR_TOOLTIP_SORT_CRITERIA                                       :{BLACK}Select sorting criteria
 STR_TOOLTIP_FILTER_CRITERIA                                     :{BLACK}Select filtering criteria
+STR_TOOLTIP_FILTER_PURCHASE_CARGO_CRITERIA                      :{BLACK}Select the cargo to show vehicles for. Ctrl+Click to select several cargoes: only vehicles which can carry each of them are shown
 STR_TOOLTIP_FILTER_CARGO_CRITERIA                               :{BLACK}Select the cargo to show vehicles of. Ctrl+Click to select several cargoes: only vehicles carrying all of them are shown
 STR_BUTTON_SORT_BY                                              :{BLACK}Sort by
 STR_BUTTON_CATCHMENT                                            :{BLACK}Coverage

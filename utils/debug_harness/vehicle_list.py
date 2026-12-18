@@ -11,7 +11,7 @@ from custom_colour import widget
 from ottd import Bridge
 from transport import RAILTYPE_RAIL, Builder
 
-CF_ANY, CF_NONE, CF_FREIGHT = 64, 65, 67   # CargoFilterCriteria
+CF_ANY, CF_NONE, CF_ENGINES, CF_FREIGHT = 64, 65, 66, 67   # CargoFilterCriteria
 VEHICLE_STOPPED = 0x02                     # VehState::Stopped
 
 
@@ -52,6 +52,25 @@ def windows(b: Bridge) -> list[dict]:
         out.append({"class": int(cls), "number": int(number), "special": int(special),
                     "cargoes": {c for c in range(64) if mask >> c & 1},
                     "vehicles": {int(x) for x in ids.split(",") if x}, "text": text})
+    return out
+
+
+def bv_widget(name: str) -> int:
+    return widget("build_vehicle_widget.h", "enum BuildVehicleWidgets", name)
+
+
+def purchase_windows(b: Bridge) -> list[dict]:
+    """
+    The lists of the open purchase windows: window number, panel (1 for the wagons of the train window with two panels,
+    else 0), cargo filter (special criteria, selected cargo types), shown engines, text of the filter button.
+    """
+    out = []
+    for item in filter(None, b.get("build_vehicle.windows")["build_vehicle.windows"].split(";")):
+        number, panel, special, cargoes, ids, text = item.split(":", 5)
+        mask = int(cargoes, 16)
+        out.append({"number": int(number), "panel": int(panel), "special": int(special),
+                    "cargoes": {c for c in range(64) if mask >> c & 1},
+                    "engines": {int(x) for x in ids.split(",") if x}, "text": text})
     return out
 
 

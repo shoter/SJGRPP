@@ -32,6 +32,9 @@
 #include "vehicle_func.h"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
+#include "dropdown_common_type.h"
+#include "debug_bridge.h"
+#include "core/format.hpp"
 #include "engine_gui.h"
 #include "cargotype.h"
 #include "core/backup_type.hpp"
@@ -86,7 +89,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_build_vehicle_widget
 		NWidget(NWID_HORIZONTAL),
 			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_HIDDEN_ENGINES),
 			NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_UNAVAILABLE_ENGINES), SetStringTip(STR_SHOW_UNAVAILABLE_ENGINES, STR_SHOW_UNAVAILABLE_ENGINES_TOOLTIP),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_PURCHASE_CARGO_CRITERIA),
 			NWidget(WWT_IMGBTN, Colours::Grey, WID_BV_CONFIGURE_BADGES), SetAspect(WidgetDimensions::ASPECT_UP_DOWN_BUTTON), SetResize(0, 0), SetFill(0, 1), SetSpriteTip(SPR_EXTRA_MENU, STR_BADGE_CONFIG_MENU_TOOLTIP),
 		EndContainer(),
 		NWidget(WWT_PANEL, Colours::Grey),
@@ -140,7 +143,7 @@ static constexpr NWidgetPart _nested_build_vehicle_widgets_train_advanced[] = {
 				NWidget(NWID_HORIZONTAL),
 					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_HIDDEN_LOCOS),
 					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_UNAVAILABLE_LOCOS), SetStringTip(STR_SHOW_UNAVAILABLE_ENGINES, STR_SHOW_UNAVAILABLE_ENGINES_TOOLTIP),
-					NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN_LOCO), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+					NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN_LOCO), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_PURCHASE_CARGO_CRITERIA),
 				EndContainer(),
 				NWidget(WWT_PANEL, Colours::Grey),
 					NWidget(WWT_EDITBOX, Colours::Grey, WID_BV_FILTER_LOCO), SetResize(1, 0), SetFill(1, 0), SetPadding(2), SetStringTip(STR_LIST_FILTER_OSKTITLE, STR_LIST_FILTER_TOOLTIP),
@@ -182,7 +185,7 @@ static constexpr NWidgetPart _nested_build_vehicle_widgets_train_advanced[] = {
 				NWidget(NWID_HORIZONTAL),
 					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_HIDDEN_WAGONS),
 					NWidget(WWT_TEXTBTN, Colours::Grey, WID_BV_SHOW_UNAVAILABLE_WAGONS), SetStringTip(STR_SHOW_UNAVAILABLE_ENGINES, STR_SHOW_UNAVAILABLE_ENGINES_TOOLTIP),
-					NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN_WAGON), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+					NWidget(WWT_DROPDOWN, Colours::Grey, WID_BV_CARGO_FILTER_DROPDOWN_WAGON), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_PURCHASE_CARGO_CRITERIA),
 					NWidget(WWT_IMGBTN, Colours::Grey, WID_BV_CONFIGURE_BADGES), SetAspect(WidgetDimensions::ASPECT_UP_DOWN_BUTTON), SetResize(0, 0), SetFill(0, 1), SetSpriteTip(SPR_EXTRA_MENU, STR_BADGE_CONFIG_MENU_TOOLTIP),
 				EndContainer(),
 				NWidget(WWT_PANEL, Colours::Grey),
@@ -250,15 +253,15 @@ static bool IsEngineListedForBuild(EngineID eid, VehicleType type, bool show_una
 	flags.Set(EngineDisplayFlag::Unavailable);
 	return true;
 }
-static VehicleTypeIndexArray<CargoType> _engine_sort_last_cargo_criteria = {CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY}; ///< Last set filter criteria, for each vehicle type.
+static VehicleTypeIndexArray<VehicleListCargoFilter> _engine_sort_last_cargo_criteria{}; ///< Last set filter criteria, for each vehicle type.
 
 static uint8_t _last_sort_criteria_loco   = 0;
 static bool _last_sort_order_loco         = false;
-static CargoType _last_filter_criteria_loco = CargoFilterCriteria::CF_ANY;
+static VehicleListCargoFilter _last_filter_criteria_loco{};
 
 static uint8_t _last_sort_criteria_wagon   = 0;
 static bool _last_sort_order_wagon         = false;
-static CargoType _last_filter_criteria_wagon = CargoFilterCriteria::CF_ANY;
+static VehicleListCargoFilter _last_filter_criteria_wagon{};
 
 /** Determines order of engines by engineID. @copydoc GUIList::Sorter */
 static bool EngineNumberSorter(const GUIEngineListItem &a, const GUIEngineListItem &b, const GUIEngineListSortCache &cache)
@@ -677,18 +680,18 @@ extern const std::array<std::initializer_list<const StringID>, 4> _engine_sort_l
 /**
  * Filters vehicles by cargo and engine (in case of rail vehicle).
  * @param item The element to check.
- * @param cargo_type The configuration of the filter.
+ * @param filter The configuration of the filter: a special criteria, or the cargoes the vehicle has to be able to carry each of.
  * @return \c true iff the cargo and engine should be retained.
  */
-static bool CargoAndEngineFilter(const GUIEngineListItem *item, const CargoType cargo_type)
+static bool CargoAndEngineFilter(const GUIEngineListItem *item, const VehicleListCargoFilter &filter)
 {
-	if (cargo_type == CargoFilterCriteria::CF_ANY) {
+	if (filter.IsAny()) {
 		return true;
-	} else if (cargo_type == CargoFilterCriteria::CF_ENGINES) {
+	} else if (filter.cargoes.None() && filter.special == CargoFilterCriteria::CF_ENGINES) {
 		return Engine::Get(item->engine_id)->GetPower() != 0;
 	} else {
 		CargoTypes refit_mask = GetUnionOfArticulatedRefitMasks(item->engine_id, true) & _standard_cargo_mask;
-		return (cargo_type == CargoFilterCriteria::CF_NONE ? refit_mask.None() : refit_mask.Test(cargo_type));
+		return filter.cargoes.None() ? refit_mask.None() : refit_mask.All(filter.cargoes);
 	}
 }
 
@@ -1490,31 +1493,90 @@ struct BuildVehicleWindowBase : Window {
 		}
 	}
 
-	DropDownList BuildCargoDropDownList(bool hide_engines = false) const
+	/**
+	 * Get the cargo a new vehicle is refitted to, which is also the cargo capacities are shown and sorted for.
+	 * @param filter The cargo filter.
+	 * @return The selected cargo when exactly one cargo is selected, else INVALID_CARGO.
+	 */
+	static CargoType GetFilterRefitCargo(const VehicleListCargoFilter &filter)
+	{
+		CargoType cargo = filter.GetSingle();
+		return cargo < NUM_CARGO ? cargo : INVALID_CARGO;
+	}
+
+	/**
+	 * Get a cargo filter with the cargoes which do not exist (any more) removed.
+	 * @param filter The cargo filter.
+	 * @return The filter with existing cargoes only.
+	 */
+	static VehicleListCargoFilter GetValidCargoFilter(VehicleListCargoFilter filter)
+	{
+		filter.cargoes = filter.cargoes & _standard_cargo_mask;
+		return filter;
+	}
+
+	/**
+	 * Get the text of a cargo filter drop down button.
+	 * @param filter The cargo filter.
+	 * @return The name of the selected criteria, or the list of the selected cargoes.
+	 */
+	std::string GetCargoFilterText(const VehicleListCargoFilter &filter) const
+	{
+		if (filter.IsMultiple()) return GetString(STR_JUST_CARGO_LIST, filter.cargoes);
+		return GetString(this->GetCargoFilterLabel(filter.GetSingle()));
+	}
+
+	/**
+	 * Build drop down list for cargo filter selection.
+	 * @param hide_engines If true, leave out the item for locomotives only.
+	 * @param marked If not nullptr, every item this filter has selected is marked, to show a selection of several cargoes.
+	 * @return Drop down list for cargo filter.
+	 */
+	DropDownList BuildCargoDropDownList(bool hide_engines = false, const VehicleListCargoFilter *marked = nullptr) const
 	{
 		DropDownList list;
 
+		auto add_special = [&](CargoType special) {
+			bool is_marked = marked != nullptr && marked->cargoes.None() && marked->special == special;
+			list.push_back(std::make_unique<DropDownMarked<DropDownListStringItem>>(is_marked, GetString(this->GetCargoFilterLabel(special)), special, false, false));
+		};
+
 		/* Add item for disabling filtering. */
-		list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_ANY), CargoFilterCriteria::CF_ANY, false));
+		add_special(CargoFilterCriteria::CF_ANY);
 		/* Specific filters for trains. */
 		if (this->vehicle_type == VehicleType::Train) {
-			if (!hide_engines) {
-				/* Add item for locomotives only in case of trains. */
-				list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_ENGINES), CargoFilterCriteria::CF_ENGINES, false));
-			}
+			/* Add item for locomotives only in case of trains. */
+			if (!hide_engines) add_special(CargoFilterCriteria::CF_ENGINES);
 
 			/* Add item for vehicles not carrying anything, e.g. train engines.
 			 * This could also be useful for eyecandy vehicles of other types, but is likely too confusing for joe, */
-			list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_NONE), CargoFilterCriteria::CF_NONE, false));
+			add_special(CargoFilterCriteria::CF_NONE);
 		}
 
 		/* Add cargos */
 		Dimension d = GetLargestCargoIconSize();
 		for (const CargoSpec *cs : _sorted_standard_cargo_specs) {
-			list.push_back(MakeDropDownListIconItem(d, cs->GetCargoIcon(), PAL_NONE, cs->name, cs->Index(), false));
+			bool is_marked = marked != nullptr && marked->cargoes.Test(cs->Index());
+			list.push_back(std::make_unique<DropDownMarked<DropDownListIconItem>>(is_marked, d, cs->GetCargoIcon(), PAL_NONE, GetString(cs->name), cs->Index(), false, false));
 		}
 
 		return list;
+	}
+
+	/**
+	 * Show the drop down list for cargo filter selection.
+	 * Clicking an item selects only that item, Ctrl+Click adds a cargo to the selected cargoes or removes it from them.
+	 * @param widget The drop down button.
+	 * @param filter The cargo filter the button is for.
+	 * @param hide_engines If true, leave out the item for locomotives only.
+	 * @param options Options of the drop down list.
+	 * @param persistent_filter_text Optional pointer to string for retaining the text of a filterable drop down list.
+	 */
+	void ShowCargoFilterDropDown(WidgetID widget, const VehicleListCargoFilter &filter, bool hide_engines, DropDownOptions options = {}, std::string *persistent_filter_text = nullptr)
+	{
+		/* The selected item is the one the list highlights. Several cargoes are marked instead. */
+		bool multiple = filter.IsMultiple();
+		ShowDropDownList(this, this->BuildCargoDropDownList(hide_engines, multiple ? &filter : nullptr), multiple ? -1 : filter.GetSingle(), widget, 0, options.Set(DropDownOption::CtrlToggle), persistent_filter_text);
 	}
 
 	void FillTestedEngineCapacity(EngineID engine, CargoType cargo, TestedEngineDetails &te) const
@@ -1626,7 +1688,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 	EngineID sel_engine = EngineID::Invalid();    ///< Currently selected engine, or #EngineID::Invalid()
 	EngineID rename_engine = EngineID::Invalid(); ///< Engine being renamed.
 	GUIEngineList eng_list{};
-	CargoType cargo_filter_criteria{};            ///< Selected cargo filter
+	VehicleListCargoFilter cargo_filter_criteria{}; ///< Selected cargo filter
 	int details_height = 0;                       ///< Minimal needed height of the details panels, in text lines (found so far).
 	Scrollbar *vscroll = nullptr;
 	TestedEngineDetails te{};                     ///< Tested cost and capacity after refit.
@@ -1644,8 +1706,8 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 	{
 		NWidgetCore *widget = this->GetWidget<NWidgetCore>(WID_BV_BUILD);
 
-		bool refit = this->sel_engine != EngineID::Invalid() && this->cargo_filter_criteria != CargoFilterCriteria::CF_ANY && this->cargo_filter_criteria != CargoFilterCriteria::CF_NONE && this->cargo_filter_criteria != CargoFilterCriteria::CF_ENGINES;
-		if (refit) refit = Engine::Get(this->sel_engine)->GetDefaultCargoType() != this->cargo_filter_criteria;
+		CargoType refit_cargo = GetFilterRefitCargo(this->cargo_filter_criteria);
+		bool refit = this->sel_engine != EngineID::Invalid() && refit_cargo != INVALID_CARGO && Engine::Get(this->sel_engine)->GetDefaultCargoType() != refit_cargo;
 
 		if (this->virtual_train_mode) {
 			if (refit) {
@@ -1752,17 +1814,42 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 	void SetCargoFilterArray()
 	{
 		/* Set the last cargo filter criteria. */
-		this->cargo_filter_criteria = _engine_sort_last_cargo_criteria[this->vehicle_type];
-		if (this->cargo_filter_criteria < NUM_CARGO && !_standard_cargo_mask.Test(this->cargo_filter_criteria)) this->cargo_filter_criteria = CargoFilterCriteria::CF_ANY;
+		this->cargo_filter_criteria = GetValidCargoFilter(_engine_sort_last_cargo_criteria[this->vehicle_type]);
 
 		this->eng_list.SetFilterFuncs(_engine_filter_funcs);
-		this->eng_list.SetFilterState(this->cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
+		this->eng_list.SetFilterState(!this->cargo_filter_criteria.IsAny());
+	}
+
+	/**
+	 * Set the cargo filter, and show the vehicles which pass it.
+	 * @param filter The new cargo filter.
+	 */
+	void SetCargoFilter(const VehicleListCargoFilter &filter)
+	{
+		if (this->cargo_filter_criteria == filter) return;
+		this->cargo_filter_criteria = filter;
+		_engine_sort_last_cargo_criteria[this->vehicle_type] = filter;
+		/* deactivate filter if criteria is 'Show All', activate it otherwise */
+		this->eng_list.SetFilterState(!filter.IsAny());
+		this->eng_list.ForceRebuild();
+		this->SelectEngine(this->sel_engine);
+	}
+
+	void OnDropdownToggle(WidgetID widget, int index) override
+	{
+		if (widget != WID_BV_CARGO_FILTER_DROPDOWN) return;
+
+		VehicleListCargoFilter filter = this->cargo_filter_criteria;
+		filter.Toggle(static_cast<CargoType>(index));
+		this->SetCargoFilter(filter);
+		this->SetDirty();
+
+		ReplaceDropDownList(this, this->BuildCargoDropDownList(false, &this->cargo_filter_criteria), -1);
 	}
 
 	void SelectEngine(EngineID engine)
 	{
-		CargoType cargo = this->cargo_filter_criteria;
-		if (cargo == CargoFilterCriteria::CF_ANY || cargo == CargoFilterCriteria::CF_ENGINES || cargo == CargoFilterCriteria::CF_NONE) cargo = INVALID_CARGO;
+		CargoType cargo = GetFilterRefitCargo(this->cargo_filter_criteria);
 
 		this->sel_engine = engine;
 		this->SetBuyVehicleText();
@@ -1888,7 +1975,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 		_last_engine[0] = _last_engine[1] = EngineID::Invalid();
 
 		/* setup engine capacity cache */
-		list.SortParameterData().UpdateCargoFilter(this, this->cargo_filter_criteria);
+		list.SortParameterData().UpdateCargoFilter(this, GetFilterRefitCargo(this->cargo_filter_criteria));
 
 		/* make engines first, and then wagons, sorted by selected sort_criteria */
 		_engine_sort_direction = false;
@@ -2041,7 +2128,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 		}
 
 		/* setup engine capacity cache */
-		this->eng_list.SortParameterData().UpdateCargoFilter(this, this->cargo_filter_criteria);
+		this->eng_list.SortParameterData().UpdateCargoFilter(this, GetFilterRefitCargo(this->cargo_filter_criteria));
 
 		_engine_sort_direction = this->descending_sort_order;
 		EngList_Sort(this->eng_list, GetEngineSortFunctions(this->vehicle_type)[this->sort_criteria]);
@@ -2062,8 +2149,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 		EngineID sel_eng = this->sel_engine;
 		if (sel_eng == EngineID::Invalid() || !IsEngineBuildable(sel_eng, this->vehicle_type, _local_company)) return;
 
-		CargoType cargo = this->cargo_filter_criteria;
-		if (cargo == CargoFilterCriteria::CF_ANY || cargo == CargoFilterCriteria::CF_ENGINES || cargo == CargoFilterCriteria::CF_NONE) cargo = INVALID_CARGO;
+		CargoType cargo = GetFilterRefitCargo(this->cargo_filter_criteria);
 		if (this->virtual_train_mode) {
 			Command<Commands::BuildVirtualRailVehicle>::Post(GetCmdBuildVehMsg(VehicleType::Train), CommandCallback::AddVirtualEngine, sel_eng, cargo, ClientID::Invalid, this->GetNewVirtualEngineMoveTarget());
 		} else {
@@ -2149,7 +2235,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 
 			case WID_BV_CARGO_FILTER_DROPDOWN: { // Select cargo filtering criteria dropdown menu
 				static std::string cargo_filter;
-				ShowDropDownList(this, this->BuildCargoDropDownList(), this->cargo_filter_criteria, widget, 0, DropDownOption::Filterable, &cargo_filter);
+				this->ShowCargoFilterDropDown(widget, this->cargo_filter_criteria, false, DropDownOption::Filterable, &cargo_filter);
 				break;
 			}
 
@@ -2229,7 +2315,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 				return GetString(GetEngineSortNames(this->vehicle_type)[this->sort_criteria]);
 
 			case WID_BV_CARGO_FILTER_DROPDOWN:
-				return GetString(this->GetCargoFilterLabel(this->cargo_filter_criteria));
+				return this->GetCargoFilterText(this->cargo_filter_criteria);
 
 			case WID_BV_SHOW_HIDE: {
 				const Engine *e = (this->sel_engine == EngineID::Invalid()) ? nullptr : Engine::Get(this->sel_engine);
@@ -2371,14 +2457,7 @@ struct BuildVehicleWindow : BuildVehicleWindowBase {
 				break;
 
 			case WID_BV_CARGO_FILTER_DROPDOWN: // Select a cargo filter criteria
-				if (this->cargo_filter_criteria != index) {
-					this->cargo_filter_criteria = static_cast<CargoType>(index);
-					_engine_sort_last_cargo_criteria[this->vehicle_type] = this->cargo_filter_criteria;
-					/* deactivate filter if criteria is 'Show All', activate it otherwise */
-					this->eng_list.SetFilterState(this->cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
-					this->eng_list.ForceRebuild();
-					this->SelectEngine(this->sel_engine);
-				}
+				this->SetCargoFilter(static_cast<CargoType>(index));
 				break;
 
 			case WID_BV_CONFIGURE_BADGES: {
@@ -2544,7 +2623,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 		EngineID rename_engine {};  ///< Engine being renamed.
 		GUIEngineList eng_list;
 		Scrollbar *vscroll;
-		CargoType cargo_filter_criteria;                 ///< Selected cargo filter
+		VehicleListCargoFilter cargo_filter_criteria;    ///< Selected cargo filter
 		bool show_hidden;                              ///< State of the 'show hidden' button.
 		bool show_unavailable;                         ///< State of the 'show unavailable' button.
 		int details_height;                            ///< Minimal needed height of the details panels (found so far).
@@ -2566,9 +2645,8 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 
 	bool GetRefitButtonMode(const PanelState &state) const
 	{
-		bool refit = state.sel_engine != EngineID::Invalid() && state.cargo_filter_criteria != CargoFilterCriteria::CF_ANY && state.cargo_filter_criteria != CargoFilterCriteria::CF_NONE && state.cargo_filter_criteria != CargoFilterCriteria::CF_ENGINES;
-		if (refit) refit = Engine::Get(state.sel_engine)->GetDefaultCargoType() != state.cargo_filter_criteria;
-		return refit;
+		CargoType refit_cargo = GetFilterRefitCargo(state.cargo_filter_criteria);
+		return state.sel_engine != EngineID::Invalid() && refit_cargo != INVALID_CARGO && Engine::Get(state.sel_engine)->GetDefaultCargoType() != refit_cargo;
 	}
 
 	void SetBuyLocomotiveText(int widget_id = WID_BV_BUILD_LOCO)
@@ -2710,14 +2788,43 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 	}
 
 	/** Populate the filter list and set the cargo filter criteria. */
-	void SetCargoFilterArray(PanelState &state, const CargoType last_filter)
+	void SetCargoFilterArray(PanelState &state, const VehicleListCargoFilter &last_filter)
 	{
 		/* Set the last cargo filter criteria. */
-		state.cargo_filter_criteria = last_filter;
-		if (state.cargo_filter_criteria < NUM_CARGO && !_standard_cargo_mask.Test(state.cargo_filter_criteria)) state.cargo_filter_criteria = CargoFilterCriteria::CF_ANY;
+		state.cargo_filter_criteria = GetValidCargoFilter(last_filter);
 
 		state.eng_list.SetFilterFuncs(_engine_filter_funcs);
-		state.eng_list.SetFilterState(state.cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
+		state.eng_list.SetFilterState(!state.cargo_filter_criteria.IsAny());
+	}
+
+	/**
+	 * Set the cargo filter of a panel, and show the vehicles which pass it.
+	 * @param state The panel.
+	 * @param last_filter Where the filter of the panel is remembered.
+	 * @param filter The new cargo filter.
+	 */
+	void SetCargoFilter(PanelState &state, VehicleListCargoFilter &last_filter, const VehicleListCargoFilter &filter)
+	{
+		if (state.cargo_filter_criteria == filter) return;
+		state.cargo_filter_criteria = filter;
+		last_filter = filter;
+		/* deactivate filter if criteria is 'Show All', activate it otherwise */
+		state.eng_list.SetFilterState(!filter.IsAny());
+		state.eng_list.ForceRebuild();
+	}
+
+	void OnDropdownToggle(WidgetID widget, int index) override
+	{
+		if (widget != WID_BV_CARGO_FILTER_DROPDOWN_LOCO && widget != WID_BV_CARGO_FILTER_DROPDOWN_WAGON) return;
+
+		bool is_loco = widget == WID_BV_CARGO_FILTER_DROPDOWN_LOCO;
+		PanelState &state = is_loco ? this->loco : this->wagon;
+		VehicleListCargoFilter filter = state.cargo_filter_criteria;
+		filter.Toggle(static_cast<CargoType>(index));
+		this->SetCargoFilter(state, is_loco ? _last_filter_criteria_loco : _last_filter_criteria_wagon, filter);
+		this->SetDirty();
+
+		ReplaceDropDownList(this, this->BuildCargoDropDownList(true, &state.cargo_filter_criteria), -1);
 	}
 
 	void SelectFirstEngine(PanelState &state)
@@ -2730,8 +2837,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 
 	void SelectEngine(PanelState &state, const EngineID engine)
 	{
-		CargoType cargo = state.cargo_filter_criteria;
-		if (cargo == CargoFilterCriteria::CF_ANY || cargo == CargoFilterCriteria::CF_ENGINES || cargo == CargoFilterCriteria::CF_NONE) cargo = INVALID_CARGO;
+		CargoType cargo = GetFilterRefitCargo(state.cargo_filter_criteria);
 
 		state.sel_engine = engine;
 
@@ -2786,7 +2892,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 	bool FilterSingleEngine(PanelState &state, EngineID eid)
 	{
 		GUIEngineListItem item = {eid, eid, EngineDisplayFlags{}, 0};
-		return state.cargo_filter_criteria == CargoFilterCriteria::CF_ANY || CargoAndEngineFilter(&item, state.cargo_filter_criteria);
+		return CargoAndEngineFilter(&item, state.cargo_filter_criteria);
 	}
 
 	/** Filter by name and NewGRF extra text */
@@ -2870,7 +2976,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 		_last_engine[0] = _last_engine[1] = EngineID::Invalid();
 
 		/* setup engine capacity cache */
-		list.SortParameterData().UpdateCargoFilter(this, state.cargo_filter_criteria);
+		list.SortParameterData().UpdateCargoFilter(this, GetFilterRefitCargo(state.cargo_filter_criteria));
 
 		/* Sort */
 		_engine_sort_direction = state.descending_sort_order;
@@ -3028,7 +3134,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_LOCO: { // Select cargo filtering criteria dropdown menu
-				ShowDropDownList(this, this->BuildCargoDropDownList(true), this->loco.cargo_filter_criteria, widget);
+				this->ShowCargoFilterDropDown(widget, this->loco.cargo_filter_criteria, true);
 				break;
 			}
 
@@ -3041,7 +3147,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_BUILD_LOCO: {
-				this->BuildEngine(this->loco.sel_engine, this->loco.cargo_filter_criteria);
+				this->BuildEngine(this->loco.sel_engine, GetFilterRefitCargo(this->loco.cargo_filter_criteria));
 				break;
 			}
 
@@ -3101,7 +3207,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_WAGON: { // Select cargo filtering criteria dropdown menu
-				ShowDropDownList(this, this->BuildCargoDropDownList(true), this->wagon.cargo_filter_criteria, widget);
+				this->ShowCargoFilterDropDown(widget, this->wagon.cargo_filter_criteria, true);
 				break;
 			}
 
@@ -3114,7 +3220,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_BUILD_WAGON: {
-				this->BuildEngine(this->wagon.sel_engine, this->wagon.cargo_filter_criteria);
+				this->BuildEngine(this->wagon.sel_engine, GetFilterRefitCargo(this->wagon.cargo_filter_criteria));
 				break;
 			}
 
@@ -3192,7 +3298,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_LOCO: {
-				return GetString(this->GetCargoFilterLabel(this->loco.cargo_filter_criteria));
+				return this->GetCargoFilterText(this->loco.cargo_filter_criteria);
 			}
 
 			case WID_BV_SORT_DROPDOWN_WAGON: {
@@ -3200,7 +3306,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_WAGON: {
-				return GetString(this->GetCargoFilterLabel(this->wagon.cargo_filter_criteria));
+				return this->GetCargoFilterText(this->wagon.cargo_filter_criteria);
 			}
 
 			case WID_BV_SHOW_HIDE_WAGON: {
@@ -3451,13 +3557,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_LOCO: { // Select a cargo filter criteria
-				if (this->loco.cargo_filter_criteria != index) {
-					this->loco.cargo_filter_criteria = static_cast<CargoType>(index);
-					_last_filter_criteria_loco = this->loco.cargo_filter_criteria;
-					/* deactivate filter if criteria is 'Show All', activate it otherwise */
-					this->loco.eng_list.SetFilterState(this->loco.cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
-					this->loco.eng_list.ForceRebuild();
-				}
+				this->SetCargoFilter(this->loco, _last_filter_criteria_loco, static_cast<CargoType>(index));
 				break;
 			}
 
@@ -3471,13 +3571,7 @@ struct BuildVehicleWindowTrainAdvanced final : BuildVehicleWindowBase {
 			}
 
 			case WID_BV_CARGO_FILTER_DROPDOWN_WAGON: { // Select a cargo filter criteria
-				if (this->wagon.cargo_filter_criteria != index) {
-					this->wagon.cargo_filter_criteria = static_cast<CargoType>(index);
-					_last_filter_criteria_wagon = this->wagon.cargo_filter_criteria;
-					/* deactivate filter if criteria is 'Show All', activate it otherwise */
-					this->wagon.eng_list.SetFilterState(this->wagon.cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
-					this->wagon.eng_list.ForceRebuild();
-				}
+				this->SetCargoFilter(this->wagon, _last_filter_criteria_wagon, static_cast<CargoType>(index));
 				break;
 			}
 
@@ -3585,6 +3679,36 @@ void CcMoveNewVirtualEngine(const CommandCost &result)
 
 	InvalidateWindowClassesData(WindowClass::TemplateReplacementCreateTemplate);
 }
+
+/**
+ * The open purchase windows as "window number:panel:special criteria:selected cargoes (hex):engines in display order
+ * separated by ',':text of the cargo filter button" separated by ';', for the debug bridge.
+ * The panel is 0, except for the wagons of the train purchase window with two panels, where it is 1.
+ */
+static std::string DumpBuildVehicleWindows()
+{
+	format_buffer buf;
+	auto dump = [&](const Window *w, int panel, const VehicleListCargoFilter &filter, const GUIEngineList &list, const std::string &text) {
+		buf.format("{}:{}:{}:{:X}:", w->window_number, panel, to_underlying(filter.special), filter.cargoes.base());
+		bool first = true;
+		for (const GUIEngineListItem &item : list) {
+			buf.format("{}{}", first ? "" : ",", item.engine_id.base());
+			first = false;
+		}
+		buf.format(":{};", text);
+	};
+	for (const Window *w : Window::Iterate()) {
+		if (const BuildVehicleWindow *bw = dynamic_cast<const BuildVehicleWindow *>(w); bw != nullptr) {
+			dump(w, 0, bw->cargo_filter_criteria, bw->eng_list, bw->GetCargoFilterText(bw->cargo_filter_criteria));
+		} else if (const BuildVehicleWindowTrainAdvanced *aw = dynamic_cast<const BuildVehicleWindowTrainAdvanced *>(w); aw != nullptr) {
+			dump(w, 0, aw->loco.cargo_filter_criteria, aw->loco.eng_list, aw->GetCargoFilterText(aw->loco.cargo_filter_criteria));
+			dump(w, 1, aw->wagon.cargo_filter_criteria, aw->wagon.eng_list, aw->GetCargoFilterText(aw->wagon.cargo_filter_criteria));
+		}
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("build_vehicle.windows", DumpBuildVehicleWindows());
 
 static WindowDesc _build_vehicle_desc(__FILE__, __LINE__,
 	WindowPosition::Automatic, "build_vehicle", 240, 268,
