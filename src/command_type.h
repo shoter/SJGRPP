@@ -1188,6 +1188,9 @@ struct EMPTY_BASES TupleCmdData : public CommandPayloadBase {
 
 	TupleCmdDataDetail::TupleCmdDataValueList<std::index_sequence_for<T...>, T...> values;
 
+	/* Value-initialise the values, as types with an explicit default constructor cannot be list-initialised from nothing. */
+	TupleCmdData() : CommandPayloadBase(RealParent::operations), values() {}
+
 	template <typename... Args>
 	TupleCmdData(Args&& ... args) : CommandPayloadBase(RealParent::operations), values({ std::forward<Args>(args)... }) {}
 

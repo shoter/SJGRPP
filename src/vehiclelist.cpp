@@ -132,18 +132,66 @@ bool VehicleCargoFilter(const Vehicle *v, const CargoType cid)
 }
 
 /**
+ * Get the selected criteria when it can be given as a single value.
+ * @return The special criteria or the only selected cargo, or INVALID_CARGO when more than one cargo is selected.
+ */
+CargoType VehicleListCargoFilter::GetSingle() const
+{
+	if (this->cargoes.None()) return this->special;
+	if (this->IsMultiple()) return INVALID_CARGO;
+	return *this->cargoes.begin();
+}
+
+/**
+ * Add a cargo to the selected cargoes, or remove it when it is selected already.
+ * The special criteria cannot be combined: toggling one selects only that one.
+ * Removing the last cargo leaves a filter which lets every vehicle through.
+ * @param criteria Cargo type or special criteria.
+ */
+void VehicleListCargoFilter::Toggle(CargoType criteria)
+{
+	if (criteria >= NUM_CARGO) {
+		*this = VehicleListCargoFilter(criteria);
+		return;
+	}
+	this->cargoes.Flip(criteria);
+	this->special = CargoFilterCriteria::CF_ANY;
+}
+
+/**
+ * Test whether a vehicle passes this filter.
+ * @param v Front of the vehicle.
+ * @return true iff the vehicle fits the special criteria, or carries every selected cargo.
+ */
+bool VehicleListCargoFilter::Matches(const Vehicle *v) const
+{
+	if (this->cargoes.None()) return VehicleCargoFilter(v, this->special);
+
+	CargoTypes carried{};
+	for (const Vehicle *w = v; w != nullptr; w = w->Next()) {
+		if (w->cargo_cap > 0 && w->cargo_type < NUM_CARGO) carried.Set(w->cargo_type);
+	}
+	return carried.All(this->cargoes);
+}
+
+void VehicleListCargoFilter::fmt_format_value(format_target &output) const
+{
+	output.format("cargo_filter({}, {:X})", to_underlying(this->special), this->cargoes.base());
+}
+
+/**
  * Generate a list of vehicles based on window type.
  * @param list Pointer to list to add vehicles to
  * @param vli  The identifier of this vehicle list.
- * @param cid Cargo filter (or CargoFilterCriteria::CF_ANY)
+ * @param cargo_filter Cargo filter
  * @return false if invalid list is requested
  */
-bool GenerateVehicleSortList(VehicleList *list, const VehicleListIdentifier &vli, const CargoType cid)
+bool GenerateVehicleSortList(VehicleList *list, const VehicleListIdentifier &vli, const VehicleListCargoFilter &cargo_filter)
 {
 	list->clear();
 
 	auto add_veh = [&](const Vehicle *v) {
-		if (cid == CargoFilterCriteria::CF_ANY || VehicleCargoFilter(v, cid)) list->push_back(v);
+		if (cargo_filter.Matches(v)) list->push_back(v);
 	};
 
 	auto fill_all_vehicles = [&]() {

@@ -4397,11 +4397,11 @@ bool Order::CanLeaveWithCargo(bool has_cargo, CargoType cargo) const
  * @param to_dest The destination ID to change to
  * @return the cost of this operation or an error
  */
-CommandCost CmdMassChangeOrder(DoCommandFlags flags, DestinationID from_dest, VehicleType vehtype, OrderType order_type, CargoType cargo_filter, DestinationID to_dest)
+CommandCost CmdMassChangeOrder(DoCommandFlags flags, DestinationID from_dest, VehicleType vehtype, OrderType order_type, VehicleListCargoFilter cargo_filter, DestinationID to_dest)
 {
 	if (flags.Test(DoCommandFlag::Execute)) {
 		for (Vehicle *v : Vehicle::IterateTypeFrontOnly(vehtype)) {
-			if (v->IsPrimaryVehicle() && CheckOwnership(v->owner).Succeeded() && VehicleCargoFilter(v, cargo_filter)) {
+			if (v->IsPrimaryVehicle() && CheckOwnership(v->owner).Succeeded() && cargo_filter.Matches(v)) {
 				uint index = 0;
 				for (const Order *order : v->Orders()) {
 					if (order->GetDestination() == from_dest && order->IsType(order_type) &&

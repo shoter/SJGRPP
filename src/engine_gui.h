@@ -18,6 +18,7 @@
 #include "vehicle_type.h"
 #include "engine_base.h"
 #include "window_type.h"
+#include "vehiclelist.h"
 #include "3rdparty/cpp-btree/btree_map.h"
 
 struct BuildVehicleWindowBase;
@@ -48,7 +49,7 @@ struct GUIEngineListItem {
 	GUIEngineListItem(EngineID engine_id, EngineID variant_id, EngineDisplayFlags flags, uint8_t indent) : engine_id(engine_id), variant_id(variant_id), flags(flags), indent(indent), level_mask(0) {}
 };
 
-typedef GUIList<GUIEngineListItem, GUIEngineListSortCache, CargoType> GUIEngineList;
+typedef GUIList<GUIEngineListItem, GUIEngineListSortCache, const VehicleListCargoFilter &> GUIEngineList;
 
 typedef bool EngList_SortTypeFunction(const GUIEngineListItem&, const GUIEngineListItem&, const GUIEngineListSortCache &); ///< argument type for #EngList_Sort.
 void EngList_Sort(GUIEngineList &el, EngList_SortTypeFunction compare);

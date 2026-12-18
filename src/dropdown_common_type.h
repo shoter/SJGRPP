@@ -296,6 +296,25 @@ public:
 	}
 };
 
+/**
+ * Drop down component to mark an item as one of several selected items.
+ * A marked item is drawn like the selected item of the drop down list.
+ * @tparam TBase Base component.
+ */
+template <class TBase>
+class DropDownMarked : public TBase {
+	bool marked; ///< Is item marked.
+public:
+	template <typename... Args>
+	explicit DropDownMarked(bool marked, Args&&... args) : TBase(std::forward<Args>(args)...), marked(marked) {}
+
+	void Draw(const Rect &full, const Rect &r, bool sel, int click_result, Colours bg_colour) const override
+	{
+		if (this->marked && !sel) GfxFillRect(full, PC_BLACK);
+		this->TBase::Draw(full, r, sel || this->marked, click_result, bg_colour);
+	}
+};
+
 /* Commonly used drop down list items. */
 using DropDownListDividerItem = DropDownDivider<DropDownListItem>; ///< Drop down list item that divides list horizontally into two parts.
 using DropDownListStringItem = DropDownString<DropDownListItem>; ///< Drop down list item that contains a single string.

@@ -33,6 +33,7 @@
 #include "vehicle_func.h"
 #include "autoreplace_gui.h"
 #include "string_func.h"
+#include "debug_bridge.h"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
 #include "dropdown_common_type.h"
@@ -365,11 +366,11 @@ void BaseVehicleListWindow::BuildVehicleList()
 	this->vscroll->SetCount(this->vehgroups.size());
 }
 
-static bool GroupCargoFilter(const GUIVehicleGroup* group, const CargoType cid)
+static bool GroupCargoFilter(const GUIVehicleGroup *group, const VehicleListCargoFilter &cargo_filter)
 {
-	if (cid == CargoFilterCriteria::CF_ANY) return true;
+	if (cargo_filter.IsAny()) return true;
 	for (VehicleList::const_iterator v = group->vehicles_begin; v != group->vehicles_end; ++v) {
-		if (VehicleCargoFilter(*v, cid)) return true;
+		if (cargo_filter.Matches(*v)) return true;
 	}
 	return false;
 }
@@ -456,14 +457,14 @@ static GUIVehicleGroupList::FilterFunction * const _vehicle_group_filter_funcs[]
 
 /**
  * Set cargo filter for the vehicle group list.
- * @param cargo_type The cargo to be set.
+ * @param cargo_filter The cargo filter to be set.
  */
-void BaseVehicleListWindow::SetCargoFilter(CargoType cargo_type)
+void BaseVehicleListWindow::SetCargoFilter(const VehicleListCargoFilter &cargo_filter)
 {
-	if (this->cargo_filter_criteria != cargo_type) {
-		this->cargo_filter_criteria = cargo_type;
+	if (this->cargo_filter_criteria != cargo_filter) {
+		this->cargo_filter_criteria = cargo_filter;
 		/* Deactivate filter if criteria is 'Show All', activate it otherwise. */
-		this->vehgroups.SetFilterState(this->cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
+		this->vehgroups.SetFilterState(!this->cargo_filter_criteria.IsAny());
 		this->vehgroups.SetFilterType(0);
 		this->vehgroups.ForceRebuild();
 	}
@@ -472,9 +473,9 @@ void BaseVehicleListWindow::SetCargoFilter(CargoType cargo_type)
 /** Populate the filter list and set the cargo filter criteria. */
 void BaseVehicleListWindow::SetCargoFilterArray()
 {
-	this->cargo_filter_criteria = CargoFilterCriteria::CF_ANY;
+	this->cargo_filter_criteria = {};
 	this->vehgroups.SetFilterFuncs(_vehicle_group_filter_funcs);
-	this->vehgroups.SetFilterState(this->cargo_filter_criteria != CargoFilterCriteria::CF_ANY);
+	this->vehgroups.SetFilterState(!this->cargo_filter_criteria.IsAny());
 }
 
 /** Filter the engine list against the currently selected cargo filter */
@@ -537,30 +538,97 @@ StringID BaseVehicleListWindow::GetCargoFilterLabel(CargoType cargo_type) const
 }
 
 /**
+ * Get the text of the cargo filter drop down button.
+ * @return The name of the selected criteria, or the list of the selected cargoes.
+ */
+std::string BaseVehicleListWindow::GetCargoFilterText() const
+{
+	if (this->cargo_filter_criteria.IsMultiple()) return GetString(STR_JUST_CARGO_LIST, this->cargo_filter_criteria.cargoes);
+	return GetString(this->GetCargoFilterLabel(this->cargo_filter_criteria.GetSingle()));
+}
+
+/**
  * Build drop down list for cargo filter selection.
  * @param full If true, build list with all cargo types, instead of only used cargo types.
+ * @param mark_selected If true, every selected item is marked, to show a selection of several cargoes.
  * @return Drop down list for cargo filter.
  */
-DropDownList BaseVehicleListWindow::BuildCargoDropDownList(bool full) const
+DropDownList BaseVehicleListWindow::BuildCargoDropDownList(bool full, bool mark_selected) const
 {
 	DropDownList list;
+	const VehicleListCargoFilter &filter = this->cargo_filter_criteria;
 
-	/* Add item for disabling filtering. */
-	list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_ANY), CargoFilterCriteria::CF_ANY));
-	/* Add item for freight (i.e. vehicles with cargo capacity and with no passenger capacity). */
-	list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_FREIGHT), CargoFilterCriteria::CF_FREIGHT));
-	/* Add item for vehicles not carrying anything, e.g. train engines. */
-	list.push_back(MakeDropDownListStringItem(this->GetCargoFilterLabel(CargoFilterCriteria::CF_NONE), CargoFilterCriteria::CF_NONE));
+	/* Item for disabling filtering, for freight (i.e. vehicles with cargo capacity and with no passenger capacity),
+	 * and for vehicles not carrying anything, e.g. train engines. */
+	for (CargoType special : {CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_FREIGHT, CargoFilterCriteria::CF_NONE}) {
+		bool marked = mark_selected && filter.cargoes.None() && filter.special == special;
+		list.push_back(std::make_unique<DropDownMarked<DropDownListStringItem>>(marked, GetString(this->GetCargoFilterLabel(special)), special, false, false));
+	}
 
 	/* Add cargos */
 	Dimension d = GetLargestCargoIconSize();
 	for (const CargoSpec *cs : _sorted_cargo_specs) {
-		if (!full && !this->used_cargoes.Test(cs->Index())) continue;
-		list.push_back(MakeDropDownListIconItem(d, cs->GetCargoIcon(), PAL_NONE, cs->name, cs->Index(), false, !this->used_cargoes.Test(cs->Index())));
+		bool selected = filter.cargoes.Test(cs->Index());
+		/* A selected cargo stays in the list when no vehicle carries it any more, so that it can be deselected. */
+		if (!full && !selected && !this->used_cargoes.Test(cs->Index())) continue;
+		list.push_back(std::make_unique<DropDownMarked<DropDownListIconItem>>(mark_selected && selected, d, cs->GetCargoIcon(), PAL_NONE, GetString(cs->name), cs->Index(), false, !this->used_cargoes.Test(cs->Index())));
 	}
 
 	return list;
 }
+
+/**
+ * Show the drop down list for cargo filter selection.
+ * Clicking an item selects only that item, Ctrl+Click adds a cargo to the selected cargoes or removes it from them.
+ * @param widget The drop down button.
+ * @param options Options of the drop down list.
+ * @param persistent_filter_text Optional pointer to string for retaining the text of a filterable drop down list.
+ */
+void BaseVehicleListWindow::ShowCargoFilterDropDown(WidgetID widget, DropDownOptions options, std::string *persistent_filter_text)
+{
+	this->cargo_filter_widget = widget;
+	/* The selected item is the one the list highlights. Several cargoes are marked instead. */
+	bool multiple = this->cargo_filter_criteria.IsMultiple();
+	ShowDropDownList(this, this->BuildCargoDropDownList(false, multiple), multiple ? -1 : this->cargo_filter_criteria.GetSingle(), widget, 0, options.Set(DropDownOption::CtrlToggle), persistent_filter_text);
+}
+
+void BaseVehicleListWindow::OnDropdownToggle(WidgetID widget, int index)
+{
+	if (widget != this->cargo_filter_widget) return;
+
+	VehicleListCargoFilter cargo_filter = this->cargo_filter_criteria;
+	cargo_filter.Toggle(static_cast<CargoType>(index));
+	this->SetCargoFilter(cargo_filter);
+	this->SetDirty();
+
+	ReplaceDropDownList(this, this->BuildCargoDropDownList(false, true), -1);
+}
+
+/**
+ * The open vehicle list windows as "window class:window number:special criteria:selected cargoes (hex):vehicles in
+ * display order separated by ',':text of the cargo filter button" separated by ';', for the debug bridge.
+ */
+static std::string DumpVehicleListWindows()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		const BaseVehicleListWindow *vw = dynamic_cast<const BaseVehicleListWindow *>(w);
+		if (vw == nullptr) continue;
+		const VehicleListCargoFilter &filter = vw->GetCargoFilter();
+		buf.format("{}:{}:{}:{:X}:", to_underlying(w->window_class), w->window_number, to_underlying(filter.special), filter.cargoes.base());
+		bool first = true;
+		for (const GUIVehicleGroup &group : vw->vehgroups) {
+			for (auto it = group.vehicles_begin; it != group.vehicles_end; ++it) {
+				buf.format("{}{}", first ? "" : ",", (*it)->index.base());
+				first = false;
+			}
+		}
+		buf.format(":{};", vw->GetCargoFilterText());
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("vehicle_list.windows", DumpVehicleListWindows());
 
 /**
  * Whether the Action dropdown window should be shown/available.
@@ -1923,7 +1991,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_vehicle_list = {
 			NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(0, 12), SetFill(1, 1), SetResize(1, 0), EndContainer(),
 			NWidget(NWID_HORIZONTAL),
 				NWidget(NWID_SELECTION, Colours::Invalid, WID_VL_FILTER_BY_CARGO_SEL),
-					NWidget(WWT_DROPDOWN, Colours::Grey, WID_VL_FILTER_BY_CARGO), SetMinimalSize(0, 12), SetFill(0, 1), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+					NWidget(WWT_DROPDOWN, Colours::Grey, WID_VL_FILTER_BY_CARGO), SetMinimalSize(0, 12), SetFill(0, 1), SetToolTip(STR_TOOLTIP_FILTER_CARGO_CRITERIA),
 				EndContainer(),
 				NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(0, 12), SetFill(1, 1), SetResize(1, 0), EndContainer(),
 			EndContainer(),
@@ -2554,7 +2622,7 @@ public:
 				return GetString(this->GetVehicleSorterNames()[this->vehgroups.SortType()]);
 
 			case WID_VL_FILTER_BY_CARGO:
-				return GetString(this->GetCargoFilterLabel(this->cargo_filter_criteria));
+				return this->GetCargoFilterText();
 
 			case WID_VL_CAPTION:
 			case WID_VL_CAPTION_SHARED_ORDERS: {
@@ -2661,7 +2729,7 @@ public:
 
 			case WID_VL_FILTER_BY_CARGO: { // Cargo filter dropdown
 				static std::string cargo_filter;
-				ShowDropDownList(this, this->BuildCargoDropDownList(false), this->cargo_filter_criteria, widget, 0, DropDownOption::Filterable, &cargo_filter);
+				this->ShowCargoFilterDropDown(widget, DropDownOption::Filterable, &cargo_filter);
 				break;
 			}
 
