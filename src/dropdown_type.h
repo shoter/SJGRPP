@@ -124,6 +124,7 @@ enum class DropDownOption : uint8_t {
 	InstantClose, ///< Set if releasing mouse button should close the list regardless of where the cursor is.
 	Persist, ///< Set if this dropdown should stay open after an option is selected.
 	Filterable, ///< Set if the dropdown is filterable.
+	CtrlToggle, ///< Set if Ctrl+Click on an item should call Window::OnDropdownToggle and leave the dropdown open, to select several items.
 };
 
 /** Bitset of \c DropDownOption elements. */

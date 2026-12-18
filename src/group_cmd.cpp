@@ -727,7 +727,7 @@ static void AddVehicleToGroup(Vehicle *v, GroupID new_g);
  * @param name the new name or an empty string when setting to the default
  * @return the cost of this operation or an error
  */
-CommandCost CmdCreateGroupFromList(DoCommandFlags flags, VehicleListIdentifier vli, CargoType cargo, const std::string &name)
+CommandCost CmdCreateGroupFromList(DoCommandFlags flags, VehicleListIdentifier vli, VehicleListCargoFilter cargo, const std::string &name)
 {
 	VehicleList list;
 	if (!IsCompanyBuildableVehicleType(vli.vtype)) return CMD_ERROR;

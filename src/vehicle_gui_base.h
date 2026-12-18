@@ -85,7 +85,7 @@ struct GUIVehicleGroup {
 	}
 };
 
-typedef GUIList<GUIVehicleGroup, std::nullptr_t, CargoType> GUIVehicleGroupList;
+typedef GUIList<GUIVehicleGroup, std::nullptr_t, const VehicleListCargoFilter &> GUIVehicleGroupList;
 
 struct BaseVehicleListWindow : public Window {
 	enum GroupBy : uint8_t {
@@ -107,14 +107,15 @@ public:
 	Scrollbar *vscroll = nullptr;
 	VehicleListIdentifier vli{};                  ///< Identifier of the vehicle list we want to currently show.
 	VehicleID vehicle_sel{};                      ///< Selected vehicle
-	CargoType cargo_filter_criteria{};            ///< Selected cargo filter index
+	VehicleListCargoFilter cargo_filter_criteria{}; ///< Selected cargo filter
+	WidgetID cargo_filter_widget = INVALID_WIDGET; ///< Widget of the cargo filter drop down list
 	uint order_arrow_width = 0;                   ///< Width of the arrow in the small order list.
 	CargoTypes used_cargoes{};
 
 	typedef GUIVehicleGroupList::SortFunction VehicleGroupSortFunction;
 	typedef GUIVehicleList::SortFunction VehicleIndividualSortFunction;
 
-	inline CargoType GetCargoFilter() const { return this->cargo_filter_criteria; }
+	inline const VehicleListCargoFilter &GetCargoFilter() const { return this->cargo_filter_criteria; }
 
 	enum ActionDropdownItem : uint8_t {
 		ADI_TEMPLATE_REPLACE,
@@ -145,6 +146,7 @@ public:
 	BaseVehicleListWindow(WindowDesc &desc, const VehicleListIdentifier &vli);
 
 	void OnInit() override;
+	void OnDropdownToggle(WidgetID widget, int index) override;
 
 	void UpdateSortingInterval();
 	void UpdateSortingFromGrouping();
@@ -154,11 +156,13 @@ public:
 	void SortVehicleList();
 	void CountOwnVehicles();
 	void BuildVehicleList();
-	void SetCargoFilter(CargoType cargo_type);
+	void SetCargoFilter(const VehicleListCargoFilter &cargo_filter);
 	void SetCargoFilterArray();
 	void FilterVehicleList();
 	StringID GetCargoFilterLabel(CargoType cargo_type) const;
-	DropDownList BuildCargoDropDownList(bool full) const;
+	std::string GetCargoFilterText() const;
+	DropDownList BuildCargoDropDownList(bool full, bool mark_selected = false) const;
+	void ShowCargoFilterDropDown(WidgetID widget, DropDownOptions options = {}, std::string *persistent_filter_text = nullptr);
 	Dimension GetActionDropdownSize(bool show_autoreplace, bool show_group, bool show_template_replace, StringID change_order_str = STR_NULL);
 	DropDownList BuildActionDropdownList(bool show_autoreplace, bool show_group, bool show_template_replace,
 			StringID change_order_str = STR_NULL, bool show_create_group = false, bool consider_top_level = false);

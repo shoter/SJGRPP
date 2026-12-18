@@ -9,6 +9,8 @@
 
 #include "stdafx.h"
 #include "core/backup_type.hpp"
+#include "core/format.hpp"
+#include "debug_bridge.h"
 #include "dropdown_type.h"
 #include "dropdown_func.h"
 #include "string_func.h"
@@ -150,6 +152,7 @@ struct DropdownWindow : Window {
 	int selected_result{};          ///< Result value of the selected item in the list.
 	int selected_click_result = -1; ///< Click result value, from the OnClick handler of the selected item.
 	uint8_t click_delay = 0;        ///< Timer to delay selection.
+	bool ctrl_click = false;        ///< Whether Ctrl was pressed when the selected item was clicked.
 	bool drag_mode = true;
 	bool above = false;             ///< Set if the drop down list is above the drop down widget instead of below.
 	DropDownOptions options;        ///< Options for this drop down menu.
@@ -445,6 +448,7 @@ struct DropdownWindow : Window {
 		int result, click_result;
 		if (this->GetDropDownItem(result, click_result)) {
 			this->click_delay = 4;
+			this->ctrl_click = _ctrl_pressed;
 			this->selected_result = result;
 			this->selected_click_result = click_result;
 			this->SetDirty();
@@ -472,6 +476,14 @@ struct DropdownWindow : Window {
 		}
 
 		if (this->click_delay != 0 && --this->click_delay == 0) {
+			if (this->ctrl_click && this->options.Test(DropDownOption::CtrlToggle)) {
+				/* The list stays open: the parent window replaces it to show the new selection. */
+				w2->OnDropdownToggle(this->parent_button, this->selected_result);
+				/* Clicking the item took the focus from the filter text, typing should still filter the list. */
+				if (this->options.Test(DropDownOption::Filterable)) this->SetFocusedWidget(WID_DM_FILTER);
+				return;
+			}
+
 			if (!this->options.Test(DropDownOption::Persist)) {
 				if (this->sync_parent_focus & DDSF_FOCUS_PARENT_ON_SELECT) {
 					SetFocusedWindow(w2);
@@ -495,6 +507,7 @@ struct DropdownWindow : Window {
 					return;
 				}
 				this->click_delay = 2;
+				this->ctrl_click = _ctrl_pressed;
 			} else {
 				if (_cursor.pos.y <= this->top + WidgetDimensions::scaled.dropdownlist.top) {
 					/* Cursor is above the list, set scroll up */
@@ -538,12 +551,22 @@ struct DropdownWindow : Window {
 		Window *parent = FindWindowByToken(this->parent_wnd_token);
 		if (parent == nullptr) return;
 
+		/* A list of the same length is the same list with other contents: stay at the same place in it. */
+		std::optional<int> scroll_pos;
+		if (list.size() == this->list.size()) scroll_pos = this->vscroll->GetPosition();
+
 		this->list = std::move(list);
 		if (selected_result.has_value()) this->selected_result = *selected_result;
 		this->UpdateSizeAndPosition(parent);
+		if (!this->string_filter.IsEmpty()) {
+			/* Keep the list cropped to the items which pass the text filter. */
+			this->items_dim.height = std::min(this->initial_dim.height, this->GetVisibleHeight() + WidgetDimensions::scaled.dropdownlist.Vertical());
+			if (this->above) this->position.y = this->wi_rect.Translate(parent->left, parent->top).top - this->items_dim.height - this->GetFilterBoxHeight();
+		}
 		this->ReInit();
 		this->InitializePositionSize(this->position.x, this->position.y, this->nested_root->smallest_x, this->nested_root->smallest_y);
 		this->FindWindowPlacementAndResize(this->window_desc.GetDefaultWidth(), this->window_desc.GetDefaultHeight(), true);
+		if (scroll_pos.has_value()) this->vscroll->SetPosition(*scroll_pos);
 		this->SetDirty();
 	}
 
@@ -585,6 +608,31 @@ struct DropdownWindow : Window {
 		this->UpdateFilter();
 	}
 };
+
+/**
+ * The visible items of the open drop down list as "result:x:y" separated by ';', with the screen position of the
+ * centre of each item, for the debug bridge.
+ */
+static std::string DumpDropDownItems()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		if (w->window_class != WindowClass::DropdownMenu) continue;
+		const DropdownWindow *dw = static_cast<const DropdownWindow *>(w);
+		const Rect r = dw->GetWidget<NWidgetBase>(WID_DM_ITEMS)->GetCurrentRect().Shrink(WidgetDimensions::scaled.dropdownlist);
+		int y = -dw->vscroll->GetPosition();
+		for (const auto &item : dw->list) {
+			if (!dw->FilterByText(*item)) continue;
+			int item_height = item->Height();
+			int centre = y + item_height / 2;
+			if (centre >= 0 && centre < r.Height()) buf.format("{}:{}:{};", item->result, dw->left + (r.left + r.right) / 2, dw->top + r.top + centre);
+			y += item_height;
+		}
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("dropdown.items", DumpDropDownItems());
 
 static DropdownWindow *GetDropDownWindowForParent(Window *parent)
 {

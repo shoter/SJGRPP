@@ -4604,7 +4604,7 @@ static constexpr NWidgetPart _nested_slot_widgets[] = {
 				NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_TRSL_SORT_BY_ORDER), SetMinimalSize(81, 12), SetStringTip(STR_BUTTON_SORT_BY, STR_TOOLTIP_SORT_ORDER),
 				NWidget(WWT_DROPDOWN, Colours::Grey, WID_TRSL_SORT_BY_DROPDOWN), SetMinimalSize(167, 12), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
 				NWidget(NWID_SELECTION, Colours::Invalid, WID_TRSL_FILTER_BY_CARGO_SEL),
-					NWidget(WWT_DROPDOWN, Colours::Grey, WID_TRSL_FILTER_BY_CARGO), SetMinimalSize(167, 12), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+					NWidget(WWT_DROPDOWN, Colours::Grey, WID_TRSL_FILTER_BY_CARGO), SetMinimalSize(167, 12), SetToolTip(STR_TOOLTIP_FILTER_CARGO_CRITERIA),
 				EndContainer(),
 				NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(0, 12), SetResize(1, 0), EndContainer(),
 			EndContainer(),
@@ -5001,7 +5001,7 @@ public:
 	{
 		switch (widget) {
 			case WID_TRSL_FILTER_BY_CARGO:
-				return GetString(this->GetCargoFilterLabel(this->cargo_filter_criteria));
+				return this->GetCargoFilterText();
 
 			case WID_TRSL_CAPTION:
 				return GetString(STR_TRACE_RESTRICT_SLOT_CAPTION, STR_VEHICLE_TYPE_TRAINS + to_underlying(this->vli.vtype));
@@ -5044,8 +5044,6 @@ public:
 
 		/* Set text of sort by dropdown */
 		this->GetWidget<NWidgetCore>(WID_TRSL_SORT_BY_DROPDOWN)->SetString(this->GetVehicleSorterNames()[this->vehgroups.SortType()]);
-
-		this->GetWidget<NWidgetCore>(WID_TRSL_FILTER_BY_CARGO)->SetString(this->GetCargoFilterLabel(this->cargo_filter_criteria));
 
 		this->DrawWidgets();
 	}
@@ -5111,7 +5109,7 @@ public:
 				return;
 
 			case WID_TRSL_FILTER_BY_CARGO: // Cargo filter dropdown
-				ShowDropDownList(this, this->BuildCargoDropDownList(false), this->cargo_filter_criteria, widget);
+				this->ShowCargoFilterDropDown(widget);
 				break;
 
 			case WID_TRSL_ALL_VEHICLES: // All vehicles button

@@ -95,7 +95,63 @@ struct VehicleListIdentifier {
 typedef std::vector<const Vehicle *> VehicleList;
 
 bool VehicleCargoFilter(const Vehicle *v, const CargoType cid);
-bool GenerateVehicleSortList(VehicleList *list, const VehicleListIdentifier &identifier, const CargoType cid = CargoFilterCriteria::CF_ANY);
+
+/**
+ * Cargo filter of a vehicle list.
+ * This is either one of the special criteria of CargoFilterCriteria (any, freight, none),
+ * or a set of cargoes, of which a vehicle has to carry every one.
+ */
+struct VehicleListCargoFilter {
+	CargoType special = CargoFilterCriteria::CF_ANY; ///< Special criteria, only used when \c cargoes is empty.
+	CargoTypes cargoes{};                            ///< Cargoes which a vehicle has to carry all of.
+
+	VehicleListCargoFilter() = default;
+
+	/**
+	 * Create a filter for a single cargo, or for one of the special criteria.
+	 * @param criteria Cargo type or special criteria.
+	 */
+	VehicleListCargoFilter(CargoType criteria)
+	{
+		if (criteria < NUM_CARGO) {
+			this->cargoes.Set(criteria);
+		} else {
+			this->special = criteria;
+		}
+	}
+
+	/** Whether this filter lets every vehicle through. */
+	bool IsAny() const { return this->cargoes.None() && this->special == CargoFilterCriteria::CF_ANY; }
+
+	/** Whether more than one cargo is selected. */
+	bool IsMultiple() const { return this->cargoes.Count() > 1; }
+
+	CargoType GetSingle() const;
+	void Toggle(CargoType criteria);
+	bool Matches(const Vehicle *v) const;
+
+	bool operator==(const VehicleListCargoFilter &) const = default;
+
+	template <typename T>
+	void Serialise(T &&buffer) const
+	{
+		buffer.Send_uint8(to_underlying(this->special));
+		buffer.Send_uint64(this->cargoes.base());
+	}
+
+	template <typename T, typename V>
+	bool Deserialise(T &buffer, V &&default_string_validation)
+	{
+		this->special = static_cast<CargoType>(buffer.Recv_uint8());
+		this->cargoes = CargoTypes{buffer.Recv_uint64()};
+		if (this->cargoes.Any()) this->special = CargoFilterCriteria::CF_ANY;
+		return true;
+	}
+
+	void fmt_format_value(struct format_target &output) const;
+};
+
+bool GenerateVehicleSortList(VehicleList *list, const VehicleListIdentifier &identifier, const VehicleListCargoFilter &cargo_filter = {});
 void BuildDepotVehicleList(VehicleType type, TileIndex tile, VehicleList *engine_list, VehicleList *wagon_list, bool individual_wagons = false);
 uint GetUnitNumberDigits(VehicleList &vehicles);
 

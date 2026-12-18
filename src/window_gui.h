@@ -870,6 +870,14 @@ public:
 	 */
 	virtual void OnDropdownSelect([[maybe_unused]] WidgetID widget, [[maybe_unused]] int index, [[maybe_unused]] int click_result) {}
 
+	/**
+	 * An item of a drop down list with DropDownOption::CtrlToggle is clicked with Ctrl pressed.
+	 * The drop down list stays open; use ReplaceDropDownList to show the new selection in it.
+	 * @param widget the widget (button) that the dropdown is associated with.
+	 * @param index  the element in the dropdown that is clicked.
+	 */
+	virtual void OnDropdownToggle([[maybe_unused]] WidgetID widget, [[maybe_unused]] int index) {}
+
 	virtual void OnDropdownClose(Point pt, WidgetID widget, int index, int click_result, bool instant_close);
 
 	/**

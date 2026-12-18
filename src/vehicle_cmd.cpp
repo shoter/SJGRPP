@@ -848,10 +848,10 @@ CommandCost CmdStartStopVehicle(DoCommandFlags flags, VehicleID veh_id, bool eva
  * @param do_start set = start vehicles, unset = stop vehicles
  * @param vehicle_list_window if set, then it's a vehicle list window, not a depot and Tile is ignored in this case
  * @param vli VehicleListIdentifier
- * @param cid Cargo filter (or CargoFilterCriteria::CF_ANY) (only used for vehicle list windows)
+ * @param cargo_filter Cargo filter (only used for vehicle list windows)
  * @return the cost of this operation or an error
  */
-CommandCost CmdMassStartStopVehicle(DoCommandFlags flags, TileIndex tile, bool do_start, bool vehicle_list_window, VehicleListIdentifier vli, CargoType cargo_filter)
+CommandCost CmdMassStartStopVehicle(DoCommandFlags flags, TileIndex tile, bool do_start, bool vehicle_list_window, VehicleListIdentifier vli, VehicleListCargoFilter cargo_filter)
 {
 	VehicleList list;
 
@@ -1723,14 +1723,14 @@ CommandCost CmdCloneVehicleFromTemplate(DoCommandFlags flags, TileIndex tile, Te
  * @param flags   the flags used for DoCommand()
  * @param depot_flags depot command flags
  * @param vli     identifier of the vehicle list
- * @param cid Cargo filter (or CargoFilterCriteria::CF_ANY)
+ * @param cargo_filter Cargo filter
  * @return 0 for success and CMD_ERROR if no vehicle is able to go to depot
  */
-static CommandCost SendAllVehiclesToDepot(DoCommandFlags flags, DepotCommandFlags depot_flags, const VehicleListIdentifier &vli, const CargoType cid)
+static CommandCost SendAllVehiclesToDepot(DoCommandFlags flags, DepotCommandFlags depot_flags, const VehicleListIdentifier &vli, const VehicleListCargoFilter &cargo_filter)
 {
 	VehicleList list;
 
-	if (!GenerateVehicleSortList(&list, vli, cid)) return CMD_ERROR;
+	if (!GenerateVehicleSortList(&list, vli, cargo_filter)) return CMD_ERROR;
 
 	/* Send all the vehicles to a depot */
 	bool had_success = false;
@@ -1775,10 +1775,10 @@ CommandCost CmdSendVehicleToDepot(DoCommandFlags flags, VehicleID veh_id, DepotC
  * @param flags for command type
  * @param depot_cmd DEPOT_ flags (see vehicle_type.h)
  * @param vli VehicleListIdentifier
- * @param cid Cargo filter (or CargoFilterCriteria::CF_ANY)
+ * @param cargo_filter Cargo filter
  * @return the cost of this operation or an error
  */
-CommandCost CmdMassSendVehicleToDepot(DoCommandFlags flags, DepotCommandFlags depot_cmd, VehicleListIdentifier vli, CargoType cargo_filter)
+CommandCost CmdMassSendVehicleToDepot(DoCommandFlags flags, DepotCommandFlags depot_cmd, VehicleListIdentifier vli, VehicleListCargoFilter cargo_filter)
 {
 	if ((depot_cmd & DepotCommandFlags{DepotCommandFlag::Service, DepotCommandFlag::Cancel, DepotCommandFlag::Sell}) != depot_cmd) return CMD_ERROR;
 	if (!depot_cmd.Test(DepotCommandFlag::Cancel)) depot_cmd.Set(DepotCommandFlag::DontCancel);

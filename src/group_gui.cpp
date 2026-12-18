@@ -94,7 +94,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_group_widgets = {
 				NWidget(NWID_VERTICAL, NWidContainerFlag::EqualSize),
 					NWidget(WWT_PANEL, Colours::Grey), SetMinimalTextLines(1, WidgetDimensions::unscaled.framerect.Vertical()), SetFill(0, 1), SetResize(1, 0), EndContainer(),
 					NWidget(NWID_HORIZONTAL),
-						NWidget(WWT_DROPDOWN, Colours::Grey, WID_GL_FILTER_BY_CARGO), SetMinimalSize(0, 12), SetFill(0, 1), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
+						NWidget(WWT_DROPDOWN, Colours::Grey, WID_GL_FILTER_BY_CARGO), SetMinimalSize(0, 12), SetFill(0, 1), SetToolTip(STR_TOOLTIP_FILTER_CARGO_CRITERIA),
 						NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(0, 12), SetFill(0, 1), SetResize(1, 0), EndContainer(),
 					EndContainer(),
 				EndContainer(),
@@ -645,7 +645,7 @@ public:
 		switch (widget) {
 
 			case WID_GL_FILTER_BY_CARGO:
-				return GetString(this->GetCargoFilterLabel(this->cargo_filter_criteria));
+				return this->GetCargoFilterText();
 
 			case WID_GL_AVAILABLE_VEHICLES:
 				return GetString(STR_VEHICLE_LIST_AVAILABLE_TRAINS + to_underlying(this->vli.vtype));
@@ -830,7 +830,7 @@ public:
 
 			case WID_GL_FILTER_BY_CARGO: { // Select filtering criteria dropdown menu
 				static std::string cargo_filter;
-				ShowDropDownList(this, this->BuildCargoDropDownList(false), this->cargo_filter_criteria, widget, 0, DropDownOption::Filterable, &cargo_filter);
+				this->ShowCargoFilterDropDown(widget, DropDownOption::Filterable, &cargo_filter);
 				break;
 			}
 
