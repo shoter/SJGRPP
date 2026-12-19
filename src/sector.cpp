@@ -150,6 +150,26 @@ void SetTileSector(TileIndex tile, SectorID sector)
 }
 
 /**
+ * Does a company own building rights in the sector of any corner of an area?
+ * This is a quick answer to 'is this industry in the sectors of the company', also for an industry on a border.
+ * @param area The area, e.g. the location of an industry.
+ * @param company The company.
+ * @return True if at least one corner tile of the area is in a sector the company owns building rights in.
+ */
+bool CompanyHasSectorRightsInArea(const TileArea &area, CompanyID company)
+{
+	if (_sector_map.empty() || area.w == 0 || area.h == 0) return false;
+
+	const uint x = TileX(area.tile);
+	const uint y = TileY(area.tile);
+	for (const TileIndex corner : {area.tile, TileXY(x + area.w - 1, y), TileXY(x, y + area.h - 1), TileXY(x + area.w - 1, y + area.h - 1)}) {
+		const Sector *s = Sector::GetIfValid(GetTileSector(corner));
+		if (s != nullptr && s->HasRights(company)) return true;
+	}
+	return false;
+}
+
+/**
  * Does a company own building rights in any sector?
  * @param company The company.
  * @return True if it owns at least one sector.
@@ -262,6 +282,7 @@ void ClearSectorRightsOfCompany(CompanyID company)
 	}
 	if (changed) {
 		InvalidateWindowData(WindowClass::Sectors, 0);
+		SetWindowClassesDirty(WindowClass::SmallMap); // The smallmap can hide the industries outside the sectors of the company.
 		MarkSectorOverlayDirty();
 	}
 }

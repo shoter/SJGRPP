@@ -79,6 +79,7 @@ protected:
 	static bool show_ind_names;   ///< Display industry names in the smallmap.
 	static bool show_sector_borders; ///< Display sector borders in the smallmap.
 	static bool hide_served_industries; ///< Hide industries from which cargo is already picked up.
+	static bool hide_unsectored_industries; ///< Hide industries outside the sectors the local company owns building rights in.
 	static bool show_industry_heat;     ///< Display the industry density heatmap.
 	static uint16_t industry_heat_radius; ///< Radius in tiles of the industry density heatmap.
 

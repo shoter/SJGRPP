@@ -547,6 +547,15 @@ static bool IsIndustryServed(const Industry *ind)
 }
 
 /**
+ * Can industries outside the sectors of the local company be hidden?
+ * @return True when the game has sectors and the local client plays in a company; spectators own no sectors.
+ */
+static bool CanHideUnsectoredIndustries()
+{
+	return AreSectorsEnabled() && Company::IsValidID(_local_company);
+}
+
+/**
  * Check whether an industry passes the industry filters of the smallmap.
  * @param ind Industry to check.
  * @return True if the industry should be displayed.
@@ -554,7 +563,8 @@ static bool IsIndustryServed(const Industry *ind)
 bool SmallMapWindow::IsIndustryShown(const Industry *ind)
 {
 	if (!_legend_from_industries[_industry_to_list_pos[ind->type]].show_on_map) return false;
-	return !(SmallMapWindow::hide_served_industries && IsIndustryServed(ind));
+	if (SmallMapWindow::hide_served_industries && IsIndustryServed(ind)) return false;
+	return !(SmallMapWindow::hide_unsectored_industries && CanHideUnsectoredIndustries() && !CompanyHasSectorRightsInArea(ind->location, _local_company));
 }
 
 /** Recompute the industry density heatmap from the currently displayed industries. */
@@ -1417,6 +1427,7 @@ SmallMapWindow::SmallMapWindow(WindowDesc &desc, int window_number) : Window(des
 	this->SetWidgetLoweredState(WID_SM_SHOW_IND_NAMES, this->show_ind_names);
 	this->SetWidgetLoweredState(WID_SM_SHOW_SECTORS, SmallMapWindow::show_sector_borders);
 	this->SetWidgetLoweredState(WID_SM_HIDE_SERVED, SmallMapWindow::hide_served_industries);
+	this->SetWidgetLoweredState(WID_SM_HIDE_UNSECTORED, SmallMapWindow::hide_unsectored_industries);
 	this->SetWidgetLoweredState(WID_SM_SHOW_HEAT, SmallMapWindow::show_industry_heat);
 
 	this->SetupWidgetData();
@@ -1533,6 +1544,7 @@ void SmallMapWindow::RebuildColourIndexIfNecessary()
 /* virtual */ void SmallMapWindow::OnPaint()
 {
 	this->SetWidgetDisabledState(WID_SM_SHOW_SECTORS, !MapHasSectors());
+	this->SetWidgetDisabledState(WID_SM_HIDE_UNSECTORED, !CanHideUnsectoredIndustries());
 	if (this->map_type == SmallMapType::Owners) {
 		for (const LegendAndColour &tbl : _legend_table[this->map_type]) {
 			if (tbl.end) break;
@@ -1594,6 +1606,38 @@ static void DrawSectorBordersIcon(const Rect &r)
 	}
 }
 
+/**
+ * Draw the icon of the 'screenshot' button: a camera.
+ * There is no sprite for it in the base graphics, so it is drawn from rectangles.
+ * @param r The rectangle of the button.
+ */
+static void DrawScreenshotIcon(const Rect &r)
+{
+	static const int ICON_SIZE = 18; ///< Size of the icon in unscaled pixels.
+	/** The camera, as filled rectangles in unscaled pixels within the icon, drawn in this order. */
+	static const std::pair<Rect16, PixelColour> parts[] = {
+		{{5, 2, 10, 4}, PC_BLACK},        // Viewfinder, outline.
+		{{6, 3, 9, 4}, PC_GREY},          // Viewfinder.
+		{{1, 4, 16, 14}, PC_BLACK},       // Body, outline.
+		{{2, 5, 15, 13}, PC_DARK_GREY},   // Body.
+		{{2, 5, 15, 5}, PC_GREY},         // Body, light from above.
+		{{13, 6, 14, 7}, PC_LIGHT_YELLOW}, // Flash.
+		{{6, 6, 11, 13}, PC_BLACK},       // Lens, outline.
+		{{5, 7, 12, 12}, PC_BLACK},       // Lens, outline.
+		{{7, 7, 10, 12}, PC_GREY},        // Lens, ring.
+		{{6, 8, 11, 11}, PC_GREY},        // Lens, ring.
+		{{7, 8, 10, 11}, PC_DARK_BLUE},   // Lens, glass.
+		{{8, 8, 9, 9}, PC_LIGHT_BLUE},    // Lens, reflection.
+	};
+
+	const int unit = ScaleGUITrad(1);
+	const int left = CentreBounds(r.left, r.right, ICON_SIZE * unit);
+	const int top = CentreBounds(r.top, r.bottom, ICON_SIZE * unit);
+	for (const auto &[part, colour] : parts) {
+		GfxFillRect(left + part.left * unit, top + part.top * unit, left + (part.right + 1) * unit - 1, top + (part.bottom + 1) * unit - 1, colour);
+	}
+}
+
 /* virtual */ void SmallMapWindow::DrawWidget(const Rect &r, WidgetID widget) const
 {
 	switch (widget) {
@@ -1607,6 +1651,10 @@ static void DrawSectorBordersIcon(const Rect &r)
 
 		case WID_SM_SHOW_SECTORS:
 			DrawSectorBordersIcon(r);
+			break;
+
+		case WID_SM_SCREENSHOT:
+			DrawScreenshotIcon(r);
 			break;
 
 		case WID_SM_LEGEND: {
@@ -1863,6 +1911,13 @@ int SmallMapWindow::GetPositionOnLegend(Point pt)
 		case WID_SM_HIDE_SERVED: // Toggle hiding of served industries
 			SmallMapWindow::hide_served_industries = !SmallMapWindow::hide_served_industries;
 			this->SetWidgetLoweredState(WID_SM_HIDE_SERVED, SmallMapWindow::hide_served_industries);
+			this->heat_dirty = true;
+			this->SetDirty();
+			break;
+
+		case WID_SM_HIDE_UNSECTORED: // Toggle hiding of industries outside the sectors of the local company
+			SmallMapWindow::hide_unsectored_industries = !SmallMapWindow::hide_unsectored_industries;
+			this->SetWidgetLoweredState(WID_SM_HIDE_UNSECTORED, SmallMapWindow::hide_unsectored_industries);
 			this->heat_dirty = true;
 			this->SetDirty();
 			break;
@@ -2172,6 +2227,7 @@ bool SmallMapWindow::show_towns = true;
 bool SmallMapWindow::show_ind_names = false;
 bool SmallMapWindow::show_sector_borders = false;
 bool SmallMapWindow::hide_served_industries = false;
+bool SmallMapWindow::hide_unsectored_industries = false;
 bool SmallMapWindow::show_industry_heat = false;
 uint16_t SmallMapWindow::industry_heat_radius = 128;
 int SmallMapWindow::map_height_limit = -1;
@@ -2187,8 +2243,10 @@ class NWidgetSmallmapButtons : public NWidgetContainer {
 		{WID_SM_ZOOM_OUT, WWT_PUSHIMGBTN, SPR_IMG_ZOOMOUT, STR_TOOLBAR_TOOLTIP_ZOOM_THE_VIEW_OUT},
 		{WID_SM_CENTERMAP, WWT_PUSHIMGBTN, SPR_IMG_SMALLMAP, STR_SMALLMAP_CENTER_TOOLTIP},
 		{WID_SM_TOGGLETOWNNAME, WWT_IMGBTN, SPR_IMG_TOWN, STR_SMALLMAP_TOOLTIP_TOGGLE_TOWN_NAMES_ON_OFF},
+		{WID_SM_SCREENSHOT, WWT_PUSHIMGBTN, SPR_EMPTY, STR_SMALLMAP_SCREENSHOT}, // The icon is drawn by the window.
+		{WID_SM_BLANK, WWT_IMGBTN, SPR_EMPTY, STR_NULL}, // Optional spacer in 2-column layout only.
 		{INVALID_WIDGET, WWT_PANEL, SPR_EMPTY, STR_NULL}, // Resizable spacer between top and bottom halves.
-		{WID_SM_SHOW_SECTORS, WWT_IMGBTN, SPR_EMPTY, STR_SMALLMAP_TOOLTIP_TOGGLE_SECTOR_BORDERS}, // The icon is drawn by the window. Makes the number of buttons even, so no WID_SM_BLANK is needed.
+		{WID_SM_SHOW_SECTORS, WWT_IMGBTN, SPR_EMPTY, STR_SMALLMAP_TOOLTIP_TOGGLE_SECTOR_BORDERS}, // The icon is drawn by the window.
 		{WID_SM_LINKSTATS, WWT_IMGBTN, SPR_IMG_CARGOFLOW, STR_SMALLMAP_TOOLTIP_SHOW_LINK_STATS_ON_MAP},
 		{WID_SM_ROUTES, WWT_IMGBTN, SPR_IMG_SHOW_ROUTES, STR_SMALLMAP_TOOLTIP_SHOW_TRANSPORT_ROUTES_ON},
 		{WID_SM_VEGETATION, WWT_IMGBTN, SPR_IMG_PLANTTREES, STR_SMALLMAP_TOOLTIP_SHOW_VEGETATION_ON_MAP},
@@ -2386,7 +2444,6 @@ static constexpr std::initializer_list<NWidgetPart> _nested_smallmap_widgets = {
 	NWidgetFunction(SmallMapDisplay), // Smallmap display and legend bar + image buttons.
 	/* Bottom button row and resize box. */
 	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_SM_SCREENSHOT), SetStringTip(STR_SMALLMAP_SCREENSHOT, STR_NULL),
 		NWidget(NWID_SELECTION, Colours::Invalid, WID_SM_SELECT_BUTTONS),
 			NWidget(NWID_HORIZONTAL),
 				NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_SM_ENABLE_ALL), SetStringTip(STR_SMALLMAP_ENABLE_ALL),
@@ -2398,6 +2455,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_smallmap_widgets = {
 					NWidget(NWID_HORIZONTAL),
 						NWidget(WWT_TEXTBTN, Colours::Brown, WID_SM_SHOW_IND_NAMES), SetStringTip(STR_SMALLMAP_SHOW_INDUSTRY_NAMES, STR_SMALLMAP_TOOLTIP_SHOW_INDUSTRY_NAMES),
 						NWidget(WWT_TEXTBTN, Colours::Brown, WID_SM_HIDE_SERVED), SetStringTip(STR_SMALLMAP_HIDE_SERVED, STR_SMALLMAP_TOOLTIP_HIDE_SERVED),
+						NWidget(WWT_TEXTBTN, Colours::Brown, WID_SM_HIDE_UNSECTORED), SetStringTip(STR_SMALLMAP_HIDE_UNSECTORED, STR_SMALLMAP_TOOLTIP_HIDE_UNSECTORED),
 						NWidget(WWT_TEXTBTN, Colours::Brown, WID_SM_SHOW_HEAT), SetStringTip(STR_SMALLMAP_SHOW_HEAT, STR_SMALLMAP_TOOLTIP_SHOW_HEAT),
 						NWidget(WWT_DROPDOWN, Colours::Brown, WID_SM_HEAT_RADIUS), SetToolTip(STR_SMALLMAP_TOOLTIP_HEAT_RADIUS),
 					EndContainer(),
