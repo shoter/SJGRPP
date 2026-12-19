@@ -70,6 +70,19 @@ inline bool NeutralStationMatchesKind(int kind, bool overseas, IndustryType indu
 	return !overseas && industry != IT_INVALID && kind == industry;
 }
 
+/**
+ * Whether a neutral station counts as served by a company, for the 'Served by me' filter of the list of neutral stations.
+ * Ratings belong to the station, not to a company, so the company must also use the station.
+ * @param used_by_company Whether the company controls the station or has vehicles with orders to it.
+ * @param has_rating Whether a cargo has a rating at the station.
+ * @param best_rating The highest rating of the cargoes with a rating, 0 to 255.
+ * @return True iff the company uses the station and the best rating is over 1%.
+ */
+inline bool IsNeutralStationServed(bool used_by_company, bool has_rating, uint8_t best_rating)
+{
+	return used_by_company && has_rating && best_rating * 100 > 255;
+}
+
 void GuiShowStationRatingTooltip(Window *parent, const Station *st, const CargoSpec *cs);
 
 #endif /* STATION_GUI_H */

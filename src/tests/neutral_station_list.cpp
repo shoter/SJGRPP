@@ -35,6 +35,21 @@ TEST_CASE("Neutral station list - which stations are listed")
 	CHECK_FALSE(IsNeutralListStation(OWNER_TOWN, false));
 }
 
+TEST_CASE("Neutral station list - served by the company")
+{
+	/* Used by the company and a rating over 1%: 3 of 255 is the first value over it. */
+	CHECK(IsNeutralStationServed(true, true, 255));
+	CHECK(IsNeutralStationServed(true, true, 175));
+	CHECK(IsNeutralStationServed(true, true, 3));
+	CHECK_FALSE(IsNeutralStationServed(true, true, 2));
+	CHECK_FALSE(IsNeutralStationServed(true, true, 0));
+	/* No cargo has a rating: nothing was ever picked up there. */
+	CHECK_FALSE(IsNeutralStationServed(true, false, 175));
+	/* The rating is of another company: this one does not use the station. */
+	CHECK_FALSE(IsNeutralStationServed(false, true, 255));
+	CHECK_FALSE(IsNeutralStationServed(false, false, 0));
+}
+
 TEST_CASE("Neutral station list - kind filter")
 {
 	SECTION("all kinds shows every neutral station") {

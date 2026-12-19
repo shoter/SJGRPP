@@ -334,6 +334,32 @@ protected:
 	int neutral_kind = NSK_ALL; ///< Kind of neutral stations to list: a #NeutralStationKind or an #IndustryType.
 	std::set<IndustryType> neutral_industry_types; ///< Types of the industries that have a neutral station.
 	bool neutral_any_overseas = false; ///< Whether there is an overseas station.
+	bool neutral_served_only = false; ///< Whether to list only the neutral stations the local company serves.
+	uint served_refresh_ticks = 0; ///< Ticks since the list was last rebuilt for #neutral_served_only: ratings change without notice.
+
+	static constexpr uint SERVED_REFRESH_INTERVAL = 250; ///< Ticks between rebuilds of the list for #neutral_served_only.
+
+	/**
+	 * Whether the local company serves a neutral station: it controls it or has vehicles with orders to it, and the
+	 * rating of a cargo there is over 1%.
+	 * @param st The station.
+	 * @return True iff the station is served.
+	 */
+	static bool IsServedByLocalCompany(const Station *st)
+	{
+		if (!Company::IsValidID(_local_company)) return false;
+
+		bool has_rating = false;
+		uint8_t best = 0;
+		for (CargoType cargo : EnumRange(NUM_CARGO)) {
+			if (!st->goods[cargo].HasRating()) continue;
+			has_rating = true;
+			best = std::max(best, st->goods[cargo].rating);
+		}
+		if (!IsNeutralStationServed(true, has_rating, best)) return false;
+
+		return st->owner == _local_company || HasStationInUse(st->index, true, _local_company);
+	}
 
 	/**
 	 * Type of the industry a station belongs to.
@@ -370,7 +396,8 @@ protected:
 		if (st->IsOverseas()) this->neutral_any_overseas = true;
 		if (type != IT_INVALID) this->neutral_industry_types.insert(type);
 
-		return NeutralStationMatchesKind(this->neutral_kind, st->IsOverseas(), type);
+		if (!NeutralStationMatchesKind(this->neutral_kind, st->IsOverseas(), type)) return false;
+		return !this->neutral_served_only || IsServedByLocalCompany(st);
 	}
 
 	/**
@@ -389,6 +416,7 @@ protected:
 		this->stations_per_cargo_type_no_rating = 0;
 		this->neutral_industry_types.clear();
 		this->neutral_any_overseas = false;
+		this->served_refresh_ticks = 0;
 
 		for (const Station *st : Station::Iterate()) {
 			/* Before the facility filter, so that the kind dropdown offers every kind there is. */
@@ -652,6 +680,7 @@ public:
 	{
 		this->BuildStationsList((Owner)this->window_number);
 		this->SortStationsList();
+		this->SetWidgetDisabledState(WID_STL_SERVED, !Company::IsValidID(_local_company));
 
 		this->DrawWidgets();
 	}
@@ -793,8 +822,8 @@ public:
 	}
 
 	/**
-	 * This window as "window number:kind of neutral stations:stations in display order separated by ',':text of the kind
-	 * drop down list:caption", for the debug bridge.
+	 * This window as "window number:kind of neutral stations:stations in display order separated by ',':whether
+	 * only served stations are listed:text of the kind drop down list:caption", for the debug bridge.
 	 * @param buf Buffer to write to.
 	 */
 	void Dump(format_target &buf) const
@@ -805,6 +834,7 @@ public:
 			buf.format("{}{}", first ? "" : ",", st->index.base());
 			first = false;
 		}
+		buf.format(":{}", this->neutral_served_only ? 1 : 0);
 		buf.format(":{}:{}", this->neutral ? GetNeutralKindName(this->neutral_kind) : std::string{}, this->GetWidgetString(WID_STL_CAPTION, STR_NULL));
 	}
 
@@ -876,6 +906,14 @@ public:
 			case WID_STL_KINDDROPDOWN:
 				ShowDropDownList(this, this->BuildKindDropDownList(), this->neutral_kind, widget);
 				break;
+
+			case WID_STL_SERVED:
+				this->neutral_served_only = !this->neutral_served_only;
+				this->SetWidgetLoweredState(WID_STL_SERVED, this->neutral_served_only);
+				this->stations.ForceRebuild();
+				this->SetDirty();
+				SndClickBeep();
+				break;
 		}
 	}
 
@@ -941,6 +979,12 @@ public:
 
 	void OnGameTick() override
 	{
+		/* Nothing tells this list when a rating passes 1%, or when control of an overseas station changes. */
+		if (this->neutral_served_only && ++this->served_refresh_ticks >= SERVED_REFRESH_INTERVAL) {
+			this->stations.ForceRebuild();
+			this->SetDirty();
+		}
+
 		if (this->stations.NeedResort()) {
 			Debug(misc, 3, "Periodic rebuild station list company {}", this->window_number);
 			this->SetDirty();
@@ -1007,7 +1051,10 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_stations_wid
 		NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(5, 0), SetFill(0, 1), EndContainer(),
 		NWidget(WWT_DROPDOWN, Colours::Grey, WID_STL_CARGODROPDOWN), SetFill(1, 0), SetToolTip(STR_STATION_LIST_USE_CTRL_TO_SELECT_MORE_TOOLTIP),
 		NWidget(NWID_SELECTION, Colours::Invalid, WID_STL_KIND_SEL),
-			NWidget(WWT_DROPDOWN, Colours::Grey, WID_STL_KINDDROPDOWN), SetFill(1, 0), SetToolTip(STR_STATION_LIST_KIND_TOOLTIP),
+			NWidget(NWID_HORIZONTAL),
+				NWidget(WWT_DROPDOWN, Colours::Grey, WID_STL_KINDDROPDOWN), SetFill(1, 0), SetToolTip(STR_STATION_LIST_KIND_TOOLTIP),
+				NWidget(WWT_TEXTBTN, Colours::Grey, WID_STL_SERVED), SetFill(0, 1), SetStringTip(STR_STATION_LIST_SERVED, STR_STATION_LIST_SERVED_TOOLTIP),
+			EndContainer(),
 		EndContainer(),
 		NWidget(WWT_PANEL, Colours::Grey), SetResize(1, 0), SetFill(1, 1), EndContainer(),
 	EndContainer(),

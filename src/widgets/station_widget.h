@@ -60,6 +60,7 @@ enum StationListWidgets : WidgetID {
 
 	WID_STL_KIND_SEL,       ///< Container of the kind dropdown, which only the list of neutral stations has.
 	WID_STL_KINDDROPDOWN,   ///< Kind of neutral station dropdown list.
+	WID_STL_SERVED,         ///< 'Served by me' button - list only the neutral stations the company serves.
 };
 
 /** Widgets of the #SelectStationWindow class. */
