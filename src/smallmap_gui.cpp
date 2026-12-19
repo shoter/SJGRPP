@@ -24,6 +24,7 @@
 #include "window_func.h"
 #include "company_base.h"
 #include "screenshot.h"
+#include "sector_func.h"
 #include "guitimer_func.h"
 #include "zoom_func.h"
 #include "object_map.h"
@@ -48,6 +49,9 @@
 #include <array>
 
 #include "safeguards.h"
+
+static constexpr PixelColour SECTOR_BORDER_COLOUR = PC_LIGHT_YELLOW; ///< Colour of the sector borders on the smallmap.
+static constexpr uint32_t SECTOR_BORDER_COLOURS = SECTOR_BORDER_COLOUR.p | (SECTOR_BORDER_COLOUR.p << 8); ///< Border colour for two adjacent smallmap pixels.
 
 static int _smallmap_industry_count; ///< Number of used industries
 static int _smallmap_company_count;  ///< Number of entries in the owner legend.
@@ -996,6 +1000,8 @@ void SmallMapWindow::DrawSmallMapColumn(void *dst, uint xc, uint yc, int pitch, 
 {
 	void *dst_ptr_abs_end = blitter->MoveTo(_screen.dst_ptr, 0, _screen.height);
 	uint min_xy = _settings_game.construction.freeform_edges ? 1 : 0;
+	/* Zoomed in, the borders are drawn as lines by DrawSectorBorders() instead. */
+	const bool sector_borders = SmallMapWindow::show_sector_borders && MapHasSectors() && this->ui_zoom == 1;
 
 	int hidden_x = std::max(0, -start_pos);
 	int hidden_idx = hidden_x / this->ui_zoom;
@@ -1020,14 +1026,22 @@ void SmallMapWindow::DrawSmallMapColumn(void *dst, uint xc, uint yc, int pitch, 
 		ta.ClampToMap(); // Clamp to map boundaries (may contain TileType::Void tiles!).
 
 		uint32_t tile_colours = this->GetTileColours(ta);
-		auto get_val_colour = [tile_colours](uint8_t idx) -> PixelColour {
-			return PixelColour{static_cast<uint8_t>(tile_colours >> (idx * 8))};
+		/* Without zooming in, a tile is a row of 4 pixels, with its +X neighbour below its left half and its +Y neighbour
+		 * below its right half. A sector border towards a neighbour therefore is that half of the tile. */
+		uint32_t border_colours = tile_colours;
+		if (sector_borders) {
+			const SectorBorderSides sides = GetSectorBorderSides(TileXY(xc, yc), this->tile_zoom);
+			if (sides.Test(SectorBorderSide::SouthWest)) border_colours = (border_colours & 0xFFFF0000) | SECTOR_BORDER_COLOURS;
+			if (sides.Test(SectorBorderSide::SouthEast)) border_colours = (border_colours & 0x0000FFFF) | (SECTOR_BORDER_COLOURS << 16);
+		}
+		auto get_val_colour = [](uint32_t colours, uint8_t idx) -> PixelColour {
+			return PixelColour{static_cast<uint8_t>(colours >> (idx * 8))};
 		};
 		if (this->ui_zoom == 1) {
 			int idx = std::max(0, -start_pos);
 			if (y >= 0 && y < end_y) {
 				for (int pos = std::max(0, start_pos); pos < end_pos; pos++) {
-					blitter->SetPixel(dst, idx, 0, get_val_colour(idx));
+					blitter->SetPixel(dst, idx, 0, get_val_colour(border_colours, idx));
 					idx++;
 				}
 			}
@@ -1040,7 +1054,7 @@ void SmallMapWindow::DrawSmallMapColumn(void *dst, uint xc, uint yc, int pitch, 
 					int j = hidden_mod;
 					int x = hidden_x;
 					for (int pos = std::max(0, start_pos); pos < end_pos; pos++) {
-						blitter->SetPixel(ndst, x, 0, get_val_colour(idx));
+						blitter->SetPixel(ndst, x, 0, get_val_colour(tile_colours, idx));
 						j++;
 						x++;
 						if (j == this->ui_zoom) {
@@ -1142,6 +1156,46 @@ void SmallMapWindow::DrawIndustryOutlines(const DrawPixelInfo *dpi) const
 				const Point &a = corners[c], &b = corners[(c + 1) % 4];
 				GfxDrawLine(a.x, a.y, b.x, b.y, colour, width);
 			}
+		}
+	}
+}
+
+/**
+ * Draws the sector borders on a zoomed in smallmap, as lines along the edges of the tiles.
+ * Without zooming in, a tile is too small for that and DrawSmallMapColumn() colours the pixels at the border.
+ * @param dpi the part of the smallmap to be drawn into
+ */
+void SmallMapWindow::DrawSectorBorders(const DrawPixelInfo *dpi) const
+{
+	/* The tiles in the drawn part of the smallmap, which is a diamond of tiles. */
+	const Point corners[4] = {
+		this->PixelToTile(dpi->left, dpi->top), this->PixelToTile(dpi->left + dpi->width, dpi->top),
+		this->PixelToTile(dpi->left, dpi->top + dpi->height), this->PixelToTile(dpi->left + dpi->width, dpi->top + dpi->height),
+	};
+	int min_x = INT_MAX, max_x = INT_MIN, min_y = INT_MAX, max_y = INT_MIN;
+	for (const Point &pt : corners) {
+		min_x = std::min(min_x, pt.x); max_x = std::max(max_x, pt.x);
+		min_y = std::min(min_y, pt.y); max_y = std::max(max_y, pt.y);
+	}
+	const int margin = 2;
+	min_x = std::max(min_x / (int)TILE_SIZE - margin, 0);
+	min_y = std::max(min_y / (int)TILE_SIZE - margin, 0);
+	max_x = std::min(max_x / (int)TILE_SIZE + margin, (int)Map::MaxX());
+	max_y = std::min(max_y / (int)TILE_SIZE + margin, (int)Map::MaxY());
+
+	const int offset = 2 * this->ui_zoom;
+	const int width = this->ui_zoom / 2;
+	auto draw_edge = [&](int x0, int y0, int x1, int y1) {
+		const Point a = this->TileToPixel(x0 * TILE_SIZE, y0 * TILE_SIZE);
+		const Point b = this->TileToPixel(x1 * TILE_SIZE, y1 * TILE_SIZE);
+		GfxDrawLine(a.x + offset, a.y, b.x + offset, b.y, SECTOR_BORDER_COLOUR, width);
+	};
+
+	for (int y = min_y; y <= max_y; y++) {
+		for (int x = min_x; x <= max_x; x++) {
+			const SectorBorderSides sides = GetSectorBorderSides(TileXY(x, y));
+			if (sides.Test(SectorBorderSide::SouthWest)) draw_edge(x + 1, y, x + 1, y + 1);
+			if (sides.Test(SectorBorderSide::SouthEast)) draw_edge(x, y + 1, x + 1, y + 1);
 		}
 	}
 }
@@ -1279,6 +1333,9 @@ void SmallMapWindow::DrawSmallMap(DrawPixelInfo *dpi, bool draw_indicators) cons
 		this->overlay->Draw(BlitterFactory::GetCurrentBlitter(), dpi);
 	}
 
+	/* Draw sector borders, when the tiles are big enough for lines */
+	if (SmallMapWindow::show_sector_borders && MapHasSectors() && this->ui_zoom > 1) this->DrawSectorBorders(dpi);
+
 	const int map_labels_vertical_padding = ScaleGUITrad(2);
 
 	/* Draw town names */
@@ -1358,6 +1415,7 @@ SmallMapWindow::SmallMapWindow(WindowDesc &desc, int window_number) : Window(des
 
 	this->SetWidgetLoweredState(WID_SM_TOGGLETOWNNAME, this->show_towns);
 	this->SetWidgetLoweredState(WID_SM_SHOW_IND_NAMES, this->show_ind_names);
+	this->SetWidgetLoweredState(WID_SM_SHOW_SECTORS, SmallMapWindow::show_sector_borders);
 	this->SetWidgetLoweredState(WID_SM_HIDE_SERVED, SmallMapWindow::hide_served_industries);
 	this->SetWidgetLoweredState(WID_SM_SHOW_HEAT, SmallMapWindow::show_industry_heat);
 
@@ -1474,6 +1532,7 @@ void SmallMapWindow::RebuildColourIndexIfNecessary()
 
 /* virtual */ void SmallMapWindow::OnPaint()
 {
+	this->SetWidgetDisabledState(WID_SM_SHOW_SECTORS, !MapHasSectors());
 	if (this->map_type == SmallMapType::Owners) {
 		for (const LegendAndColour &tbl : _legend_table[this->map_type]) {
 			if (tbl.end) break;
@@ -1508,6 +1567,33 @@ void SmallMapWindow::DrawLegend(const Rect &text, const Rect &icon, bool highlig
 	}
 }
 
+/**
+ * Draw the icon of the 'show sector borders' button: a piece of map divided by the borders of three sectors.
+ * There is no sprite for it in the base graphics, so it is drawn from lines.
+ * @param r The rectangle of the button.
+ */
+static void DrawSectorBordersIcon(const Rect &r)
+{
+	static const int ICON_SIZE = 18; ///< Size of the icon in unscaled pixels.
+	/** The borders, as lines in unscaled pixels within the icon. */
+	static const Rect16 borders[] = {
+		{1, 6, 8, 9},
+		{8, 9, 16, 4},
+		{8, 9, 10, 16},
+	};
+
+	const int unit = ScaleGUITrad(1);
+	const int size = ICON_SIZE * unit;
+	const int left = CentreBounds(r.left, r.right, size);
+	const int top = CentreBounds(r.top, r.bottom, size);
+
+	GfxFillRect(left, top, left + size - 1, top + size - 1, PC_BLACK);
+	GfxFillRect(left + unit, top + unit, left + size - unit - 1, top + size - unit - 1, PC_GRASS_LAND);
+	for (const Rect16 &line : borders) {
+		GfxDrawLine(left + line.left * unit + unit / 2, top + line.top * unit + unit / 2, left + line.right * unit + unit / 2, top + line.bottom * unit + unit / 2, SECTOR_BORDER_COLOUR, unit);
+	}
+}
+
 /* virtual */ void SmallMapWindow::DrawWidget(const Rect &r, WidgetID widget) const
 {
 	switch (widget) {
@@ -1518,6 +1604,10 @@ void SmallMapWindow::DrawLegend(const Rect &text, const Rect &icon, bool highlig
 			this->DrawSmallMap(&new_dpi);
 			break;
 		}
+
+		case WID_SM_SHOW_SECTORS:
+			DrawSectorBordersIcon(r);
+			break;
 
 		case WID_SM_LEGEND: {
 			uint columns = this->GetNumberColumnsLegend(r.Width());
@@ -1761,6 +1851,13 @@ int SmallMapWindow::GetPositionOnLegend(Point pt)
 
 			this->SetDirty();
 			SndClickBeep();
+			break;
+
+		case WID_SM_SHOW_SECTORS: // Toggle sector borders
+			SmallMapWindow::show_sector_borders = !SmallMapWindow::show_sector_borders;
+			this->SetWidgetLoweredState(WID_SM_SHOW_SECTORS, SmallMapWindow::show_sector_borders);
+			this->SetDirty();
+			if (_settings_client.sound.click_beep) SndPlayFx(SND_15_BEEP);
 			break;
 
 		case WID_SM_HIDE_SERVED: // Toggle hiding of served industries
@@ -2073,6 +2170,7 @@ void SmallMapWindow::ScreenshotCallbackHandler(void *buf, uint y, uint pitch, ui
 SmallMapType SmallMapWindow::map_type = SmallMapType::Contour;
 bool SmallMapWindow::show_towns = true;
 bool SmallMapWindow::show_ind_names = false;
+bool SmallMapWindow::show_sector_borders = false;
 bool SmallMapWindow::hide_served_industries = false;
 bool SmallMapWindow::show_industry_heat = false;
 uint16_t SmallMapWindow::industry_heat_radius = 128;
@@ -2090,7 +2188,7 @@ class NWidgetSmallmapButtons : public NWidgetContainer {
 		{WID_SM_CENTERMAP, WWT_PUSHIMGBTN, SPR_IMG_SMALLMAP, STR_SMALLMAP_CENTER_TOOLTIP},
 		{WID_SM_TOGGLETOWNNAME, WWT_IMGBTN, SPR_IMG_TOWN, STR_SMALLMAP_TOOLTIP_TOGGLE_TOWN_NAMES_ON_OFF},
 		{INVALID_WIDGET, WWT_PANEL, SPR_EMPTY, STR_NULL}, // Resizable spacer between top and bottom halves.
-		{WID_SM_BLANK, WWT_IMGBTN, SPR_EMPTY, STR_NULL}, // Optional spacer in 2-column layout only.
+		{WID_SM_SHOW_SECTORS, WWT_IMGBTN, SPR_EMPTY, STR_SMALLMAP_TOOLTIP_TOGGLE_SECTOR_BORDERS}, // The icon is drawn by the window. Makes the number of buttons even, so no WID_SM_BLANK is needed.
 		{WID_SM_LINKSTATS, WWT_IMGBTN, SPR_IMG_CARGOFLOW, STR_SMALLMAP_TOOLTIP_SHOW_LINK_STATS_ON_MAP},
 		{WID_SM_ROUTES, WWT_IMGBTN, SPR_IMG_SHOW_ROUTES, STR_SMALLMAP_TOOLTIP_SHOW_TRANSPORT_ROUTES_ON},
 		{WID_SM_VEGETATION, WWT_IMGBTN, SPR_IMG_PLANTTREES, STR_SMALLMAP_TOOLTIP_SHOW_VEGETATION_ON_MAP},

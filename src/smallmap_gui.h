@@ -77,6 +77,7 @@ protected:
 	static SmallMapType map_type; ///< Currently displayed legends.
 	static bool show_towns;       ///< Display town names in the smallmap.
 	static bool show_ind_names;   ///< Display industry names in the smallmap.
+	static bool show_sector_borders; ///< Display sector borders in the smallmap.
 	static bool hide_served_industries; ///< Hide industries from which cargo is already picked up.
 	static bool show_industry_heat;     ///< Display the industry density heatmap.
 	static uint16_t industry_heat_radius; ///< Radius in tiles of the industry density heatmap.
@@ -194,6 +195,7 @@ protected:
 	void DrawTowns(const DrawPixelInfo *dpi, const int vertical_padding) const;
 	void DrawIndustryNames(const DrawPixelInfo *dpi, const int vertical_padding) const;
 	void DrawIndustryOutlines(const DrawPixelInfo *dpi) const;
+	void DrawSectorBorders(const DrawPixelInfo *dpi) const;
 	void DrawSmallMap(DrawPixelInfo *dpi, bool draw_indicators = true) const;
 	static bool IsIndustryShown(const struct Industry *ind);
 	void RecomputeIndustryHeat() const;

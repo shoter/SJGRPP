@@ -11,6 +11,7 @@
 #define SECTOR_FUNC_H
 
 #include "sector_type.h"
+#include "core/enum_type.hpp"
 #include "command_type.h"
 #include "company_type.h"
 #include "tile_type.h"
@@ -34,6 +35,15 @@ inline SectorID GetTileSector(TileIndex tile)
 	if (_sector_map.empty()) return SectorID::Invalid();
 	return SectorID(_sector_map[tile.base()]);
 }
+
+/** Sides of a tile along which a sector border runs. */
+enum class SectorBorderSide : uint8_t {
+	SouthWest, ///< The neighbour in the +X direction is in another sector.
+	SouthEast, ///< The neighbour in the +Y direction is in another sector.
+};
+using SectorBorderSides = EnumBitSet<SectorBorderSide, uint8_t>;
+
+SectorBorderSides GetSectorBorderSides(TileIndex tile, uint step = 1);
 
 bool AreSectorsEnabled();
 bool MapHasSectors();

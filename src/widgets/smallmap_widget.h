@@ -38,6 +38,7 @@ enum SmallMapWidgets : WidgetID {
 	WID_SM_HIDE_SERVED,    ///< Toggle button to hide served industries.
 	WID_SM_SHOW_HEAT,      ///< Toggle button to show the industry density heatmap.
 	WID_SM_HEAT_RADIUS,    ///< Dropdown to select the heatmap radius.
+	WID_SM_SHOW_SECTORS,   ///< Toggle button to display sector borders.
 };
 
 #endif /* WIDGETS_SMALLMAP_WIDGET_H */
