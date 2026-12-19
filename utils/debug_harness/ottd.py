@@ -233,6 +233,13 @@ class Bridge:
         """Make the next count savegame files fail to write and close as on a full disk (0: stop failing them)."""
         self.call("fail_saves", count)
 
+    def old_cargo_filter_packet(self, enabled: bool = True) -> None:
+        """
+        Send and expect the cargo filter of vehicle lists in commands as the single byte of builds from before several
+        cargoes could be selected (what builds named sjgrpp-0.73.5 do). Set it on the server and on every client.
+        """
+        self.call("old_cargo_filter_packet", int(enabled))
+
     def load_game(self, name: str, timeout: float = 120.0) -> None:
         """
         Load a savegame from <personal dir>/save and return once it is loaded.

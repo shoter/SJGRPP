@@ -101,8 +101,16 @@ TEST_CASE("VehicleListCargoFilter - special criteria are not combined")
 	CHECK(filter.IsAny());
 }
 
+/** Choose the packet of cargo filters for the duration of a test. */
+struct PacketChoice {
+	bool before = _vehicle_list_cargo_filter_old_packet;
+	PacketChoice(bool old_packet) { _vehicle_list_cargo_filter_old_packet = old_packet; }
+	~PacketChoice() { _vehicle_list_cargo_filter_old_packet = this->before; }
+};
+
 static VehicleListCargoFilter RoundTrip(const VehicleListCargoFilter &filter)
 {
+	PacketChoice packet(false);
 	std::vector<uint8_t> data;
 	BufferSerialisationRef buffer(data);
 	filter.Serialise(buffer);
@@ -130,6 +138,7 @@ TEST_CASE("VehicleListCargoFilter - sent in commands unchanged")
 
 TEST_CASE("VehicleListCargoFilter - received cargoes take precedence over a special criteria")
 {
+	PacketChoice packet(false);
 	std::vector<uint8_t> data;
 	BufferSerialisationRef buffer(data);
 	buffer.Send_uint8(to_underlying(CargoFilterCriteria::CF_NONE));
@@ -141,4 +150,52 @@ TEST_CASE("VehicleListCargoFilter - received cargoes take precedence over a spec
 	VehicleListCargoFilter expected(COAL);
 	expected.Toggle(MAIL);
 	CHECK(filter == expected);
+}
+
+TEST_CASE("VehicleListCargoFilter - only the version name shared with older builds uses the old packet")
+{
+	CHECK(IsOldCargoFilterPacketRevision("sjgrpp-0.73.5"));
+	CHECK_FALSE(IsOldCargoFilterPacketRevision("sjgrpp-0.73.6"));
+	CHECK_FALSE(IsOldCargoFilterPacketRevision("sjgrpp-0.73.4"));
+	CHECK_FALSE(IsOldCargoFilterPacketRevision("sjgrpp-0.73.5-1-gc51ef1131"));
+	CHECK_FALSE(IsOldCargoFilterPacketRevision("build-20261218-c51ef1131"));
+	CHECK_FALSE(IsOldCargoFilterPacketRevision(""));
+}
+
+TEST_CASE("VehicleListCargoFilter - old packet is the single cargo byte of older builds")
+{
+	PacketChoice packet(true);
+
+	/* What a build from before several cargoes could be selected sends and expects: the cargo type or special criteria. */
+	for (CargoType criteria : {COAL, LAST_CARGO, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_FREIGHT, CargoFilterCriteria::CF_NONE, INVALID_CARGO}) {
+		VehicleListCargoFilter filter(criteria);
+		CHECK(filter.CanBeSent());
+
+		std::vector<uint8_t> data;
+		BufferSerialisationRef buffer(data);
+		filter.Serialise(buffer);
+		CHECK(data == std::vector<uint8_t>{to_underlying(criteria)});
+
+		DeserialisationBuffer in(data.data(), data.size());
+		VehicleListCargoFilter out(MAIL);
+		out.Deserialise(in, StringValidationSettings{});
+		CHECK_FALSE(in.error);
+		CHECK(in.pos == data.size());
+		CHECK(out == filter);
+	}
+}
+
+TEST_CASE("VehicleListCargoFilter - several cargoes can only be sent in the new packet")
+{
+	VehicleListCargoFilter multiple(COAL);
+	multiple.Toggle(MAIL);
+
+	{
+		PacketChoice packet(true);
+		CHECK_FALSE(multiple.CanBeSent());
+	}
+	{
+		PacketChoice packet(false);
+		CHECK(multiple.CanBeSent());
+	}
 }
