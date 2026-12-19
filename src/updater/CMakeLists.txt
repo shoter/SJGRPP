@@ -5,3 +5,8 @@ add_files(
     update_package.h
     CONDITION ZLIB_FOUND
 )
+
+add_files(
+    updater_text.cpp
+    updater_text.h
+)

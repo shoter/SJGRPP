@@ -207,6 +207,14 @@ class UpdaterTest(unittest.TestCase):
         self.assertEqual(self.update().returncode, FAILED_UNCHANGED)
         self.assertEqual(set(work.glob("work-*")) - before, set())
 
+    def test_language_of_the_game_is_accepted(self):
+        # What the window and the messages say is covered by src/tests/updater_text.cpp; the output for tests stays English.
+        for language in ("pl_PL", "en_GB", "de_DE"):
+            self.publish(package(), checksum="1" * 64)
+            self.assert_unchanged(self.update("--language", language), "checksum is not the one of the release")
+        self.publish(package())
+        self.assertEqual(self.update("--language", "pl_PL").returncode, UPDATED)
+
     def test_bad_arguments(self):
         for arguments in ([], ["--install-dir", str(self.install)], ["--install-dir", str(self.install), "--version", VERSION, "--tag", "../x", "--package", PACKAGE],
                           ["--install-dir", str(self.install), "--version", VERSION, "--tag", TAG, "--package", "a/b.zip"],

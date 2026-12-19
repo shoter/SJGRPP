@@ -196,14 +196,15 @@ void SetUpdaterTestArguments(std::string_view arguments)
  * @param game Path of the game, started again after the update.
  * @param game_command_line Command line the game was started with; it is started again with the same one.
  * @param game_process Process of the running game; the updater waits for it to end.
+ * @param language ISO code of the language of the game; the updater uses it when it knows the language.
  * @param offer The update to install.
  * @return The command line.
  */
-std::string BuildUpdaterCommandLine(std::string_view updater, std::string_view install_dir, std::string_view game, std::string_view game_command_line, uint32_t game_process, const UpdateOffer &offer)
+std::string BuildUpdaterCommandLine(std::string_view updater, std::string_view install_dir, std::string_view game, std::string_view game_command_line, uint32_t game_process, std::string_view language, const UpdateOffer &offer)
 {
-	std::string command_line = fmt::format("{} --install-dir {} --version {} --tag {} --package {} --wait-pid {} --restart {} --restart-command-line {}",
+	std::string command_line = fmt::format("{} --install-dir {} --version {} --tag {} --package {} --wait-pid {} --language {} --restart {} --restart-command-line {}",
 			QuoteProgramArgument(updater), QuoteProgramArgument(install_dir), QuoteProgramArgument(offer.version),
-			QuoteProgramArgument(offer.tag), QuoteProgramArgument(offer.package), game_process, QuoteProgramArgument(game),
+			QuoteProgramArgument(offer.tag), QuoteProgramArgument(offer.package), game_process, QuoteProgramArgument(language), QuoteProgramArgument(game),
 			QuoteProgramArgument(game_command_line));
 	if (!_updater_test_arguments.empty()) {
 		command_line += ' ';

@@ -544,6 +544,8 @@ if(WIN32 AND ZLIB_FOUND AND NOT OPTION_DEDICATED)
         ${CMAKE_SOURCE_DIR}/src/updater/updater_main.cpp
         ${CMAKE_SOURCE_DIR}/src/updater/update_package.cpp
         ${CMAKE_SOURCE_DIR}/src/updater/update_package.h
+        ${CMAKE_SOURCE_DIR}/src/updater/updater_text.cpp
+        ${CMAKE_SOURCE_DIR}/src/updater/updater_text.h
     )
     target_link_libraries(sjgrpp-updater PRIVATE
         ZLIB::ZLIB

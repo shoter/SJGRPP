@@ -48,7 +48,7 @@ std::vector<std::string> ParseReleaseChanges(std::string_view notes);
 std::optional<UpdateOffer> FindUpdate(std::string_view releases_json, const UpdateIdentity &identity);
 
 std::string QuoteProgramArgument(std::string_view argument);
-std::string BuildUpdaterCommandLine(std::string_view updater, std::string_view install_dir, std::string_view game, std::string_view game_command_line, uint32_t game_process, const UpdateOffer &offer);
+std::string BuildUpdaterCommandLine(std::string_view updater, std::string_view install_dir, std::string_view game, std::string_view game_command_line, uint32_t game_process, std::string_view language, const UpdateOffer &offer);
 
 const UpdateIdentity &GetUpdateIdentity();
 void CheckForUpdateInMainMenu();

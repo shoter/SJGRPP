@@ -10,6 +10,7 @@
 #include "../../stdafx.h"
 #include "../../update_check.h"
 #include "../../core/format.hpp"
+#include "../../language.h"
 
 #include <filesystem>
 #include <windows.h>
@@ -63,7 +64,7 @@ bool StartUpdaterProgram(const UpdateOffer &offer, std::string &error)
 	}
 
 	std::wstring command_line = OTTD2FS(BuildUpdaterCommandLine(FS2OTTD(updater_copy.native()), FS2OTTD(install_dir.native()),
-			FS2OTTD(game.native()), FS2OTTD(GetCommandLineW()), GetCurrentProcessId(), offer));
+			FS2OTTD(game.native()), FS2OTTD(GetCommandLineW()), GetCurrentProcessId(), _current_language->isocode, offer));
 
 	STARTUPINFOW startup_info{};
 	startup_info.cb = sizeof(startup_info);

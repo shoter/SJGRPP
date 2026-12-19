@@ -39,6 +39,7 @@ add_test_files(
     train_pathfinder_budget.cpp
     update_check.cpp
     update_package.cpp
+    updater_text.cpp
     used_vehicle.cpp
     utf8.cpp
 )

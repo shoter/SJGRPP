@@ -15,9 +15,10 @@
  *
  *   sjgrpp-updater.exe --install-dir <folder> --version <name> --tag <release tag> --package <file name>
  *                      [--wait-pid <process>] [--restart <program> [--restart-command-line <command line>]]
- *                      [--base-url <url>] [--quiet]
+ *                      [--language <ISO code>] [--base-url <url>] [--quiet]
  *
  * --restart-command-line is the command line the game was started with, so that it starts again in the same way.
+ * --language is the language of the game ("pl_PL"); without it the program uses the language of Windows.
  * --base-url replaces the address of the releases page (tests); --quiet shows no window and no messages (tests), the
  * exit code tells how it went: 0 updated, 1 failed without changing the game, 2 failed with some files replaced,
  * 3 cancelled, 4 bad arguments.
@@ -28,6 +29,7 @@
 #endif
 
 #include "update_package.h"
+#include "updater_text.h"
 
 #include <algorithm>
 #include <atomic>
@@ -49,7 +51,6 @@
 
 namespace {
 
-const wchar_t * const WINDOW_TITLE = L"SJGRPP update";
 const wchar_t * const DEFAULT_BASE_URL = L"https://github.com/shoter/SJGRPP/releases/download/";
 const wchar_t * const RELEASES_PAGE = L"https://github.com/shoter/SJGRPP/releases";
 const char * const CHECKSUMS_NAME = "SHA256SUMS";
@@ -83,6 +84,7 @@ struct Options {
 	std::wstring restart_command_line;        ///< Command line to start it with, empty for just the program.
 	std::wstring base_url = DEFAULT_BASE_URL; ///< Where the files of releases are.
 	bool quiet = false;                       ///< No window and no messages.
+	UpdaterLanguage language = UpdaterLanguage::English; ///< Language of the window and the messages.
 };
 
 std::wstring ToWide(std::string_view text)
@@ -115,9 +117,11 @@ struct Reporter {
 	std::atomic<bool> can_cancel{true};   ///< Stopping is still possible: no file of the game was replaced yet.
 	int last_progress = -1;
 
-	void Status(const wchar_t *text)
+	UpdaterLanguage language = UpdaterLanguage::English; ///< Language of the texts.
+
+	void Status(UpdaterText text)
 	{
-		if (this->window != nullptr) PostMessageW(this->window, WM_UPDATER_STATUS, 0, reinterpret_cast<LPARAM>(new std::wstring(text)));
+		if (this->window != nullptr) PostMessageW(this->window, WM_UPDATER_STATUS, 0, reinterpret_cast<LPARAM>(new std::wstring(ToWide(GetUpdaterText(text, this->language)))));
 	}
 
 	/** Progress of a part of the work, which takes the range [from, to] of the whole (0..PROGRESS_RANGE). */
@@ -396,7 +400,7 @@ ExitCode RunUpdate(const Options &options, Reporter &reporter, std::string &erro
 
 	/* The game has to be gone before its files can be replaced. */
 	if (options.wait_pid != 0) {
-		reporter.Status(L"Waiting for the game to close...");
+		reporter.Status(UpdaterText::StatusWaiting);
 		HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, options.wait_pid);
 		if (process != nullptr) {
 			DWORD result = WaitForSingleObject(process, GAME_EXIT_TIMEOUT);
@@ -430,7 +434,7 @@ ExitCode RunUpdate(const Options &options, Reporter &reporter, std::string &erro
 	const std::wstring release_url = options.base_url + ToWide(options.tag) + L"/";
 
 	/* The checksums of the files of the release. */
-	reporter.Status(L"Downloading the update...");
+	reporter.Status(UpdaterText::StatusDownloading);
 	std::string checksums;
 	bool got = Download(release_url + ToWide(CHECKSUMS_NAME), [&](const char *data, size_t length, uint64_t) {
 		checksums.append(data, length);
@@ -471,7 +475,7 @@ ExitCode RunUpdate(const Options &options, Reporter &reporter, std::string &erro
 		if (!got) return EXIT_FAILED_UNCHANGED;
 	}
 
-	reporter.Status(L"Checking the update...");
+	reporter.Status(UpdaterText::StatusChecking);
 	reporter.Progress(600, 650, 0, 1);
 	std::string checksum;
 	if (!Sha256OfFile(package, checksum)) {
@@ -483,7 +487,7 @@ ExitCode RunUpdate(const Options &options, Reporter &reporter, std::string &erro
 		return EXIT_FAILED_UNCHANGED;
 	}
 
-	reporter.Status(L"Unpacking the update...");
+	reporter.Status(UpdaterText::StatusUnpacking);
 	const std::filesystem::path unpacked = work_dir / L"unpacked";
 	bool extracted = ExtractZipFile(package, unpacked, error, [&](uint64_t done, uint64_t total) {
 		reporter.Progress(650, 850, done, total);
@@ -503,7 +507,7 @@ ExitCode RunUpdate(const Options &options, Reporter &reporter, std::string &erro
 	reporter.can_cancel = false;
 	if (stopped()) return EXIT_CANCELLED;
 
-	reporter.Status(L"Installing the update...");
+	reporter.Status(UpdaterText::StatusInstalling);
 	if (!InstallFiles(*root, options.install_dir, reporter, error)) return EXIT_FAILED_PARTIAL;
 
 	reporter.Progress(0, PROGRESS_RANGE, 1, 1);
@@ -539,7 +543,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
 		case WM_CLOSE:
 			if (parts != nullptr && parts->reporter->can_cancel) {
 				parts->reporter->cancelled = true;
-				SetWindowTextW(parts->status, L"Stopping...");
+				SetWindowTextW(parts->status, ToWide(GetUpdaterText(UpdaterText::StatusStopping, parts->reporter->language)).c_str());
 			}
 			return 0;
 
@@ -555,6 +559,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
  */
 HWND CreateProgressWindow(HINSTANCE instance, WindowParts &parts)
 {
+	const std::wstring title = ToWide(GetUpdaterText(UpdaterText::WindowTitle, parts.reporter->language));
+
 	INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_PROGRESS_CLASS};
 	InitCommonControlsEx(&controls);
 
@@ -578,7 +584,7 @@ HWND CreateProgressWindow(HINSTANCE instance, WindowParts &parts)
 	AdjustWindowRect(&rect, style, FALSE);
 	const int width = rect.right - rect.left;
 	const int height = rect.bottom - rect.top;
-	HWND window = CreateWindowExW(0, window_class.lpszClassName, WINDOW_TITLE, style,
+	HWND window = CreateWindowExW(0, window_class.lpszClassName, title.c_str(), style,
 			(GetSystemMetrics(SM_CXSCREEN) - width) / 2, (GetSystemMetrics(SM_CYSCREEN) - height) / 2, width, height,
 			nullptr, nullptr, instance, nullptr);
 	if (window == nullptr) return nullptr;
@@ -613,6 +619,9 @@ HWND CreateProgressWindow(HINSTANCE instance, WindowParts &parts)
  */
 bool ParseArguments(Options &options)
 {
+	/* Until the game says which language it uses: the one of Windows. */
+	if (PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_POLISH) options.language = UpdaterLanguage::Polish;
+
 	int count = 0;
 	LPWSTR *arguments = CommandLineToArgvW(GetCommandLineW(), &count);
 	if (arguments == nullptr) return false;
@@ -643,6 +652,8 @@ bool ParseArguments(Options &options)
 			options.restart = value;
 		} else if (name == L"--restart-command-line") {
 			options.restart_command_line = value;
+		} else if (name == L"--language") {
+			options.language = UpdaterLanguageFromCode(ToUtf8(value));
 		} else if (name == L"--base-url") {
 			options.base_url = value;
 			if (!options.base_url.ends_with(L'/')) options.base_url += L'/';
@@ -664,14 +675,16 @@ bool ParseArguments(Options &options)
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 {
 	Options options;
-	if (!ParseArguments(options)) {
-		if (!options.quiet) {
-			MessageBoxW(nullptr, L"This program updates the game. It is started by the game when you accept an update there.", WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
-		}
+	const bool arguments_ok = ParseArguments(options);
+	auto text = [&options](UpdaterText id) { return ToWide(GetUpdaterText(id, options.language)); };
+	const std::wstring title = text(UpdaterText::WindowTitle);
+	if (!arguments_ok) {
+		if (!options.quiet) MessageBoxW(nullptr, text(UpdaterText::NotStartedByGame).c_str(), title.c_str(), MB_OK | MB_ICONINFORMATION);
 		return EXIT_BAD_ARGUMENTS;
 	}
 
 	Reporter reporter;
+	reporter.language = options.language;
 	WindowParts parts;
 	parts.reporter = &reporter;
 	if (!options.quiet) reporter.window = CreateProgressWindow(instance, parts);
@@ -699,15 +712,16 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int)
 	worker.join();
 
 	if (!error.empty() && result != EXIT_UPDATED && result != EXIT_CANCELLED) {
+		const std::wstring reason = ToWide(TranslateUpdaterError(error, options.language));
 		if (options.quiet) {
+			/* For tests and logs, which do not depend on the language. */
 			fprintf(stderr, "%s\n", error.c_str());
 		} else if (result == EXIT_FAILED_PARTIAL) {
-			const std::wstring text = L"The update failed while the files of the game were being replaced:\n\n" + ToWide(error)
-					+ L"\n\nThe game may not start any more. Download it again from\n" + RELEASES_PAGE;
-			MessageBoxW(nullptr, text.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
+			const std::wstring message = text(UpdaterText::PartialIntro) + L"\n\n" + reason + L"\n\n" + text(UpdaterText::PartialDownload) + L"\n" + RELEASES_PAGE;
+			MessageBoxW(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
 		} else {
-			const std::wstring text = L"The update failed:\n\n" + ToWide(error) + L"\n\nThe game was not changed.";
-			MessageBoxW(nullptr, text.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
+			const std::wstring message = text(UpdaterText::FailedIntro) + L"\n\n" + reason + L"\n\n" + text(UpdaterText::FailedUnchanged);
+			MessageBoxW(nullptr, message.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
 		}
 	}
 

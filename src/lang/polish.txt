@@ -2670,10 +2670,10 @@ STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Rozpoczn
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Stwórz własny świat/scenariusz
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Rozpocznij rozgrywkę wieloosobową
 STR_UPDATE_CAPTION                                              :{WHITE}Dostępna aktualizacja
-STR_UPDATE_TEXT                                                 :{BLACK}Dostępna jest nowsza kompilacja {RAW_STRING}. Zaktualizować teraz? Gra zostanie zamknięta, pobierze i zainstaluje aktualizację, a następnie uruchomi się ponownie.
+STR_UPDATE_TEXT                                                 :{BLACK}Dostępna jest nowsza kompilacja {STRING}. Zaktualizować teraz? Gra zostanie zamknięta, pobierze i zainstaluje aktualizację, a następnie uruchomi się ponownie.
 STR_UPDATE_CHANGES_TITLE                                        :{BLACK}Co nowego:
 STR_UPDATE_CHANGES_TOOLTIP                                      :{BLACK}Co się zmieniło od posiadanej kompilacji
-STR_UPDATE_CHANGE                                               :- {RAW_STRING}
+STR_UPDATE_CHANGE                                               :- {STRING}
 STR_UPDATE_NO_CHANGES                                           :{BLACK}Nowe kompilacje nie podają, co się zmieniło.
 STR_UPDATE_SKIP                                                 :{BLACK}Pomiń tę kompilację
 STR_UPDATE_SKIP_TOOLTIP                                         :{BLACK}Nie aktualizuj i nie pytaj ponownie, dopóki nie pojawi się jeszcze nowsza kompilacja

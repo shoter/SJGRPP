@@ -229,9 +229,9 @@ TEST_CASE("BuildUpdaterCommandLine - tells the updater what to install where, an
 {
 	UpdateOffer offer{"build-20261212-ccccccccc", "openttd-sjgrpp-0.73.5-windows-win64.zip", {}, "sjgrpp-0.73.5"};
 	CHECK(BuildUpdaterCommandLine("C:\\Temp\\sjgrpp-updater\\sjgrpp-updater.exe", "C:\\My Games\\sjgrpp", "C:\\My Games\\sjgrpp\\openttd.exe",
-				"\"C:\\My Games\\sjgrpp\\openttd.exe\" -c \"D:\\my cfg\\openttd.cfg\"", 4242, offer)
+				"\"C:\\My Games\\sjgrpp\\openttd.exe\" -c \"D:\\my cfg\\openttd.cfg\"", 4242, "pl_PL", offer)
 			== "C:\\Temp\\sjgrpp-updater\\sjgrpp-updater.exe --install-dir \"C:\\My Games\\sjgrpp\" --version sjgrpp-0.73.5 --tag build-20261212-ccccccccc"
-			   " --package openttd-sjgrpp-0.73.5-windows-win64.zip --wait-pid 4242 --restart \"C:\\My Games\\sjgrpp\\openttd.exe\""
+			   " --package openttd-sjgrpp-0.73.5-windows-win64.zip --wait-pid 4242 --language pl_PL --restart \"C:\\My Games\\sjgrpp\\openttd.exe\""
 			   " --restart-command-line \"\\\"C:\\My Games\\sjgrpp\\openttd.exe\\\" -c \\\"D:\\my cfg\\openttd.cfg\\\"\"");
 }
 
@@ -239,10 +239,10 @@ TEST_CASE("BuildUpdaterCommandLine - arguments for tests go at the end")
 {
 	UpdateOffer offer{"build-1", "openttd-v-windows-win64.zip", {}, "v"};
 	SetUpdaterTestArguments("--quiet --base-url http://127.0.0.1:8000/");
-	std::string with = BuildUpdaterCommandLine("u.exe", "C:\\g", "C:\\g\\openttd.exe", "openttd.exe", 1, offer);
+	std::string with = BuildUpdaterCommandLine("u.exe", "C:\\g", "C:\\g\\openttd.exe", "openttd.exe", 1, "en_GB", offer);
 	SetUpdaterTestArguments("");
-	std::string without = BuildUpdaterCommandLine("u.exe", "C:\\g", "C:\\g\\openttd.exe", "openttd.exe", 1, offer);
+	std::string without = BuildUpdaterCommandLine("u.exe", "C:\\g", "C:\\g\\openttd.exe", "openttd.exe", 1, "en_GB", offer);
 
-	CHECK(without == "u.exe --install-dir C:\\g --version v --tag build-1 --package openttd-v-windows-win64.zip --wait-pid 1 --restart C:\\g\\openttd.exe --restart-command-line openttd.exe");
+	CHECK(without == "u.exe --install-dir C:\\g --version v --tag build-1 --package openttd-v-windows-win64.zip --wait-pid 1 --language en_GB --restart C:\\g\\openttd.exe --restart-command-line openttd.exe");
 	CHECK(with == without + " --quiet --base-url http://127.0.0.1:8000/");
 }
