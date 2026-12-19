@@ -18,6 +18,7 @@ add_test_files(
     overseas.cpp
     rl_braking_lookahead.cpp
     saveload_file_writer.cpp
+    sector_area_rights.cpp
     sector_border.cpp
     serialisation.cpp
     sharing_fee.cpp

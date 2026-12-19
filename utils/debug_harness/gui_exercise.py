@@ -21,7 +21,7 @@ from ottd import Bridge, BridgeError, widget_types
 # SmallMapWidgets
 SM_ZOOM_IN, SM_ZOOM_OUT = 5, 6
 SM_MODES = {"contour": 7, "vehicles": 8, "industries": 9, "linkstats": 10, "routes": 11, "vegetation": 12, "owners": 13}
-SM_TOGGLES = [14, 15, 17, 18, 19, 20, 23, 24, 26]  # centre, town names, enable/disable all, height, industry names, hide served, heat, sector borders
+SM_TOGGLES = [14, 15, 17, 18, 19, 20, 23, 24, 26, 27]  # centre, town names, enable/disable all, height, industry names, hide served, heat, sector borders, hide unsectored
 SM_MAP = 2
 SM_CENTERMAP = 14
 

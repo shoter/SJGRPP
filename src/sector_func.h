@@ -60,6 +60,7 @@ void AfterLoadSectors();
 
 std::string GetSectorName(SectorID sector);
 bool CompanyHasAnySectorRights(CompanyID company);
+bool CompanyHasSectorRightsInArea(const TileArea &area, CompanyID company);
 
 CommandCost CheckSectorBuildingRights(TileIndex tile);
 CommandCost CheckSectorBuildingRights(const TileArea &area);
