@@ -599,6 +599,10 @@ HWND CreateProgressWindow(HINSTANCE instance, WindowParts &parts)
 
 	SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(&parts));
 	ShowWindow(window, SW_SHOWNORMAL);
+	/* The game that started this program is closing, and Windows does not let a program without the focus take it:
+	 * put the window in front of the others so that it does not open behind them. */
+	SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+	SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
 	SetForegroundWindow(window);
 	return window;
 }

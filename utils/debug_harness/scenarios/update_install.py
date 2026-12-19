@@ -79,6 +79,7 @@ def run(ctx):
 
     # The release: a package with a build info file and the marker, and the checksum list.
     site = ctx.out / "site"
+    shutil.rmtree(site, ignore_errors=True)  # of an earlier run
     (site / NEW_BUILD).mkdir(parents=True)
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
