@@ -886,6 +886,12 @@ enum class WindowClass : uint16_t {
 	 */
 	CompanySettings,
 
+	/**
+	 * Update available window; %Window numbers:
+	 *   - 0 = #UpdateWidgets
+	 */
+	UpdateAvailable,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

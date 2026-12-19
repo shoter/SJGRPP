@@ -17,6 +17,7 @@
 #include "debug.h"
 #include "gfx_func.h"
 #include "vehiclelist.h"
+#include "update_check.h"
 #include "landscape.h"
 #include "openttd.h"
 #include "rev.h"
@@ -43,6 +44,7 @@
 #include <chrono>
 #include <deque>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -379,6 +381,9 @@ static json DescribeWidget(const Window *w, WidgetID index, const NWidgetBase *n
 			j["text"] = w->GetWidgetString(index, str);
 		}
 	}
+	if (const NWidgetScrollbar *scrollbar = dynamic_cast<const NWidgetScrollbar *>(nwid); scrollbar != nullptr) {
+		j["scroll"] = { { "count", scrollbar->GetCount() }, { "capacity", scrollbar->GetCapacity() }, { "position", scrollbar->GetPosition() } };
+	}
 	return j;
 }
 
@@ -484,6 +489,8 @@ static void RegisterBuiltinWatches()
 static const char HELP_TEXT[] =
 	"ping | help | info | quit | crash yes-really [segv]  (deliberate crash, to test crash tooling)\n"
 	"fail_saves <count>                the next <count> savegame files fail to write and close as on a full disk (0: none)\n"
+	"update_offer <file> <version> <build> <build_time> <platform>   offer the update in a releases list (GitHub API JSON) to this build\n"
+	"updater_args <arguments>          add arguments to the command line of the updater program (tests: --quiet --base-url <url>)\n"
 	"old_cargo_filter_packet <0|1>     send and expect vehicle list cargo filters in commands as the single byte of older builds\n"
 	"console <command line>            run a console command, returns its output lines\n"
 	"log [since_seq] [max]             console + debug output ring buffer (returns lines with seq numbers)\n"
@@ -537,6 +544,23 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 		int64_t count = ParseInt(Arg(args, 1, "count"), "count");
 		if (count < 0 || count > UINT16_MAX) throw BridgeError{ "count out of range" };
 		SlDebugFailNextSaves(static_cast<uint>(count));
+		return "ok";
+	}
+
+	if (cmd == "update_offer") {
+		/* What the game does with the list of releases it gets from the releases page, as if it were the given build. */
+		std::ifstream file(OTTD2FS(Arg(args, 1, "file")), std::ios::binary);
+		if (!file) throw BridgeError{ "cannot read the releases file" };
+		const std::string releases((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+		const UpdateIdentity identity{Arg(args, 2, "version"), Arg(args, 3, "build"), Arg(args, 4, "build_time"), Arg(args, 5, "platform")};
+		auto offer = OfferUpdate(releases, identity);
+		if (!offer.has_value()) return json{{"offered", false}};
+		return json{{"offered", true}, {"tag", offer->tag}, {"package", offer->package}, {"changes", offer->changes}};
+	}
+
+	if (cmd == "updater_args") {
+		/* Lets a test point the updater program to its own server and keep it from showing windows. */
+		SetUpdaterTestArguments(args.size() > 1 ? args[1] : std::string{});
 		return "ok";
 	}
 

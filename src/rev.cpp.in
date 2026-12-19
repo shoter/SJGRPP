@@ -49,6 +49,18 @@ const char _openttd_build_configure_defines[] = "${CONFIGURE_DEFINES}";
 const char _openttd_revision_hash[] = "${REV_HASH}";
 
 /**
+ * Tag of the release this build was made for ("build-20261219-3f15676cb"), which sets it apart from the other builds
+ * with the same version name. Empty for builds that are not from the releases page.
+ */
+const char _sjgrpp_build_tag[] = "${REV_BUILD_TAG}";
+
+/**
+ * When the release build was started, as UTC in ISO 8601 ("2026-12-19T01:55:33Z"); releases published
+ * after it are newer than this build. Empty for builds that are not from the releases page.
+ */
+const char _sjgrpp_build_time[] = "${REV_BUILD_TIME}";
+
+/**
  * The year of this version.
  */
 const char _openttd_revision_year[] = "${REV_YEAR}";

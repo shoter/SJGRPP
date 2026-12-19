@@ -23,6 +23,19 @@ install(TARGETS openttd
             COMPONENT Runtime
         )
 
+if(TARGET sjgrpp-updater)
+    # The updater program, and the file from which it tells which build a package holds.
+    install(TARGETS sjgrpp-updater
+            RUNTIME
+                DESTINATION ${BINARY_DESTINATION_DIR}
+                COMPONENT Runtime
+            )
+    install(FILES
+                    ${CMAKE_BINARY_DIR}/generated/sjgrpp-build.txt
+            DESTINATION ${BINARY_DESTINATION_DIR}
+            COMPONENT Runtime)
+endif()
+
 if (NOT EMSCRIPTEN)
     # Emscripten embeds these files in openttd.data.
     # See CMakeLists.txt in the root.

@@ -14,6 +14,8 @@ extern const char _openttd_revision[];
 extern const char _openttd_release_version[];
 extern const char _openttd_build_date[];
 extern const char _openttd_revision_hash[];
+extern const char _sjgrpp_build_tag[];
+extern const char _sjgrpp_build_time[];
 extern const char _openttd_revision_year[];
 extern const char _openttd_build_configure_defines[];
 extern const uint8_t _openttd_revision_modified;

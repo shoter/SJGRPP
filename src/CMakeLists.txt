@@ -27,6 +27,7 @@ add_subdirectory(spriteloader)
 add_subdirectory(table)
 add_subdirectory(tests)
 add_subdirectory(timer)
+add_subdirectory(updater)
 add_subdirectory(video)
 add_subdirectory(widgets)
 
@@ -688,6 +689,9 @@ add_files(
     used_vehicle.cpp
     used_vehicle.h
     used_vehicle_gui.cpp
+    update_check.cpp
+    update_check.h
+    update_gui.cpp
     variable_inflation.cpp
     variable_inflation.h
     vehicle.cpp

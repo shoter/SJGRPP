@@ -227,6 +227,7 @@ void NetworkHTTPRequest::Connect()
 	wchar_t scheme[32];
 	wchar_t hostname[128];
 	wchar_t url_path[4096];
+	wchar_t extra_info[1024] = {};
 
 	/* Convert the URL to its components. */
 	url_components.dwStructSize = sizeof(url_components);
@@ -236,7 +237,12 @@ void NetworkHTTPRequest::Connect()
 	url_components.dwHostNameLength = static_cast<DWORD>(std::size(hostname));
 	url_components.lpszUrlPath = url_path;
 	url_components.dwUrlPathLength = static_cast<DWORD>(std::size(url_path));
+	url_components.lpszExtraInfo = extra_info;
+	url_components.dwExtraInfoLength = static_cast<DWORD>(std::size(extra_info));
 	WinHttpCrackUrl(this->uri.c_str(), 0, 0, &url_components);
+
+	/* The query string ("?name=value") is not part of the path, but is asked for together with it. */
+	const std::wstring request_path = std::wstring(url_components.lpszUrlPath) + url_components.lpszExtraInfo;
 
 	/* Create the HTTP connection. */
 	this->connection = WinHttpConnect(_winhttp_session, url_components.lpszHostName, url_components.nPort, 0);
@@ -247,7 +253,7 @@ void NetworkHTTPRequest::Connect()
 		return;
 	}
 
-	this->request = WinHttpOpenRequest(connection, data.empty() ? L"GET" : L"POST", url_components.lpszUrlPath, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, url_components.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
+	this->request = WinHttpOpenRequest(connection, data.empty() ? L"GET" : L"POST", request_path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, url_components.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
 	if (this->request == nullptr) {
 		WinHttpCloseHandle(this->connection);
 

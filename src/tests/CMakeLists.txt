@@ -37,6 +37,8 @@ add_test_files(
     test_window_desc.cpp
     tilearea.cpp
     train_pathfinder_budget.cpp
+    update_check.cpp
+    update_package.cpp
     used_vehicle.cpp
     utf8.cpp
 )

@@ -633,6 +633,7 @@ struct NetworkSettings {
 	uint8_t       min_active_clients;                     ///< minimum amount of active clients to unpause the game
 	bool        reload_cfg;                               ///< reload the config file before restarting
 	std::string last_joined;                              ///< Last joined server
+	std::string update_skip_build;                        ///< Tag of the build the player does not want to be offered as an update
 	uint8_t     last_joined_company;                      ///< Company the client was in on the last joined server, COMPANY_SPECTATOR when it was in none
 	std::string last_joined_server_pass;                  ///< Password of the last joined server, empty when it has none or it is not known
 	std::string last_joined_company_pass;                 ///< Password of that company, empty when it has none or it is not known
