@@ -57,6 +57,8 @@
 #include "overseas_cmd.h"
 #include "economy_func.h"
 #include "textbuf_gui.h"
+#include "industry.h"
+#include "debug_bridge.h"
 
 #include <set>
 #include <vector>
@@ -328,11 +330,53 @@ protected:
 	bool filter_expanded = false;
 	std::array<uint16_t, NUM_CARGO> stations_per_cargo_type{}; ///< Number of stations with a rating for each cargo type.
 	uint16_t stations_per_cargo_type_no_rating = 0; ///< Number of stations without a rating.
+	bool neutral = false; ///< Whether this is the list of neutral stations instead of the stations of a company.
+	int neutral_kind = NSK_ALL; ///< Kind of neutral stations to list: a #NeutralStationKind or an #IndustryType.
+	std::set<IndustryType> neutral_industry_types; ///< Types of the industries that have a neutral station.
+	bool neutral_any_overseas = false; ///< Whether there is an overseas station.
+
+	/**
+	 * Type of the industry a station belongs to.
+	 * @param st The station.
+	 * @return The type, #IT_INVALID for an overseas station and a station without an industry.
+	 */
+	static IndustryType GetStationIndustryType(const Station *st)
+	{
+		return st->industry != nullptr && !st->IsOverseas() ? st->industry->type : IT_INVALID;
+	}
+
+	/**
+	 * Name of a kind of neutral stations.
+	 * @param kind A #NeutralStationKind or an #IndustryType.
+	 * @return The name.
+	 */
+	static std::string GetNeutralKindName(int kind)
+	{
+		if (kind == NSK_ALL) return GetString(STR_STATION_LIST_KIND_ALL);
+		if (kind == NSK_OVERSEAS) return GetString(STR_STATION_LIST_KIND_OVERSEAS);
+		return GetString(GetIndustrySpec(static_cast<IndustryType>(kind))->name);
+	}
+
+	/**
+	 * Whether a station is in the list of neutral stations, for the kind selected. Also notes which kinds exist.
+	 * @param st The station.
+	 * @return True iff the station is listed.
+	 */
+	bool IsListedNeutralStation(const Station *st)
+	{
+		if (!IsNeutralListStation(st->owner, st->IsOverseas())) return false;
+
+		IndustryType type = GetStationIndustryType(st);
+		if (st->IsOverseas()) this->neutral_any_overseas = true;
+		if (type != IT_INVALID) this->neutral_industry_types.insert(type);
+
+		return NeutralStationMatchesKind(this->neutral_kind, st->IsOverseas(), type);
+	}
 
 	/**
 	 * (Re)Build station list
 	 *
-	 * @param owner company whose stations are to be in list
+	 * @param owner company whose stations are to be in list, #OWNER_NONE for the list of neutral stations
 	 */
 	void BuildStationsList(const Owner owner)
 	{
@@ -343,10 +387,15 @@ protected:
 		this->stations.clear();
 		this->stations_per_cargo_type.fill(0);
 		this->stations_per_cargo_type_no_rating = 0;
+		this->neutral_industry_types.clear();
+		this->neutral_any_overseas = false;
 
 		for (const Station *st : Station::Iterate()) {
+			/* Before the facility filter, so that the kind dropdown offers every kind there is. */
+			if (this->neutral && !this->IsListedNeutralStation(st)) continue;
+
 			if (this->filter.facilities.Any(st->facilities)) { // only stations with selected facilities
-				if (st->owner == owner || (st->owner == OWNER_NONE && HasStationInUse(st->index, true, owner))) {
+				if (this->neutral || st->owner == owner || (st->owner == OWNER_NONE && HasStationInUse(st->index, true, owner))) {
 					this->string_filter.ResetState();
 					this->string_filter.AddLine(st->GetCachedName());
 					if (!this->string_filter.GetState()) continue;
@@ -529,6 +578,8 @@ public:
 
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_STL_SCROLLBAR);
+		this->neutral = static_cast<Owner>(window_number) == OWNER_NONE;
+		this->GetWidget<NWidgetStacked>(WID_STL_KIND_SEL)->SetDisplayedPlane(this->neutral ? 0 : SZSP_NONE);
 		this->FinishInitNested(window_number);
 		this->owner = (Owner)this->window_number;
 
@@ -565,6 +616,17 @@ public:
 
 			case WID_STL_SORTDROPBTN: {
 				Dimension d = GetStringListBoundingBox(CompanyStationsWindow::sorter_names);
+				d.width += padding.width;
+				d.height += padding.height;
+				size = maxdim(size, d);
+				break;
+			}
+
+			case WID_STL_KINDDROPDOWN: {
+				Dimension d = maxdim(GetStringBoundingBox(STR_STATION_LIST_KIND_ALL), GetStringBoundingBox(STR_STATION_LIST_KIND_OVERSEAS));
+				for (const Industry *i : Industry::Iterate()) {
+					if (i->neutral_station != nullptr) d = maxdim(d, GetStringBoundingBox(GetIndustrySpec(i->type)->name));
+				}
 				d.width += padding.width;
 				d.height += padding.height;
 				size = maxdim(size, d);
@@ -618,7 +680,7 @@ public:
 
 					/* Do not do the complex check HasStationInUse here, it may be even false
 					 * when the order had been removed and the station list hasn't been removed yet */
-					assert(st->owner == owner || st->owner == OWNER_NONE);
+					assert(this->neutral || st->owner == owner || st->owner == OWNER_NONE);
 
 					int x = DrawString(tr.left, tr.right, tr.top + (line_height - GetCharacterHeight(FontSize::Normal)) / 2, GetString(STR_STATION_LIST_STATION, st->index, st->facilities));
 					x += rtl ? -text_spacing : text_spacing;
@@ -657,8 +719,11 @@ public:
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		if (widget == WID_STL_CAPTION) {
+			if (this->neutral) return GetString(STR_STATION_LIST_NEUTRAL_CAPTION, this->vscroll->GetCount());
 			return GetString(STR_STATION_LIST_CAPTION, this->window_number, this->vscroll->GetCount());
 		}
+
+		if (widget == WID_STL_KINDDROPDOWN) return GetNeutralKindName(this->neutral_kind);
 
 		if (widget == WID_STL_CARGODROPDOWN) {
 			if (this->filter.cargoes.None()) return GetString(this->filter.include_no_rating ? STR_STATION_LIST_CARGO_FILTER_ONLY_NO_RATING : STR_STATION_LIST_CARGO_FILTER_NO_CARGO_TYPES);
@@ -706,6 +771,43 @@ public:
 		return list;
 	}
 
+	/**
+	 * The kinds of neutral stations to choose from: all, overseas stations, and each type of industry that has a station.
+	 * @return The list for the kind dropdown.
+	 */
+	DropDownList BuildKindDropDownList() const
+	{
+		DropDownList list;
+		list.push_back(MakeDropDownListStringItem(STR_STATION_LIST_KIND_ALL, NSK_ALL));
+		if (this->neutral_any_overseas || this->neutral_kind == NSK_OVERSEAS) list.push_back(MakeDropDownListStringItem(STR_STATION_LIST_KIND_OVERSEAS, NSK_OVERSEAS));
+
+		std::vector<std::pair<std::string, int>> industries;
+		for (IndustryType type : this->neutral_industry_types) industries.emplace_back(GetNeutralKindName(type), type);
+		if (this->neutral_kind < NUM_INDUSTRYTYPES && !this->neutral_industry_types.contains(static_cast<IndustryType>(this->neutral_kind))) {
+			industries.emplace_back(GetNeutralKindName(this->neutral_kind), this->neutral_kind);
+		}
+		std::ranges::sort(industries, [](const auto &a, const auto &b) { return StrNaturalCompare(a.first, b.first) < 0; });
+		for (auto &[name, kind] : industries) list.push_back(MakeDropDownListStringItem(std::move(name), kind));
+
+		return list;
+	}
+
+	/**
+	 * This window as "window number:kind of neutral stations:stations in display order separated by ',':text of the kind
+	 * drop down list:caption", for the debug bridge.
+	 * @param buf Buffer to write to.
+	 */
+	void Dump(format_target &buf) const
+	{
+		buf.format("{}:{}:", this->window_number, this->neutral_kind);
+		bool first = true;
+		for (const Station *st : this->stations) {
+			buf.format("{}{}", first ? "" : ",", st->index.base());
+			first = false;
+		}
+		buf.format(":{}:{}", this->neutral ? GetNeutralKindName(this->neutral_kind) : std::string{}, this->GetWidgetString(WID_STL_CAPTION, STR_NULL));
+	}
+
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
@@ -715,7 +817,7 @@ public:
 
 				const Station *st = *it;
 				/* do not check HasStationInUse - it is slow and may be invalid */
-				assert(st->owner == (Owner)this->window_number || st->owner == OWNER_NONE);
+				assert(this->neutral || st->owner == (Owner)this->window_number || st->owner == OWNER_NONE);
 
 				if (_ctrl_pressed) {
 					ShowExtraViewportWindow(st->xy);
@@ -770,6 +872,10 @@ public:
 				ShowDropDownList(this, this->BuildCargoDropDownList(this->filter_expanded), -1, widget, 0, {DropDownOption::Persist, DropDownOption::Filterable}, &cargo_filter);
 				break;
 			}
+
+			case WID_STL_KINDDROPDOWN:
+				ShowDropDownList(this, this->BuildKindDropDownList(), this->neutral_kind, widget);
+				break;
 		}
 	}
 
@@ -782,6 +888,14 @@ public:
 				/* Display the current sort variant */
 				this->GetWidget<NWidgetCore>(WID_STL_SORTDROPBTN)->SetString(CompanyStationsWindow::sorter_names[this->stations.SortType()]);
 
+				this->SetDirty();
+			}
+		}
+
+		if (widget == WID_STL_KINDDROPDOWN) {
+			if (this->neutral_kind != index) {
+				this->neutral_kind = index;
+				this->stations.ForceRebuild();
 				this->SetDirty();
 			}
 		}
@@ -892,6 +1006,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_company_stations_wid
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_STL_FACILALL), SetAspect(WidgetDimensions::ASPECT_VEHICLE_ICON), SetStringTip(STR_ABBREV_ALL, STR_STATION_LIST_SELECT_ALL_FACILITIES_TOOLTIP), SetTextStyle(TextColour::Black, FontSize::Small), SetFill(0, 1),
 		NWidget(WWT_PANEL, Colours::Grey), SetMinimalSize(5, 0), SetFill(0, 1), EndContainer(),
 		NWidget(WWT_DROPDOWN, Colours::Grey, WID_STL_CARGODROPDOWN), SetFill(1, 0), SetToolTip(STR_STATION_LIST_USE_CTRL_TO_SELECT_MORE_TOOLTIP),
+		NWidget(NWID_SELECTION, Colours::Invalid, WID_STL_KIND_SEL),
+			NWidget(WWT_DROPDOWN, Colours::Grey, WID_STL_KINDDROPDOWN), SetFill(1, 0), SetToolTip(STR_STATION_LIST_KIND_TOOLTIP),
+		EndContainer(),
 		NWidget(WWT_PANEL, Colours::Grey), SetResize(1, 0), SetFill(1, 1), EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
@@ -915,6 +1032,21 @@ static WindowDesc _company_stations_desc(__FILE__, __LINE__,
 	_nested_company_stations_widgets
 );
 
+/** The open station list windows, each as CompanyStationsWindow::Dump writes it, separated by ';', for the debug bridge. */
+static std::string DumpStationListWindows()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		const CompanyStationsWindow *sw = dynamic_cast<const CompanyStationsWindow *>(w);
+		if (sw == nullptr) continue;
+		sw->Dump(buf);
+		buf.push_back(';');
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("station_list.windows", DumpStationListWindows());
+
 /**
  * Opens window with list of company's stations
  *
@@ -925,6 +1057,14 @@ void ShowCompanyStations(CompanyID company)
 	if (!Company::IsValidID(company)) return;
 
 	AllocateWindowDescFront<CompanyStationsWindow>(_company_stations_desc, company);
+}
+
+/**
+ * Opens the list of the neutral stations: the stations of industries, like oil rigs, and the overseas stations.
+ */
+void ShowNeutralStations()
+{
+	AllocateWindowDescFront<CompanyStationsWindow>(_company_stations_desc, OWNER_NONE);
 }
 
 static constexpr std::initializer_list<NWidgetPart> _nested_station_view_widgets = {

@@ -111,6 +111,7 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "company", company(ShowCompany) },
 		{ "finances", company(ShowCompanyFinances) },
 		{ "company_stations", company(ShowCompanyStations) },
+		{ "neutral_stations", plain(ShowNeutralStations) },
 		{ "goals", company(ShowGoalsList) },
 		{ "trains", company([](CompanyID c) { ShowVehicleListWindow(c, VehicleType::Train); }) },
 		{ "road_vehicles", company([](CompanyID c) { ShowVehicleListWindow(c, VehicleType::Road); }) },

@@ -15,6 +15,7 @@ add_test_files(
     mock_fontcache.h
     mock_spritecache.cpp
     mock_spritecache.h
+    neutral_station_list.cpp
     overseas.cpp
     rl_braking_lookahead.cpp
     saveload_file_writer.cpp

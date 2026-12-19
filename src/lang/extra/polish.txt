@@ -291,6 +291,12 @@ STR_OVERSEAS_COUNTRY_SYRIA                                      :Syria
 STR_OVERSEAS_COUNTRY_BURKINA_FASO                               :Burkina Faso
 STR_OVERSEAS_COUNTRY_SRI_LANKA                                  :Sri Lanka
 
+STR_STATION_LIST_NEUTRAL_STATIONS                               :Stacje neutralne
+STR_STATION_LIST_NEUTRAL_CAPTION                                :{WHITE}Stacje neutralne - {COMMA}
+STR_STATION_LIST_KIND_ALL                                       :Wszystkie rodzaje
+STR_STATION_LIST_KIND_OVERSEAS                                  :Stacje zamorskie
+STR_STATION_LIST_KIND_TOOLTIP                                   :{BLACK}Pokaż tylko stacje neutralne tego rodzaju: stacje zamorskie albo stacje jednego typu przedsiębiorstwa
+
 STR_OVERSEAS_COUNTRY                                            :{BLACK}Kraj: {WHITE}{STRING} {BLACK}({COMMA} km od Polski)
 STR_OVERSEAS_CONTROLLED_BY                                      :{BLACK}Kontrola: {WHITE}{COMPANY}
 STR_OVERSEAS_NOT_CONTROLLED                                     :{BLACK}Kontrola: {WHITE}nikt

@@ -1,1 +1,1 @@
-On Windows the main menu offers to update the game to the newest build of your version and lists what is new.
+The stations menu has a Neutral stations list for oil rigs, other industry stations and overseas stations.
