@@ -96,6 +96,14 @@ typedef std::vector<const Vehicle *> VehicleList;
 
 bool VehicleCargoFilter(const Vehicle *v, const CargoType cid);
 
+bool IsOldCargoFilterPacketRevision(std::string_view revision);
+
+/**
+ * Whether cargo filters are sent in commands as the single byte used before several cargoes could be selected.
+ * Set for the one version name which builds with either packet share, so that all of them understand each other.
+ */
+extern bool _vehicle_list_cargo_filter_old_packet;
+
 /**
  * Cargo filter of a vehicle list.
  * This is either one of the special criteria of CargoFilterCriteria (any, freight, none),
@@ -126,6 +134,12 @@ struct VehicleListCargoFilter {
 	/** Whether more than one cargo is selected. */
 	bool IsMultiple() const { return this->cargoes.Count() > 1; }
 
+	/**
+	 * Whether a command can carry this filter.
+	 * The old packet holds one cargo or special criteria; the actions on a list with more selected are not offered.
+	 */
+	bool CanBeSent() const { return !_vehicle_list_cargo_filter_old_packet || !this->IsMultiple(); }
+
 	CargoType GetSingle() const;
 	void Toggle(CargoType criteria);
 	bool Matches(const Vehicle *v) const;
@@ -135,6 +149,10 @@ struct VehicleListCargoFilter {
 	template <typename T>
 	void Serialise(T &&buffer) const
 	{
+		if (_vehicle_list_cargo_filter_old_packet) {
+			buffer.Send_uint8(to_underlying(this->GetSingle()));
+			return;
+		}
 		buffer.Send_uint8(to_underlying(this->special));
 		buffer.Send_uint64(this->cargoes.base());
 	}
@@ -142,6 +160,10 @@ struct VehicleListCargoFilter {
 	template <typename T, typename V>
 	bool Deserialise(T &buffer, V &&default_string_validation)
 	{
+		if (_vehicle_list_cargo_filter_old_packet) {
+			*this = VehicleListCargoFilter(static_cast<CargoType>(buffer.Recv_uint8()));
+			return true;
+		}
 		this->special = static_cast<CargoType>(buffer.Recv_uint8());
 		this->cargoes = CargoTypes{buffer.Recv_uint64()};
 		if (this->cargoes.Any()) this->special = CargoFilterCriteria::CF_ANY;

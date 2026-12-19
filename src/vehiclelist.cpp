@@ -15,6 +15,7 @@
 #include "group.h"
 #include "tracerestrict.h"
 #include "core/serialisation.hpp"
+#include "rev.h"
 
 #include "safeguards.h"
 
@@ -130,6 +131,21 @@ bool VehicleCargoFilter(const Vehicle *v, const CargoType cid)
 		return false;
 	}
 }
+
+/**
+ * Test whether builds with this version name send cargo filters as the old single byte.
+ * Release builds from before and after the filter could hold several cargoes share the name "sjgrpp-0.73.5",
+ * so servers and clients of that name cannot refuse each other and all have to use the packet of the oldest.
+ * Any other version name is only shared by builds which know the new packet.
+ * @param revision Version name of a build.
+ * @return true iff builds of that name use the old packet.
+ */
+bool IsOldCargoFilterPacketRevision(std::string_view revision)
+{
+	return revision == "sjgrpp-0.73.5";
+}
+
+bool _vehicle_list_cargo_filter_old_packet = IsOldCargoFilterPacketRevision(_openttd_revision);
 
 /**
  * Get the selected criteria when it can be given as a single value.

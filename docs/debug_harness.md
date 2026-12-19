@@ -86,6 +86,8 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
 - `lockstep on|off`, `step <n>` (lockstep only; replies after the ticks ran and were drawn),
   `wait_ticks <n> [timeout_ms]`, `wait_frames <n>`.
 - `quit`, `crash yes-really [segv]` (to test crash tooling).
+- `old_cargo_filter_packet <0|1>` – send and expect the cargo filter of vehicle lists in commands as the single byte of
+  older builds, which is what builds with the version name `sjgrpp-0.73.5` do. Set it on the server and every client.
 - `fail_saves <count>` – the next `<count>` savegame files fail to write and close as on a full disk ("no space left"),
   to test that a failed save is reported and the game carries on; `0` stops it.
 

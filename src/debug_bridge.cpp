@@ -16,6 +16,7 @@
 #include "date_func.h"
 #include "debug.h"
 #include "gfx_func.h"
+#include "vehiclelist.h"
 #include "landscape.h"
 #include "openttd.h"
 #include "rev.h"
@@ -483,6 +484,7 @@ static void RegisterBuiltinWatches()
 static const char HELP_TEXT[] =
 	"ping | help | info | quit | crash yes-really [segv]  (deliberate crash, to test crash tooling)\n"
 	"fail_saves <count>                the next <count> savegame files fail to write and close as on a full disk (0: none)\n"
+	"old_cargo_filter_packet <0|1>     send and expect vehicle list cargo filters in commands as the single byte of older builds\n"
 	"console <command line>            run a console command, returns its output lines\n"
 	"log [since_seq] [max]             console + debug output ring buffer (returns lines with seq numbers)\n"
 	"wait_log <substring> [timeout_ms] [since_seq]   wait until a log line containing substring appears\n"
@@ -535,6 +537,13 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 		int64_t count = ParseInt(Arg(args, 1, "count"), "count");
 		if (count < 0 || count > UINT16_MAX) throw BridgeError{ "count out of range" };
 		SlDebugFailNextSaves(static_cast<uint>(count));
+		return "ok";
+	}
+
+	if (cmd == "old_cargo_filter_packet") {
+		/* The packet follows the version name of the build; this tests the other one. Server and clients have to agree. */
+		_vehicle_list_cargo_filter_old_packet = ParseInt(Arg(args, 1, "enabled"), "enabled") != 0;
+		MarkWholeScreenDirty();
 		return "ok";
 	}
 

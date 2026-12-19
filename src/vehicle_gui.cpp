@@ -650,7 +650,9 @@ DropDownList BaseVehicleListWindow::BuildActionDropdownList(bool show_autoreplac
 {
 	DropDownList list;
 	bool disable = this->own_vehicles == 0;
-	bool mass_action_disable = disable || (_settings_client.gui.disable_top_veh_list_mass_actions && consider_top_level);
+	/* Actions on the vehicles of the list send the cargo filter along. */
+	bool filter_disable = !this->cargo_filter_criteria.CanBeSent();
+	bool mass_action_disable = disable || filter_disable || (_settings_client.gui.disable_top_veh_list_mass_actions && consider_top_level);
 
 	/* Autoreplace actions. */
 	if (show_autoreplace) {
@@ -672,10 +674,10 @@ DropDownList BaseVehicleListWindow::BuildActionDropdownList(bool show_autoreplac
 		list.push_back(MakeDropDownListStringItem(STR_TRACE_RESTRICT_COUNTER_MANAGE, ADI_TRACERESTRICT_COUNTER_MGMT, false));
 	}
 	if (change_order_str != 0) {
-		list.push_back(MakeDropDownListStringItem(change_order_str, ADI_CHANGE_ORDER, disable));
+		list.push_back(MakeDropDownListStringItem(change_order_str, ADI_CHANGE_ORDER, disable || filter_disable));
 	}
 	if (show_create_group) {
-		list.push_back(MakeDropDownListStringItem(STR_VEHICLE_LIST_CREATE_GROUP, ADI_CREATE_GROUP, disable));
+		list.push_back(MakeDropDownListStringItem(STR_VEHICLE_LIST_CREATE_GROUP, ADI_CREATE_GROUP, disable || filter_disable));
 	}
 
 	list.push_back(MakeDropDownListDividerItem());
@@ -2686,7 +2688,7 @@ public:
 			this->SetWidgetDisabledState(WID_VL_AVAILABLE_VEHICLES, this->owner != _local_company || this->vli.type != VehicleListType::Company);
 			this->SetWidgetDisabledState(WID_VL_USED_VEHICLES, !IsUsedVehicleMarketEnabled());
 			this->SetWidgetDisabledState(WID_VL_MANAGE_VEHICLES_DROPDOWN, !this->ShouldShowActionDropdownList());
-			this->SetWidgetsDisabledState(this->owner != _local_company || this->vehicles.empty() || (this->vli.type == VehicleListType::Company && _settings_client.gui.disable_top_veh_list_mass_actions),
+			this->SetWidgetsDisabledState(this->owner != _local_company || this->vehicles.empty() || !this->GetCargoFilter().CanBeSent() || (this->vli.type == VehicleListType::Company && _settings_client.gui.disable_top_veh_list_mass_actions),
 				WID_VL_STOP_ALL,
 				WID_VL_START_ALL);
 		}
@@ -2870,11 +2872,16 @@ public:
 
 	void OnQueryTextFinished(std::optional<std::string> str) override
 	{
+		/* The filter may have changed while the query was open. */
+		if (!this->GetCargoFilter().CanBeSent()) return;
 		Command<Commands::CreateGroupFromList>::Post(STR_ERROR_GROUP_CAN_T_CREATE, this->vli, this->GetCargoFilter(), str.has_value() ? *str : std::string{});
 	}
 
 	virtual void OnPlaceObject(Point pt, TileIndex tile) override
 	{
+		/* The filter may have changed while the destination was being picked. */
+		if (!this->GetCargoFilter().CanBeSent()) return;
+
 		/* check depot first */
 		if (IsDepotTile(tile) && GetDepotVehicleType(tile) == this->vli.vtype) {
 			if (this->vli.type != VehicleListType::Depot) return;
