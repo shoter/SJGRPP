@@ -3,7 +3,10 @@ name: Release (Automatic)
 # Publishes a GitHub Release for every push to main, once the quick game test
 # (the only game test run on push) has passed.
 # Ships Windows x86/x64 and Linux x64, each bundled with OpenGFX/OpenSFX/OpenMSX,
-# plus a source tarball, with the commits since the previous release as notes.
+# plus a source tarball. The notes list what is new for players (release-note.txt of the
+# pull requests) and the commits since the previous release.
+# The Windows bundles are what the update check of the game downloads: it looks for the
+# file name openttd-<version>-windows-<win32|win64>.zip, SHA256SUMS and the "What's new" list.
 
 on:
   workflow_run:
@@ -58,20 +61,15 @@ jobs:
         TAG="build-$(TZ=UTC date +%Y%m%d)-$(git rev-parse --short=9 HEAD)"
 
         PREV=$(git describe --tags --match 'build-*' --abbrev=0 HEAD 2>/dev/null || true)
-        {
-          echo "Version: \`${VERSION}\`"
-          echo ""
-          if [ -n "${PREV}" ]; then
-            echo "## Changes since ${PREV}"
-            echo ""
-            git log --no-merges --pretty=format:'- %s (%h)' "${PREV}..HEAD"
-          else
-            echo "## Recent changes"
-            echo ""
-            git log --no-merges --pretty=format:'- %s (%h)' -50
-          fi
-          echo ""
-        } > build/bundles/release-notes.md
+        # The "What's new" list comes from release-note.txt, which every pull request overwrites; the update
+        # window of the game reads it from the notes of the releases.
+        python3 utils/release_notes.py --version "${VERSION}" --previous "${PREV}" --out build/bundles/release-notes.md
+        cat build/bundles/release-notes.md
+
+        # Which release this build is, and when it was started: every build of a version has the same version
+        # name, and the update check of the game needs to know which of them is newer (cmake/scripts/FindVersion.cmake).
+        printf '%s\n%s\n' "${TAG}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .sjgrpp-build
+        cat .sjgrpp-build
 
         echo "Version: ${VERSION}, tag: ${TAG}, previous: ${PREV:-none}"
         echo "version=${VERSION}" >> $GITHUB_OUTPUT

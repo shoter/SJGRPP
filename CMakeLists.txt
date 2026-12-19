@@ -538,6 +538,29 @@ if(OPTION_NO_TAGGED_PTRS)
     add_definitions(-DNO_TAGGED_PTRS)
 endif()
 
+# The program that installs an update of the game; the game starts it when the player accepts one.
+if(WIN32 AND ZLIB_FOUND AND NOT OPTION_DEDICATED)
+    add_executable(sjgrpp-updater WIN32
+        ${CMAKE_SOURCE_DIR}/src/updater/updater_main.cpp
+        ${CMAKE_SOURCE_DIR}/src/updater/update_package.cpp
+        ${CMAKE_SOURCE_DIR}/src/updater/update_package.h
+        ${CMAKE_SOURCE_DIR}/src/updater/updater_text.cpp
+        ${CMAKE_SOURCE_DIR}/src/updater/updater_text.h
+    )
+    target_link_libraries(sjgrpp-updater PRIVATE
+        ZLIB::ZLIB
+        winhttp
+        bcrypt
+        comctl32
+        shell32
+    )
+    if(MSVC AND VCPKG_TARGET_TRIPLET MATCHES "-static" AND NOT VCPKG_TARGET_TRIPLET MATCHES "-md")
+        set_property(TARGET sjgrpp-updater PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    endif()
+    # Built together with the game: it belongs next to it.
+    add_dependencies(openttd sjgrpp-updater)
+endif()
+
 enable_testing()
 
 add_subdirectory(regression)

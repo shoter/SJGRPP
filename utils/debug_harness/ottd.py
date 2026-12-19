@@ -240,6 +240,18 @@ class Bridge:
         """
         self.call("old_cargo_filter_packet", int(enabled))
 
+    def update_offer(self, releases_file: str | Path, version: str, build: str, build_time: str, platform: str = "win64") -> dict:
+        """
+        Do what the game does with the list of releases it downloads when the main menu opens (GitHub API JSON, here
+        the given file), as if it were the given build: open the update window for the newest build of that version.
+        Returns {"offered": False}, or {"offered": True, "tag", "package", "changes"} of the update that is offered.
+        """
+        return self.call("update_offer", str(releases_file), version, build, build_time, platform)
+
+    def updater_args(self, arguments: str = "") -> None:
+        """Add arguments to the command line of the updater program (sjgrpp-updater.exe --quiet --base-url ...)."""
+        self.call("updater_args", arguments)
+
     def load_game(self, name: str, timeout: float = 120.0) -> None:
         """
         Load a savegame from <personal dir>/save and return once it is loaded.

@@ -1,0 +1,1 @@
+On Windows the main menu offers to update the game to the newest build of your version and lists what is new.

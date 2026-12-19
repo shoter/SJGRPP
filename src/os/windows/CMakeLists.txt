@@ -6,6 +6,7 @@ add_files(
     string_uniscribe.cpp
     string_uniscribe.h
     survey_win.cpp
+    update_win.cpp
     win32.cpp
     win32.h
     CONDITION WIN32

@@ -74,6 +74,7 @@
 #include "game/game.hpp"
 #include "game/game_config.hpp"
 #include "town.h"
+#include "update_check.h"
 #include "subsidy_func.h"
 #include "gfx_layout.h"
 #include "viewport_func.h"
@@ -1501,6 +1502,7 @@ void SwitchToMode(SwitchMode new_mode)
 					ShowNetworkAskSurvey();
 				}
 			}
+			CheckForUpdateInMainMenu();
 
 			UpdateSocialIntegration(GameMode::Menu);
 			break;

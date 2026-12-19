@@ -88,6 +88,12 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
 - `quit`, `crash yes-really [segv]` (to test crash tooling).
 - `old_cargo_filter_packet <0|1>` – send and expect the cargo filter of vehicle lists in commands as the single byte of
   older builds, which is what builds with the version name `sjgrpp-0.73.5` do. Set it on the server and every client.
+- `update_offer <file> <version> <build> <build_time> <platform>` – do what the game does with the list of releases
+  it downloads when the main menu opens (GitHub API JSON, here read from `<file>`), as if it were the given build:
+  open the update window for the newest build of `<version>`, unless that build is skipped. Returns
+  `{"offered": false}` or `{"offered": true, "tag", "package", "changes": [...]}`.
+- `updater_args <arguments>` – one argument with the text to add to the command line of the updater program, which
+  the game starts when "Yes" is clicked in the update window; a test gives it `--quiet --base-url <its server>`.
 - `fail_saves <count>` – the next `<count>` savegame files fail to write and close as on a full disk ("no space left"),
   to test that a failed save is reported and the game carries on; `0` stops it.
 

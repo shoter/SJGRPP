@@ -2293,6 +2293,20 @@ STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Start a 
 STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Start a new game, using a customised scenario
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Create a customised game world/scenario
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Start a multiplayer game
+STR_UPDATE_CAPTION                                              :{WHITE}Update available
+STR_UPDATE_TEXT                                                 :{BLACK}A newer build of {RAW_STRING} is available. Update now? The game closes, downloads and installs the update, and starts again.
+STR_UPDATE_CHANGES_TITLE                                        :{BLACK}What's new:
+STR_UPDATE_CHANGES_TOOLTIP                                      :{BLACK}What changed since the build you have
+STR_UPDATE_CHANGE                                               :- {RAW_STRING}
+STR_UPDATE_NO_CHANGES                                           :{BLACK}The new builds do not say what changed.
+STR_UPDATE_SKIP                                                 :{BLACK}Skip this build
+STR_UPDATE_SKIP_TOOLTIP                                         :{BLACK}Do not update, and do not ask again until there is an even newer build
+STR_UPDATE_NO                                                   :{BLACK}No
+STR_UPDATE_NO_TOOLTIP                                           :{BLACK}Do not update now. The game asks again the next time it is started
+STR_UPDATE_YES                                                  :{BLACK}Yes
+STR_UPDATE_YES_TOOLTIP                                          :{BLACK}Close the game, update it and start it again
+STR_UPDATE_ERROR_START                                          :{WHITE}The update could not be started
+
 STR_INTRO_TOOLTIP_JOIN_LAST                                     :{BLACK}Join the multiplayer server you joined last, and the company you were in there
 
 STR_INTRO_TOOLTIP_TEMPERATE                                     :{BLACK}Select 'temperate' landscape style

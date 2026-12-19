@@ -172,6 +172,19 @@ endif()
 
 string(REGEX REPLACE "^jgrpp-" "sjgrpp-" REV_VERSION "${REV_VERSION}")
 
+# Release builds get the tag of their release and the time the build was started from the release workflow:
+# the update check of the game needs them to tell builds with the same version name apart.
+set(REV_BUILD_TAG "")
+set(REV_BUILD_TIME "")
+if(EXISTS "${CMAKE_SOURCE_DIR}/.sjgrpp-build")
+    file(STRINGS "${CMAKE_SOURCE_DIR}/.sjgrpp-build" SJGRPP_BUILD)
+    list(LENGTH SJGRPP_BUILD SJGRPP_BUILD_LINES)
+    if(SJGRPP_BUILD_LINES GREATER_EQUAL 2)
+        list(GET SJGRPP_BUILD 0 REV_BUILD_TAG)
+        list(GET SJGRPP_BUILD 1 REV_BUILD_TIME)
+    endif()
+endif()
+
 string(REGEX MATCH "^jgrpp-[0-9]+(\.[0-9]+)?(\.[0-9]+)?" REV_RELEASE "${REV_RELEASE}")
 string(REPLACE "jgrpp-" "" REV_RELEASE "${REV_RELEASE}")
 
@@ -190,6 +203,10 @@ elseif(NOT "${FIND_VERSION_BINARY_DIR}" STREQUAL "")
     message(STATUS "Generating rev.cpp")
     configure_file("${CMAKE_SOURCE_DIR}/src/rev.cpp.in"
             "${FIND_VERSION_BINARY_DIR}/rev.cpp")
+
+    # Shipped next to the game: the updater program reads it from a downloaded package to check what it got.
+    message(STATUS "Generating sjgrpp-build.txt")
+    file(WRITE "${FIND_VERSION_BINARY_DIR}/sjgrpp-build.txt" "version=${REV_VERSION}\nbuild=${REV_BUILD_TAG}\n")
 
     if(WIN32)
         message(STATUS "Generating ottdres.rc")

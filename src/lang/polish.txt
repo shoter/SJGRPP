@@ -2669,6 +2669,20 @@ STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Rozpoczn
 STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Rozpocznij nową rozgrywkę, korzystając z przygotowanego scenariusza
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Stwórz własny świat/scenariusz
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Rozpocznij rozgrywkę wieloosobową
+STR_UPDATE_CAPTION                                              :{WHITE}Dostępna aktualizacja
+STR_UPDATE_TEXT                                                 :{BLACK}Dostępna jest nowsza kompilacja {STRING}. Zaktualizować teraz? Gra zostanie zamknięta, pobierze i zainstaluje aktualizację, a następnie uruchomi się ponownie.
+STR_UPDATE_CHANGES_TITLE                                        :{BLACK}Co nowego:
+STR_UPDATE_CHANGES_TOOLTIP                                      :{BLACK}Co się zmieniło od posiadanej kompilacji
+STR_UPDATE_CHANGE                                               :- {STRING}
+STR_UPDATE_NO_CHANGES                                           :{BLACK}Nowe kompilacje nie podają, co się zmieniło.
+STR_UPDATE_SKIP                                                 :{BLACK}Pomiń tę kompilację
+STR_UPDATE_SKIP_TOOLTIP                                         :{BLACK}Nie aktualizuj i nie pytaj ponownie, dopóki nie pojawi się jeszcze nowsza kompilacja
+STR_UPDATE_NO                                                   :{BLACK}Nie
+STR_UPDATE_NO_TOOLTIP                                           :{BLACK}Nie aktualizuj teraz. Gra zapyta ponownie przy następnym uruchomieniu
+STR_UPDATE_YES                                                  :{BLACK}Tak
+STR_UPDATE_YES_TOOLTIP                                          :{BLACK}Zamknij grę, zaktualizuj ją i uruchom ponownie
+STR_UPDATE_ERROR_START                                          :{WHITE}Nie można rozpocząć aktualizacji
+
 STR_INTRO_TOOLTIP_JOIN_LAST                                     :{BLACK}Dołącz do serwera gry wieloosobowej, do którego ostatnio dołączono, i do firmy, w której tam grano
 
 STR_INTRO_TOOLTIP_TEMPERATE                                     :{BLACK}Wybierz krajobraz „umiarkowany”
