@@ -103,6 +103,27 @@ bool MapHasSectors()
 	return !_sector_map.empty();
 }
 
+/**
+ * Get the sides of a tile along which a sector border runs.
+ * Only the south west and south east sides are reported; the other two sides belong to the neighbours there,
+ * so that every border is reported exactly once. The edge of the map is not a border.
+ * @param tile The tile.
+ * @param step Distance in tiles to the neighbours to compare with, for maps drawn with one pixel for several tiles.
+ * @return The sides with a border.
+ */
+SectorBorderSides GetSectorBorderSides(TileIndex tile, uint step)
+{
+	SectorBorderSides sides{};
+	if (_sector_map.empty()) return sides;
+
+	const uint x = TileX(tile);
+	const uint y = TileY(tile);
+	const SectorID sector = GetTileSector(tile);
+	if (x + step < Map::SizeX() && GetTileSector(TileXY(x + step, y)) != sector) sides.Set(SectorBorderSide::SouthWest);
+	if (y + step < Map::SizeY() && GetTileSector(TileXY(x, y + step)) != sector) sides.Set(SectorBorderSide::SouthEast);
+	return sides;
+}
+
 /** Forget the sector layer, e.g. because a new map is allocated. */
 void InitializeSectorMap()
 {
