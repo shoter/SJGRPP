@@ -30,6 +30,7 @@ static void MakeSectors()
 	AllocateMap(64, 64);
 	InitializeSectorMap();
 	_sector_pool.CleanPool();
+	REQUIRE(Sector::CanAllocateItem(3)); // Builds with full asserts insist on this check before items are created.
 	for (uint i = 0; i < 3; i++) Sector::Create();
 	for (uint y = 0; y < Map::SizeY(); y++) {
 		for (uint x = 0; x < Map::SizeX(); x++) {
