@@ -283,6 +283,7 @@ void ClearSectorRightsOfCompany(CompanyID company)
 	if (changed) {
 		InvalidateWindowData(WindowClass::Sectors, 0);
 		SetWindowClassesDirty(WindowClass::SmallMap); // The smallmap can hide the industries outside the sectors of the company.
+		InvalidateWindowClassesData(WindowClass::IndustryChainLinks); // And so can the nearby chain of an industry.
 		MarkSectorOverlayDirty();
 	}
 }

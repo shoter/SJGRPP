@@ -4530,6 +4530,22 @@ STR_INDUSTRY_VIEW_TRANSPORTED                                   :{YELLOW}{CARGO_
 STR_INDUSTRY_VIEW_LOCATION_TOOLTIP                              :{BLACK}Wyśrodkuj widok główny na lokalizacji przedsiębiorstwa. Użyj Ctrl, aby otworzyć nowy podgląd na jego lokalizację
 STR_INDUSTRY_VIEW_CARGO_GRAPH                                   :{BLACK}Wykres Ładunków
 STR_INDUSTRY_VIEW_CARGO_GRAPH_TOOLTIP                           :{BLACK}Wyświetl na wykresie historię stanu ładunków w tym przedsiębiorstwie
+STR_INDUSTRY_VIEW_NEARBY_CHAIN                                  :{BLACK}Łańcuch w Okolicy
+STR_INDUSTRY_VIEW_NEARBY_CHAIN_TOOLTIP                          :{BLACK}Pokaż przedsiębiorstwa na mapie, które zaopatrują to przedsiębiorstwo, oraz te, do których ono dostarcza
+
+STR_INDUSTRY_NEARBY_CHAIN_CAPTION                               :{WHITE}{INDUSTRY} - Łańcuch w okolicy
+STR_INDUSTRY_NEARBY_CHAIN_SUPPLIED_BY                           :Zaopatrywane przez
+STR_INDUSTRY_NEARBY_CHAIN_DELIVERS_TO                           :Dostarcza do
+STR_INDUSTRY_NEARBY_CHAIN_TYPE                                  :{STRING} ({NUM})
+STR_INDUSTRY_NEARBY_CHAIN_NO_SUPPLIER                           :Żadne przedsiębiorstwo w tej odległości tego nie produkuje
+STR_INDUSTRY_NEARBY_CHAIN_NO_CLIENT                             :Żadne przedsiębiorstwo w tej odległości tego nie przyjmuje
+STR_INDUSTRY_NEARBY_CHAIN_NONE                                  :To przedsiębiorstwo nie produkuje ani nie przyjmuje ładunków
+STR_INDUSTRY_NEARBY_CHAIN_LIST_TOOLTIP                          :{BLACK}Zaznacz przedsiębiorstwo, aby narysować do niego linię na mapie, albo ładunek, aby narysować linie do wszystkich jego przedsiębiorstw. Kliknij nazwę miasta, aby otworzyć tamtejsze przedsiębiorstwo. Liczba to odległość w polach
+STR_INDUSTRY_NEARBY_CHAIN_MAX_DISTANCE                          :{BLACK}Maks. odległość:
+STR_INDUSTRY_NEARBY_CHAIN_MAX_DISTANCE_TOOLTIP                  :{BLACK}Przedsiębiorstwa położone dalej nie są wyświetlane
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_TILES                        :{NUM} pól
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_CUSTOM                       :Własna...
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_QUERY_CAPTION                :{WHITE}Maksymalna odległość w polach
 STR_INDUSTRY_VIEW_PRODUCTION_LEVEL                              :{BLACK}Poziom produkcji: {YELLOW}{COMMA}%
 STR_INDUSTRY_VIEW_INDUSTRY_ANNOUNCED_CLOSURE                    :{YELLOW}Przedsiębiorstwo ogłosiło likwidację!
 

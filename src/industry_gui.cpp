@@ -10,6 +10,7 @@
 #include "stdafx.h"
 #include <ranges>
 #include "error.h"
+#include "industry_chain_links.h"
 #include "gui.h"
 #include "settings_gui.h"
 #include "sound_func.h"
@@ -867,7 +868,10 @@ public:
 		NWidgetViewport *nvp = this->GetWidget<NWidgetViewport>(WID_IV_VIEWPORT);
 		nvp->InitializeViewport(this, i->location.GetCenterTile().base(), ScaleZoomGUI(ZoomLevel::Industry));
 
-		if (!i->IsCargoProduced() && !i->IsCargoAccepted()) this->DisableWidget(WID_IV_GRAPH);
+		if (!i->IsCargoProduced() && !i->IsCargoAccepted()) {
+			this->DisableWidget(WID_IV_GRAPH);
+			this->DisableWidget(WID_IV_NEARBY);
+		}
 
 		this->InvalidateData();
 	}
@@ -1158,6 +1162,10 @@ public:
 			case WID_IV_GRAPH:
 				ShowIndustryProductionGraph(this->window_number);
 				break;
+
+			case WID_IV_NEARBY:
+				ShowIndustryChainLinksWindow(this->window_number);
+				break;
 		}
 	}
 
@@ -1268,6 +1276,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_industry_view_widget
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Cream, WID_IV_DISPLAY), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_INDUSTRY_DISPLAY_CHAIN, STR_INDUSTRY_DISPLAY_CHAIN_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Cream, WID_IV_NEARBY), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_INDUSTRY_VIEW_NEARBY_CHAIN, STR_INDUSTRY_VIEW_NEARBY_CHAIN_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Cream, WID_IV_GRAPH), SetFill(1, 0), SetResize(1, 0), SetStringTip(STR_INDUSTRY_VIEW_CARGO_GRAPH, STR_INDUSTRY_VIEW_CARGO_GRAPH_TOOLTIP),
 		NWidget(WWT_RESIZEBOX, Colours::Cream),
 	EndContainer(),

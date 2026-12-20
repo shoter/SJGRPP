@@ -140,6 +140,9 @@
 #include "table/darklight_colours.h"
 #include "table/strings.h"
 #include "table/string_colours.h"
+#include "industry_chain_links.h"
+#include "debug_bridge.h"
+#include "core/format.hpp"
 
 #include "safeguards.h"
 
@@ -2855,6 +2858,92 @@ static void ViewportDrawVehicleRoutePath(const Viewport *vp, ViewportDrawerDynam
 	}
 }
 
+/** The lines of the nearby chain windows of industries, by the industry of the window. */
+static std::map<IndustryID, std::vector<IndustryChainMapLine>> _vp_industry_chain_lines;
+
+/**
+ * Set the lines a nearby chain window draws on the map, from its industry to the ticked industries.
+ * @param industry The industry of the window.
+ * @param lines The lines; none to remove the lines of the window.
+ */
+void SetViewportIndustryChainLines(IndustryID industry, std::vector<IndustryChainMapLine> &&lines)
+{
+	auto it = _vp_industry_chain_lines.find(industry);
+	if (lines.empty()) {
+		if (it == _vp_industry_chain_lines.end()) return;
+		_vp_industry_chain_lines.erase(it);
+	} else {
+		if (it != _vp_industry_chain_lines.end() && it->second == lines) return;
+		_vp_industry_chain_lines[industry] = std::move(lines);
+	}
+	MarkWholeScreenDirty();
+}
+
+static std::string DumpIndustryChainLines()
+{
+	format_buffer buf;
+	for (const auto &[industry, lines] : _vp_industry_chain_lines) {
+		buf.format("{}:", industry.base());
+		for (size_t n = 0; n < lines.size(); n++) buf.format("{}{}>{}{}", n == 0 ? "" : ",", lines[n].from.base(), lines[n].to.base(), lines[n].suppliers ? 's' : 'c');
+		buf.push_back(';');
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("industry_chain.lines", DumpIndustryChainLines());
+
+/**
+ * Draw the lines of the nearby chain windows: from each supplier to the industry in light blue, and from the industry
+ * to each client in yellow, with arrow heads in the direction the cargo goes.
+ */
+static void ViewportDrawIndustryChainLines(const Viewport *vp, ViewportDrawerDynamic *vdd)
+{
+	if (_vp_industry_chain_lines.empty()) return;
+
+	DrawPixelInfo dpi = vdd->MakeDPIForText();
+	Blitter *blitter = BlitterFactory::GetCurrentBlitter();
+	const int margin = ScaleGUITrad(16);
+
+	auto to_screen = [&](TileIndex tile) -> Point {
+		const Point pt = RemapCoords2(TileX(tile) * TILE_SIZE + TILE_SIZE / 2, TileY(tile) * TILE_SIZE + TILE_SIZE / 2);
+		return {UnScaleByZoom(pt.x, vp->zoom), UnScaleByZoom(pt.y, vp->zoom)};
+	};
+	auto draw = [&](int x, int y, int x2, int y2, PixelColour colour) {
+		GfxDrawLine(blitter, &dpi, x, y, x2, y2, PC_BLACK, 3);
+		GfxDrawLine(blitter, &dpi, x, y, x2, y2, colour, 1);
+	};
+
+	for (const auto &[industry, lines] : _vp_industry_chain_lines) {
+		for (const IndustryChainMapLine &line : lines) {
+			const Point from = to_screen(line.from);
+			const Point to = to_screen(line.to);
+			if (std::max(from.x, to.x) < dpi.left - margin || std::min(from.x, to.x) > dpi.left + dpi.width + margin) continue;
+			if (std::max(from.y, to.y) < dpi.top - margin || std::min(from.y, to.y) > dpi.top + dpi.height + margin) continue;
+
+			const PixelColour colour = line.suppliers ? PC_LIGHT_BLUE : PC_YELLOW;
+			draw(from.x, from.y, to.x, to.y, colour);
+
+			/* Arrow heads half way and at the end of the line. */
+			const double dx = to.x - from.x;
+			const double dy = to.y - from.y;
+			const double length = std::sqrt(dx * dx + dy * dy);
+			const double size = ScaleGUITrad(7);
+			if (length < size * 4) continue;
+			const double ux = dx / length;
+			const double uy = dy / length;
+			for (const double at : {0.5, 1.0}) {
+				const double tip_x = from.x + dx * at;
+				const double tip_y = from.y + dy * at;
+				for (const double side : {-1.0, 1.0}) {
+					const int wing_x = static_cast<int>(std::lround(tip_x - ux * size + side * -uy * size * 0.6));
+					const int wing_y = static_cast<int>(std::lround(tip_y - uy * size + side * ux * size * 0.6));
+					draw(wing_x, wing_y, static_cast<int>(std::lround(tip_x)), static_cast<int>(std::lround(tip_y)), colour);
+				}
+			}
+		}
+	}
+}
+
 static void DrawRouteStep(const Viewport * const vp, const TileIndex tile, const RankOrderTypeList &list, std::array<uint8_t, 256> *palette = nullptr)
 {
 	if (tile == INVALID_TILE) return;
@@ -4398,6 +4487,7 @@ static void ViewportDoDrawPhase2(Viewport *vp, ViewportDrawerDynamic *vdd)
 	}
 
 	if (_settings_client.gui.show_vehicle_route_mode != 0 && _settings_client.gui.show_vehicle_route) ViewportDrawVehicleRoutePath(vp, vdd);
+	ViewportDrawIndustryChainLines(vp, vdd);
 }
 
 /* This is run in the main thread */

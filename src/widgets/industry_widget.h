@@ -30,6 +30,16 @@ enum IndustryViewWidgets : WidgetID {
 	WID_IV_GOTO,     ///< Goto button.
 	WID_IV_DISPLAY,  ///< Display chain button.
 	WID_IV_GRAPH,    ///< Production history button.
+	WID_IV_NEARBY,   ///< Nearby chain button.
+};
+
+/** Widgets of the #IndustryChainLinksWindow class. */
+enum IndustryChainLinksWidgets : WidgetID {
+	WID_ICL_CAPTION,         ///< Caption of the window.
+	WID_ICL_PANEL,           ///< Panel with the list of industries.
+	WID_ICL_SCROLLBAR,       ///< Scrollbar of the panel.
+	WID_ICL_DISTANCE,        ///< Maximum distance dropdown.
+	WID_ICL_HIDE_UNSECTORED, ///< Hide the industries outside the sectors of the company.
 };
 
 /** Widgets of the #IndustryDirectoryWindow class. */

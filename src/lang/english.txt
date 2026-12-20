@@ -4181,6 +4181,22 @@ STR_INDUSTRY_VIEW_TRANSPORTED                                   :{YELLOW}{CARGO_
 STR_INDUSTRY_VIEW_LOCATION_TOOLTIP                              :{BLACK}Centre the main view on industry location. Ctrl+Click to open a new viewport on industry location
 STR_INDUSTRY_VIEW_CARGO_GRAPH                                   :{BLACK}Cargo Graph
 STR_INDUSTRY_VIEW_CARGO_GRAPH_TOOLTIP                           :{BLACK}Shows the graph of industry cargo history
+STR_INDUSTRY_VIEW_NEARBY_CHAIN                                  :{BLACK}Nearby Chain
+STR_INDUSTRY_VIEW_NEARBY_CHAIN_TOOLTIP                          :{BLACK}Show the industries on the map that supply this industry and the ones it delivers to
+
+STR_INDUSTRY_NEARBY_CHAIN_CAPTION                               :{WHITE}{INDUSTRY} - Nearby chain
+STR_INDUSTRY_NEARBY_CHAIN_SUPPLIED_BY                           :Supplied by
+STR_INDUSTRY_NEARBY_CHAIN_DELIVERS_TO                           :Delivers to
+STR_INDUSTRY_NEARBY_CHAIN_TYPE                                  :{STRING} ({NUM})
+STR_INDUSTRY_NEARBY_CHAIN_NO_SUPPLIER                           :No industry within the distance produces it
+STR_INDUSTRY_NEARBY_CHAIN_NO_CLIENT                             :No industry within the distance accepts it
+STR_INDUSTRY_NEARBY_CHAIN_NONE                                  :This industry neither produces nor accepts cargo
+STR_INDUSTRY_NEARBY_CHAIN_LIST_TOOLTIP                          :{BLACK}Tick an industry to draw a line to it on the map, or a cargo to draw lines to all its industries. Click the name of a town to open the industry there. The number is the distance in tiles
+STR_INDUSTRY_NEARBY_CHAIN_MAX_DISTANCE                          :{BLACK}Max distance:
+STR_INDUSTRY_NEARBY_CHAIN_MAX_DISTANCE_TOOLTIP                  :{BLACK}Industries farther away than this are not listed
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_TILES                        :{NUM} tiles
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_CUSTOM                       :Custom...
+STR_INDUSTRY_NEARBY_CHAIN_DISTANCE_QUERY_CAPTION                :{WHITE}Maximum distance in tiles
 STR_INDUSTRY_VIEW_PRODUCTION_LEVEL                              :{BLACK}Production level: {YELLOW}{COMMA}%
 STR_INDUSTRY_VIEW_INDUSTRY_ANNOUNCED_CLOSURE                    :{YELLOW}The industry has announced imminent closure!
 

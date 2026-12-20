@@ -8,6 +8,7 @@ add_test_files(
     flatset_type.cpp
     format_target.cpp
     history_func.cpp
+    industry_chain_links.cpp
     landscape_partial_pixel_z.cpp
     math_func.cpp
     network_join_last.cpp
