@@ -821,6 +821,7 @@ static void CompaniesGenStatistics()
 	SetWindowDirty(WindowClass::DeliveredCargoGraph, 0);
 	SetWindowDirty(WindowClass::PerformanceGraph, 0);
 	SetWindowDirty(WindowClass::CompanyValueGraph, 0);
+	SetWindowDirty(WindowClass::GrowthGraph, 0);
 	SetWindowDirty(WindowClass::CompanyLeague, 0);
 }
 

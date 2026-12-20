@@ -729,6 +729,7 @@ static const int LTMN_PERFORMANCE_LEAGUE = -7;        ///< Show default league t
 static const int LTMN_PERFORMANCE_RATING = -8;        ///< Show detailed performance rating
 static const int LTMN_HIGHSCORE          = -9;        ///< Show highscrore table
 static const int GRMN_ECONOMY_GRAPH      = -10;       ///< Show economy (inflation) graph
+static const int GRMN_GROWTH_GRAPH       = -11;       ///< Show year-on-year growth graph
 
 static void AddDropDownLeagueTableOptions(DropDownList &list)
 {
@@ -754,6 +755,7 @@ static CallBackFunction ToolbarGraphsClick(Window *w)
 	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_DELIVERED_CARGO_GRAPH, GRMN_DELIVERED_CARGO_GRAPH));
 	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_PERFORMANCE_HISTORY_GRAPH, GRMN_PERFORMANCE_HISTORY_GRAPH));
 	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_COMPANY_VALUE_GRAPH, GRMN_COMPANY_VALUE_GRAPH));
+	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_GROWTH_GRAPH, GRMN_GROWTH_GRAPH));
 	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_CARGO_PAYMENT_RATES, GRMN_CARGO_PAYMENT_RATES));
 	list.push_back(MakeDropDownListStringItem(STR_GRAPH_MENU_ECONOMY_GRAPH, GRMN_ECONOMY_GRAPH));
 
@@ -792,6 +794,7 @@ static CallBackFunction MenuClickGraphsOrLeague(int index)
 		case GRMN_COMPANY_VALUE_GRAPH: ShowCompanyValueGraph(); break;
 		case GRMN_CARGO_PAYMENT_RATES: ShowCargoPaymentRates(); break;
 		case GRMN_ECONOMY_GRAPH: ShowEconomyGraph(); break;
+		case GRMN_GROWTH_GRAPH: ShowGrowthGraph(); break;
 		case LTMN_PERFORMANCE_LEAGUE: ShowPerformanceLeagueTable(); break;
 		case LTMN_PERFORMANCE_RATING: ShowPerformanceRatingDetail(); break;
 		case LTMN_HIGHSCORE: ShowHighscoreTable(); break;

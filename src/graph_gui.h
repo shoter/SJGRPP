@@ -22,6 +22,7 @@ void ShowPerformanceHistoryGraph();
 void ShowCompanyValueGraph();
 void ShowCargoPaymentRates();
 void ShowEconomyGraph();
+void ShowGrowthGraph();
 void ShowPerformanceRatingDetail();
 void ShowStationCargo(StationID);
 void ShowIndustryProductionGraph(WindowNumber window_number);
