@@ -47,6 +47,8 @@ enum GraphWidgets : WidgetID {
 	WID_DCG_BY_CARGO,        ///< By cargo button.
 
 	WID_PHG_DETAILED_PERFORMANCE, ///< Detailed performance.
+
+	WID_GRAPH_REAL_TERMS,    ///< Toggle showing past amounts in today's money.
 };
 
 /** Widget of the #PerformanceRatingDetailWindow class. */

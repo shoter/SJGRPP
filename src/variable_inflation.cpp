@@ -10,6 +10,8 @@
 #include "stdafx.h"
 #include "variable_inflation.h"
 #include "economy_func.h"
+#include "economy_type.h"
+#include "core/overflowsafe_type.hpp"
 #include "settings_type.h"
 #include "date_func.h"
 #include "core/random_func.hpp"
@@ -78,6 +80,74 @@ uint64_t ApplyMonthlyInflation(uint64_t inflation, uint16_t rate)
 int64_t CumulativeInflationPercentTenths(uint64_t inflation)
 {
 	return ((static_cast<int64_t>(inflation) - (1 << 16)) * 1000) >> 16;
+}
+
+/**
+ * Get the cumulative cost inflation as it was some calendar months ago.
+ * The known points are the start of each year in the history and the present; between two known points the
+ * inflation is interpolated linearly. A month before the oldest history entry gets the inflation of that entry,
+ * as nothing older is known.
+ * @param vi Inflation history.
+ * @param current Cumulative cost inflation now; 16 bit fractional part.
+ * @param cur_year Current calendar year.
+ * @param cur_month Current calendar month, 0..11.
+ * @param months_ago Number of calendar months to go back from the start of the current month.
+ * @return Cumulative cost inflation at that time; 16 bit fractional part.
+ */
+uint64_t InflationPricesAt(const VariableInflation &vi, uint64_t current, int32_t cur_year, uint cur_month, uint months_ago)
+{
+	const int64_t now = static_cast<int64_t>(cur_year) * 12 + cur_month;
+	const int64_t target = now - months_ago;
+	if (target >= now) return current;
+
+	/* Walk back from the present; 'next' is the closest known point after the target. */
+	int64_t next_time = now;
+	int64_t next_value = static_cast<int64_t>(current);
+	for (uint i = vi.history_count; i-- > 0;) {
+		const InflationHistoryEntry &e = vi.history[i];
+		const int64_t time = static_cast<int64_t>(e.year) * 12;
+		if (time >= next_time) continue;
+
+		const int64_t value = static_cast<int64_t>(e.inflation_prices);
+		if (time <= target) return static_cast<uint64_t>(value + (next_value - value) * (target - time) / (next_time - time));
+
+		next_time = time;
+		next_value = value;
+	}
+	return static_cast<uint64_t>(next_value);
+}
+
+/**
+ * Convert an amount of money of some time to the money of another time, by applying the cost inflation between them.
+ * @param value Amount of money.
+ * @param from Cumulative cost inflation at the time of the amount; 16 bit fractional part.
+ * @param to Cumulative cost inflation at the time to convert to; 16 bit fractional part.
+ * @return The amount times to / from, rounded towards zero; the limit of the type when it does not fit.
+ */
+int64_t ConvertMoneyByInflation(int64_t value, uint64_t from, uint64_t to)
+{
+	if (from == 0 || from == to) return value;
+	const int64_t f = static_cast<int64_t>(std::min<uint64_t>(from, MAX_INFLATION));
+	const int64_t t = static_cast<int64_t>(std::min<uint64_t>(to, MAX_INFLATION));
+	/* Split the division, so that only a result which does not fit can overflow; that one is capped. */
+	OverflowSafeInt64 result = value / f;
+	result *= t;
+	result += value % f * t / f;
+	return result.base();
+}
+
+/**
+ * Convert a number of economy months to the number of calendar months which pass in the same time.
+ * @param economy_months Number of economy months.
+ * @param wallclock Whether the economy runs in wallclock units, where an economy month is a minute.
+ * @param minutes_per_calendar_year Length of a calendar year in minutes when in wallclock units; 0 when the calendar is frozen.
+ * @return Number of calendar months, rounded to the nearest.
+ */
+uint EconomyToCalendarMonths(uint economy_months, bool wallclock, uint minutes_per_calendar_year)
+{
+	if (!wallclock) return economy_months;
+	if (minutes_per_calendar_year == 0) return 0;
+	return (economy_months * 12 + minutes_per_calendar_year / 2) / minutes_per_calendar_year;
 }
 
 /** Set up the inflation rates of a new game from the old fixed rates. */

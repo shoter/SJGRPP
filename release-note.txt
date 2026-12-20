@@ -1,1 +1,1 @@
-Industry windows have a Nearby Chain button listing suppliers and clients on the map, with lines to them.
+Profit, income and company value graphs have a Real terms button to show amounts in today's money.
