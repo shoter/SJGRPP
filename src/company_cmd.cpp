@@ -1377,6 +1377,7 @@ CommandCost CmdSetCompanyColour(DoCommandFlags flags, LiveryScheme scheme, bool 
 		InvalidateWindowData(WindowClass::DeliveredCargoGraph, 0);
 		InvalidateWindowData(WindowClass::PerformanceGraph, 0);
 		InvalidateWindowData(WindowClass::CompanyValueGraph, 0);
+		InvalidateWindowData(WindowClass::GrowthGraph, 0);
 		InvalidateWindowData(WindowClass::LinkGraphLegend, 0);
 		/* The smallmap owner view also stores the company colours. */
 		BuildOwnerLegend();

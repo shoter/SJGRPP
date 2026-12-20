@@ -413,6 +413,7 @@ static void ChangeTimekeepingUnits(int32_t)
 	UpdateTimeSettings(0);
 	CloseWindowByClass(WindowClass::CargoPaymentRatesGraph);
 	CloseWindowByClass(WindowClass::CompanyValueGraph);
+	CloseWindowByClass(WindowClass::GrowthGraph);
 	CloseWindowByClass(WindowClass::PerformanceGraph);
 	CloseWindowByClass(WindowClass::DeliveredCargoGraph);
 	CloseWindowByClass(WindowClass::OperatingProfitGraph);

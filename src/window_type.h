@@ -898,6 +898,12 @@ enum class WindowClass : uint16_t {
 	 */
 	IndustryChainLinks,
 
+	/**
+	 * Year-on-year growth graph; %Window numbers:
+	 *   - 0 = #GraphWidgets
+	 */
+	GrowthGraph,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

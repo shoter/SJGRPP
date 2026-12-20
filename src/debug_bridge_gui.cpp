@@ -104,6 +104,7 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "company_value_graph", plain(ShowCompanyValueGraph) },
 		{ "income_graph", plain(ShowIncomeGraph) },
 		{ "operating_profit_graph", plain(ShowOperatingProfitGraph) },
+		{ "growth_graph", plain(ShowGrowthGraph) },
 		{ "delivered_cargo_graph", plain(ShowDeliveredCargoGraph) },
 		{ "performance_graph", plain(ShowPerformanceHistoryGraph) },
 		{ "performance_detail", plain(ShowPerformanceRatingDetail) },

@@ -1,1 +1,1 @@
-Profit, income and company value graphs have a Real terms button to show amounts in today's money.
+New Growth graph shows how fast the operating profit and income of each company grow year on year.
