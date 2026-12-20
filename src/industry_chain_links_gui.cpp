@@ -185,7 +185,7 @@ class IndustryChainLinksWindow : public Window {
 		for (uint l = 0; l < side.size(); l++) {
 			const IndustryChainCargoLink &link = side[l];
 			this->lines.push_back({.kind = LineKind::Cargo, .suppliers = suppliers, .link = l, .first_cell = static_cast<uint>(this->cells.size()), .num_cells = 1});
-			this->cells.push_back({.kind = CellKind::CargoTick, .left = 0, .width = this->tick_size});
+			this->cells.push_back({.kind = CellKind::CargoTick, .left = 0, .width = this->tick_size, .text = {}});
 
 			if (link.groups.empty()) {
 				this->lines.push_back({.kind = LineKind::Empty, .suppliers = suppliers, .link = l});
@@ -208,7 +208,7 @@ class IndustryChainLinksWindow : public Window {
 						this->lines.push_back({.kind = LineKind::Group, .suppliers = suppliers, .link = l, .group = g, .first_cell = static_cast<uint>(this->cells.size())});
 						x = start;
 					}
-					this->cells.push_back({.kind = CellKind::IndustryTick, .industry = entry.industry, .distance = entry.distance, .left = x, .width = this->tick_size});
+					this->cells.push_back({.kind = CellKind::IndustryTick, .industry = entry.industry, .distance = entry.distance, .left = x, .width = this->tick_size, .text = {}});
 					x += this->tick_size + WidgetDimensions::scaled.hsep_normal;
 					this->cells.push_back({.kind = CellKind::IndustryName, .industry = entry.industry, .distance = entry.distance, .left = x, .width = name_width, .text = std::move(name)});
 					this->lines.back().num_cells += 2;
