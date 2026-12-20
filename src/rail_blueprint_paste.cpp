@@ -63,7 +63,8 @@ static void RebuildPreview()
 {
 	const RailBlueprint &bp = _clipboard;
 	_preview_grid.assign(static_cast<size_t>(bp.width) * bp.height, 0);
-	auto at = [&bp](uint x, uint y) -> uint8_t & { return _preview_grid[static_cast<size_t>(y) * bp.width + x]; };
+	const size_t width = bp.width;
+	auto at = [width](uint x, uint y) -> uint8_t & { return _preview_grid[y * width + x]; };
 	for (const RailBlueprintItem &item : bp.items) {
 		switch (item.type) {
 			case RailBlueprintItemType::Track:
