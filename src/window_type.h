@@ -899,6 +899,12 @@ enum class WindowClass : uint16_t {
 	IndustryChainLinks,
 
 	/**
+	 * Year-on-year growth graph; %Window numbers:
+	 *   - 0 = #GraphWidgets
+	 */
+	GrowthGraph,
+
+	/**
 	 * Paste tool of the rail toolbar; %Window numbers:
 	 *   - 0 = #RailPasteWidgets
 	 */

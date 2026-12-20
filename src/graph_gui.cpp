@@ -33,6 +33,7 @@
 #include "timer/timer.h"
 #include "timer/timer_window.h"
 #include "variable_inflation.h"
+#include "company_growth.h"
 #include "debug_bridge.h"
 #include "core/format.hpp"
 
@@ -102,6 +103,7 @@ struct GraphLegendWindow : Window {
 		InvalidateWindowData(WindowClass::DeliveredCargoGraph, 0);
 		InvalidateWindowData(WindowClass::PerformanceGraph, 0);
 		InvalidateWindowData(WindowClass::CompanyValueGraph, 0);
+		InvalidateWindowData(WindowClass::GrowthGraph, 0);
 
 		SndClickBeep();
 	}
@@ -963,7 +965,7 @@ public:
 
 		uint8_t nums = 0;
 		for (const Company *c : Company::Iterate()) {
-			nums = std::min(this->num_vert_lines, std::max(nums, c->num_valid_stat_ent));
+			nums = std::min(this->num_vert_lines, std::max(nums, this->GetNumGraphEntries(c)));
 		}
 
 		int mo = (EconTime::CurMonth() / this->month_increment - nums) * this->month_increment;
@@ -997,7 +999,7 @@ public:
 			dataset.exclude_bit = k.base();
 
 			for (int j = this->num_on_x_axis, i = 0; --j >= 0;) {
-				if (j >= c->num_valid_stat_ent) {
+				if (j >= this->GetNumGraphEntries(c) || !this->HasGraphData(c, j)) {
 					dataset.values[i] = INVALID_DATAPOINT;
 				} else {
 					/* Ensure we never assign INVALID_DATAPOINT, as that has another meaning.
@@ -1039,6 +1041,21 @@ public:
 	 * @return The value to show in the graph.
 	 */
 	virtual OverflowSafeInt64 GetGraphData(const Company *c, int j) = 0;
+
+	/**
+	 * Get the number of locations along the X-axis for which a company can have data, counted from the last finished quarter.
+	 * @param c The company.
+	 * @return The number of locations.
+	 */
+	virtual uint8_t GetNumGraphEntries(const Company *c) const { return c->num_valid_stat_ent; }
+
+	/**
+	 * Whether there is something to show for a given company at a location along the X-axis.
+	 * @param c The company.
+	 * @param j The location along the X-axis, below GetNumGraphEntries.
+	 * @return False to leave a gap in the line of the company.
+	 */
+	virtual bool HasGraphData([[maybe_unused]] const Company *c, [[maybe_unused]] int j) const { return true; }
 };
 
 
@@ -1623,6 +1640,112 @@ static WindowDesc _company_value_graph_desc(__FILE__, __LINE__,
 void ShowCompanyValueGraph()
 {
 	AllocateWindowDescFront<CompanyValueGraphWindow>(_company_value_graph_desc, 0);
+}
+
+/****************/
+/* GROWTH GRAPH */
+/****************/
+
+/** Graph of the year-on-year growth of the operating profit or the income of the companies, in percent. */
+struct GrowthGraphWindow : BaseCompanyGraphWindow {
+	bool income = false; ///< Whether the growth of the income is shown, instead of that of the operating profit.
+
+	GrowthGraphWindow(WindowDesc &desc, WindowNumber window_number) :
+			BaseCompanyGraphWindow(desc, STR_GRAPH_GROWTH_Y_PERCENT)
+	{
+		this->num_on_x_axis = GRAPH_NUM_MONTHS;
+		this->num_vert_lines = GRAPH_NUM_MONTHS;
+		this->draw_dates = !EconTime::UsingWallclockUnits();
+
+		this->UpdateStatistics(true);
+
+		this->CreateNestedTree();
+		this->LowerWidget(WID_GG_OPERATING_PROFIT);
+		this->FinishInitNested(window_number);
+	}
+
+	/**
+	 * Get the amount of a quarter of a company whose growth is shown.
+	 * @param c The company.
+	 * @param quarter The quarter, 0 for the last finished one.
+	 * @return The income or the operating profit of the quarter.
+	 */
+	int64_t GetQuarterAmount(const Company *c, uint quarter) const
+	{
+		const CompanyEconomyEntry &e = c->old_economy[quarter];
+		return this->income ? e.income.base() : (e.income + e.expenses).base();
+	}
+
+	std::optional<int64_t> GetGrowth(const Company *c, int j) const
+	{
+		return YearOnYearGrowthPercentAt(c->num_valid_stat_ent, j, [&](uint quarter) { return this->GetQuarterAmount(c, quarter); });
+	}
+
+	uint8_t GetNumGraphEntries(const Company *c) const override
+	{
+		return static_cast<uint8_t>(YearOnYearGrowthFigures(c->num_valid_stat_ent));
+	}
+
+	bool HasGraphData(const Company *c, int j) const override
+	{
+		return this->GetGrowth(c, j).has_value();
+	}
+
+	OverflowSafeInt64 GetGraphData(const Company *c, int j) override
+	{
+		return this->GetGrowth(c, j).value_or(0);
+	}
+
+	void OnClick(Point pt, WidgetID widget, int click_count) override
+	{
+		switch (widget) {
+			case WID_GG_OPERATING_PROFIT:
+			case WID_GG_INCOME:
+				this->income = (widget == WID_GG_INCOME);
+				this->SetWidgetLoweredState(WID_GG_OPERATING_PROFIT, !this->income);
+				this->SetWidgetLoweredState(WID_GG_INCOME, this->income);
+				SndClickBeep();
+				this->InvalidateData();
+				this->SetDirty();
+				break;
+
+			default:
+				this->BaseCompanyGraphWindow::OnClick(pt, widget, click_count);
+				break;
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_growth_graph_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_GRAPH_GROWTH_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_TEXTBTN, Colours::Brown, WID_GG_OPERATING_PROFIT), SetStringTip(STR_GRAPH_GROWTH_OPERATING_PROFIT, STR_GRAPH_GROWTH_OPERATING_PROFIT_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::Brown, WID_GG_INCOME), SetStringTip(STR_GRAPH_GROWTH_INCOME, STR_GRAPH_GROWTH_INCOME_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_GRAPH_KEY_BUTTON), SetMinimalSize(50, 0), SetStringTip(STR_GRAPH_KEY_BUTTON, STR_GRAPH_KEY_TOOLTIP),
+		NWidget(WWT_SHADEBOX, Colours::Brown),
+		NWidget(WWT_DEFSIZEBOX, Colours::Brown),
+		NWidget(WWT_STICKYBOX, Colours::Brown),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Brown, WID_GRAPH_BACKGROUND),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_GRAPH_GRAPH), SetMinimalSize(576, 160), SetFill(1, 1), SetResize(1, 1),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_GRAPH_FOOTER), SetFill(1, 0), SetResize(1, 0), SetPadding(2, 0, 2, 0), SetTextStyle(TextColour::Black, FontSize::Small), SetAlignment({AlignmentH::Centre, AlignmentV::Middle}),
+			NWidget(WWT_RESIZEBOX, Colours::Brown, WID_GRAPH_RESIZE), SetResizeWidgetTypeTip(ResizeWidgetType::HideBevel, STR_TOOLTIP_RESIZE),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _growth_graph_desc(__FILE__, __LINE__,
+	WindowPosition::Automatic, "graph_growth", 0, 0,
+	WindowClass::GrowthGraph, WindowClass::None,
+	{},
+	_nested_growth_graph_widgets
+);
+
+void ShowGrowthGraph()
+{
+	AllocateWindowDescFront<GrowthGraphWindow>(_growth_graph_desc, 0);
 }
 
 struct BaseCargoGraphWindow : BaseGraphWindow {

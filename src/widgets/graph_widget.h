@@ -49,6 +49,9 @@ enum GraphWidgets : WidgetID {
 	WID_PHG_DETAILED_PERFORMANCE, ///< Detailed performance.
 
 	WID_GRAPH_REAL_TERMS,    ///< Toggle showing past amounts in today's money.
+
+	WID_GG_OPERATING_PROFIT, ///< Growth of the operating profit button.
+	WID_GG_INCOME,           ///< Growth of the income button.
 };
 
 /** Widget of the #PerformanceRatingDetailWindow class. */
