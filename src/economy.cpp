@@ -937,6 +937,7 @@ void RecomputePrices()
 	SetWindowClassesDirty(WindowClass::VehicleDetails);
 	SetWindowClassesDirty(WindowClass::CompanyInfrastructure);
 	InvalidateWindowData(WindowClass::CargoPaymentRatesGraph, 0);
+	SetWindowClassesDirty(WindowClass::CargoPaymentCalculator);
 }
 
 /** Let all companies pay the monthly interest on their loan. */

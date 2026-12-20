@@ -129,6 +129,7 @@ add_files(
     company_cmd.cpp
     company_cmd.h
     company_func.h
+    cargo_payment_calc.h
     company_growth.h
     company_gui.cpp
     company_gui.h
