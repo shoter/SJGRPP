@@ -42,6 +42,9 @@ extern VariableInflation _variable_inflation;
 uint16_t ChangeInflationRate(uint16_t rate, uint16_t min_rate, uint16_t max_rate, uint chance, uint32_t random);
 uint64_t ApplyMonthlyInflation(uint64_t inflation, uint16_t rate);
 int64_t CumulativeInflationPercentTenths(uint64_t inflation);
+uint64_t InflationPricesAt(const VariableInflation &vi, uint64_t current, int32_t cur_year, uint cur_month, uint months_ago);
+int64_t ConvertMoneyByInflation(int64_t value, uint64_t from, uint64_t to);
+uint EconomyToCalendarMonths(uint economy_months, bool wallclock, uint minutes_per_calendar_year);
 
 void InitVariableInflation();
 void RecordInflationHistory();

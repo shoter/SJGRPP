@@ -113,3 +113,110 @@ TEST_CASE("VariableInflation history keeps the last 16 years")
 	CHECK(vi.history[0].year == 1954);
 	CHECK(vi.history[INFLATION_HISTORY_YEARS - 1].year == 1969);
 }
+
+/** History with the start of 2000, 2001 and 2002 at 1.0, 1.12 and 1.24 times the start. */
+static VariableInflation RealTermsHistory()
+{
+	VariableInflation vi;
+	const uint64_t values[] = {100 << 16, 112 << 16, 124 << 16};
+	for (int i = 0; i < 3; i++) {
+		InflationHistoryEntry e;
+		e.year = 2000 + i;
+		e.inflation_prices = values[i] / 100;
+		vi.AddHistory(e);
+	}
+	return vi;
+}
+
+TEST_CASE("InflationPricesAt - known points and interpolation")
+{
+	const VariableInflation vi = RealTermsHistory();
+	const uint64_t y2000 = vi.history[0].inflation_prices;
+	const uint64_t y2001 = vi.history[1].inflation_prices;
+	const uint64_t y2002 = vi.history[2].inflation_prices;
+	/* Now: July 2002 (month 6), at 1.30 times the start. */
+	const uint64_t now = (130 << 16) / 100;
+
+	/* The present. */
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 0) == now);
+	/* Start of the years in the history. */
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 6) == y2002);
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 18) == y2001);
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 30) == y2000);
+	/* Within the current year: between the start of the year and the present. */
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 3) == y2002 + (now - y2002) * 3 / 6);
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 1) == y2002 + (now - y2002) * 5 / 6);
+	/* Within an earlier year: between the starts of two years. */
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 12) == y2001 + (y2002 - y2001) * 6 / 12);
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 27) == y2000 + (y2001 - y2000) * 3 / 12);
+}
+
+TEST_CASE("InflationPricesAt - edges of the history")
+{
+	const VariableInflation vi = RealTermsHistory();
+	const uint64_t now = (130 << 16) / 100;
+
+	/* Older than the history: the oldest known inflation. */
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 31) == vi.history[0].inflation_prices);
+	CHECK(InflationPricesAt(vi, now, 2002, 6, 500) == vi.history[0].inflation_prices);
+
+	/* In January the entry of the current year is the present; the month before lies in the year before. */
+	CHECK(InflationPricesAt(vi, vi.history[2].inflation_prices, 2002, 0, 0) == vi.history[2].inflation_prices);
+	CHECK(InflationPricesAt(vi, vi.history[2].inflation_prices, 2002, 0, 1) == vi.history[1].inflation_prices + (vi.history[2].inflation_prices - vi.history[1].inflation_prices) * 11 / 12);
+
+	/* A year missing from the history is bridged. */
+	VariableInflation gap;
+	gap.AddHistory(vi.history[0]);
+	gap.AddHistory(vi.history[2]);
+	CHECK(InflationPricesAt(gap, now, 2002, 6, 18) == vi.history[0].inflation_prices + (vi.history[2].inflation_prices - vi.history[0].inflation_prices) * 12 / 24);
+
+	/* No history: only the present is known. */
+	CHECK(InflationPricesAt(VariableInflation{}, now, 2002, 6, 40) == now);
+
+	/* Inflation lowered by a cheat or script. */
+	const uint64_t lower = (118 << 16) / 100;
+	CHECK(InflationPricesAt(vi, lower, 2002, 6, 3) == vi.history[2].inflation_prices - (vi.history[2].inflation_prices - lower) * 3 / 6);
+}
+
+TEST_CASE("ConvertMoneyByInflation")
+{
+	/* No inflation between the two times. */
+	CHECK(ConvertMoneyByInflation(1000, 1 << 16, 1 << 16) == 1000);
+	CHECK(ConvertMoneyByInflation(1000, 5 << 16, 5 << 16) == 1000);
+	/* To later money: the amount rises. */
+	CHECK(ConvertMoneyByInflation(1000, 1 << 16, 2 << 16) == 2000);
+	CHECK(ConvertMoneyByInflation(-1000, 1 << 16, 2 << 16) == -2000);
+	CHECK(ConvertMoneyByInflation(1000, 2 << 16, 3 << 16) == 1500);
+	CHECK(ConvertMoneyByInflation(0, 1 << 16, 9 << 16) == 0);
+	/* To earlier money: the amount falls. */
+	CHECK(ConvertMoneyByInflation(1000, 2 << 16, 1 << 16) == 500);
+	CHECK(ConvertMoneyByInflation(1500, 3 << 15, 1 << 16) == 1000);
+	/* Rounds towards zero. */
+	CHECK(ConvertMoneyByInflation(1001, 2 << 16, 1 << 16) == 500);
+	CHECK(ConvertMoneyByInflation(-1001, 2 << 16, 1 << 16) == -500);
+	CHECK(ConvertMoneyByInflation(100, 3 << 16, 4 << 16) == 133);
+	CHECK(ConvertMoneyByInflation(-100, 3 << 16, 4 << 16) == -133);
+	/* Unknown inflation leaves the amount as it is. */
+	CHECK(ConvertMoneyByInflation(1000, 0, 2 << 16) == 1000);
+	/* Large amounts: exact while the result fits, capped when it does not. */
+	CHECK(ConvertMoneyByInflation(INT64_C(4000000000000000000), 4 << 16, 1 << 16) == INT64_C(1000000000000000000));
+	CHECK(ConvertMoneyByInflation(INT64_C(4000000000000000000), 4 << 16, 8 << 16) == INT64_C(8000000000000000000));
+	CHECK(ConvertMoneyByInflation(INT64_C(4000000000000000000), 1 << 16, (UINT64_C(1) << 31) - 1) == INT64_MAX);
+	CHECK(ConvertMoneyByInflation(INT64_C(-4000000000000000000), 1 << 16, (UINT64_C(1) << 31) - 1) == INT64_MIN);
+	CHECK(ConvertMoneyByInflation(INT64_MAX, (UINT64_C(1) << 31) - 1, 1 << 16) == INT64_MAX / ((INT64_C(1) << 31) - 1) * 65536 + INT64_MAX % ((INT64_C(1) << 31) - 1) * 65536 / ((INT64_C(1) << 31) - 1));
+}
+
+TEST_CASE("EconomyToCalendarMonths")
+{
+	/* Calendar units: economy and calendar months are the same. */
+	CHECK(EconomyToCalendarMonths(7, false, 0) == 7);
+	CHECK(EconomyToCalendarMonths(7, false, 30) == 7);
+	/* Wallclock units: an economy month is a minute. */
+	CHECK(EconomyToCalendarMonths(7, true, 12) == 7);
+	CHECK(EconomyToCalendarMonths(72, true, 24) == 36);
+	CHECK(EconomyToCalendarMonths(6, true, 1) == 72);
+	CHECK(EconomyToCalendarMonths(1, true, 24) == 1);
+	CHECK(EconomyToCalendarMonths(1, true, 25) == 0);
+	/* Frozen calendar: no calendar time passes. */
+	CHECK(EconomyToCalendarMonths(72, true, 0) == 0);
+}

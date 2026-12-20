@@ -33,6 +33,8 @@
 #include "timer/timer.h"
 #include "timer/timer_window.h"
 #include "variable_inflation.h"
+#include "debug_bridge.h"
+#include "core/format.hpp"
 
 #include "widgets/graph_widget.h"
 
@@ -901,6 +903,9 @@ public:
 
 class BaseCompanyGraphWindow : public BaseGraphWindow {
 public:
+	bool real_terms = false;           ///< Whether the amounts are shown in today's money; only for graphs with #WID_GRAPH_REAL_TERMS.
+	uint64_t real_terms_inflation = 0; ///< Cost inflation the shown real terms amounts were computed with.
+
 	BaseCompanyGraphWindow(WindowDesc &desc, StringID format_str_y_axis) : BaseGraphWindow(desc, format_str_y_axis) {}
 
 	void InitializeWindow(WindowNumber number)
@@ -920,6 +925,31 @@ public:
 		}
 
 		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void OnClick(Point pt, WidgetID widget, int click_count) override
+	{
+		if (widget != WID_GRAPH_REAL_TERMS) {
+			this->BaseGraphWindow::OnClick(pt, widget, click_count);
+			return;
+		}
+
+		this->real_terms = !this->real_terms;
+		this->SetWidgetLoweredState(WID_GRAPH_REAL_TERMS, this->real_terms);
+		SndClickBeep();
+		this->InvalidateData();
+		this->SetDirty();
+	}
+
+	/**
+	 * Get the cost inflation at the end of a quarter of the company history.
+	 * @param j The quarter, 0 for the last finished one.
+	 * @return Cumulative cost inflation; 16 bit fractional part.
+	 */
+	static uint64_t GetQuarterInflation(int j)
+	{
+		uint months = EconomyToCalendarMonths(EconTime::CurMonth() % 3 + 3 * j, EconTime::UsingWallclockUnits(), _settings_game.economy.minutes_per_calendar_year);
+		return InflationPricesAt(_variable_inflation, _economy.inflation_prices, CalTime::CurYear().base(), CalTime::CurMonth(), months);
 	}
 
 	void UpdateStatistics(bool initialize) override
@@ -944,11 +974,14 @@ public:
 		}
 
 		if (!initialize && this->excluded_data == excluded_companies.base() && this->num_on_x_axis == nums &&
-				this->year == yr && this->month == mo) {
+				this->year == yr && this->month == mo &&
+				(!this->real_terms || this->real_terms_inflation == _economy.inflation_prices)) {
 			/* There's no reason to get new stats */
 			return;
 		}
 
+		if (this->real_terms && !initialize) this->SetDirty();
+		this->real_terms_inflation = _economy.inflation_prices;
 		this->excluded_data = excluded_companies.base();
 		this->num_on_x_axis = nums;
 		this->year = yr;
@@ -969,10 +1002,33 @@ public:
 				} else {
 					/* Ensure we never assign INVALID_DATAPOINT, as that has another meaning.
 					 * Instead, use the value just under it. Hopefully nobody will notice. */
-					dataset.values[i] = std::min(GetGraphData(c, j), INVALID_DATAPOINT - 1);
+					OverflowSafeInt64 value = GetGraphData(c, j);
+					if (this->real_terms) value = ConvertMoneyByInflation(value.base(), GetQuarterInflation(j), _economy.inflation_prices);
+					dataset.values[i] = std::min(value, INVALID_DATAPOINT - 1);
 				}
 				i++;
 			}
+		}
+	}
+
+	/**
+	 * Write the state of the window for the debug bridge, see DumpCompanyGraphWindows.
+	 * @param buf Buffer to write to.
+	 */
+	void Dump(format_buffer &buf) const
+	{
+		buf.format("{}:{}:", to_underlying(this->window_class), this->real_terms ? 1 : 0);
+		for (const DataSet &dataset : this->data) {
+			buf.format("{}=", dataset.exclude_bit);
+			for (uint i = 0; i < this->num_on_x_axis; i++) {
+				if (i != 0) buf.push_back(',');
+				if (dataset.values[i] == INVALID_DATAPOINT) {
+					buf.push_back('-');
+				} else {
+					buf.format("{}", dataset.values[i].base());
+				}
+			}
+			buf.push_back('|');
 		}
 	}
 
@@ -985,6 +1041,25 @@ public:
 	virtual OverflowSafeInt64 GetGraphData(const Company *c, int j) = 0;
 };
 
+
+/**
+ * The open company graph windows for the debug bridge, each as "class:real_terms:" followed by one
+ * "company=value,value,..." group per company (oldest quarter first, '-' for no data), groups separated by '|',
+ * windows by ';'.
+ */
+static std::string DumpCompanyGraphWindows()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		const BaseCompanyGraphWindow *gw = dynamic_cast<const BaseCompanyGraphWindow *>(w);
+		if (gw == nullptr) continue;
+		gw->Dump(buf);
+		buf.push_back(';');
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("company_graph.windows", DumpCompanyGraphWindows());
 
 /********************/
 /* OPERATING PROFIT */
@@ -1010,6 +1085,7 @@ struct OperatingProfitGraphWindow : BaseCompanyGraphWindow {
 static constexpr std::initializer_list<NWidgetPart> _nested_operating_profit_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_TEXTBTN, Colours::Brown, WID_GRAPH_REAL_TERMS), SetStringTip(STR_GRAPH_REAL_TERMS_BUTTON, STR_GRAPH_REAL_TERMS_TOOLTIP),
 		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_GRAPH_OPERATING_PROFIT_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
 		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_GRAPH_KEY_BUTTON), SetMinimalSize(50, 0), SetStringTip(STR_GRAPH_KEY_BUTTON, STR_GRAPH_KEY_TOOLTIP),
 		NWidget(WWT_SHADEBOX, Colours::Brown),
@@ -1063,6 +1139,7 @@ struct IncomeGraphWindow : BaseCompanyGraphWindow {
 static constexpr std::initializer_list<NWidgetPart> _nested_income_graph_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_TEXTBTN, Colours::Brown, WID_GRAPH_REAL_TERMS), SetStringTip(STR_GRAPH_REAL_TERMS_BUTTON, STR_GRAPH_REAL_TERMS_TOOLTIP),
 		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_GRAPH_INCOME_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
 		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_GRAPH_KEY_BUTTON), SetMinimalSize(50, 0), SetStringTip(STR_GRAPH_KEY_BUTTON, STR_GRAPH_KEY_TOOLTIP),
 		NWidget(WWT_SHADEBOX, Colours::Brown),
@@ -1520,6 +1597,7 @@ struct CompanyValueGraphWindow : BaseCompanyGraphWindow {
 static constexpr std::initializer_list<NWidgetPart> _nested_company_value_graph_widgets = {
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_TEXTBTN, Colours::Brown, WID_GRAPH_REAL_TERMS), SetStringTip(STR_GRAPH_REAL_TERMS_BUTTON, STR_GRAPH_REAL_TERMS_TOOLTIP),
 		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_GRAPH_COMPANY_VALUES_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
 		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_GRAPH_KEY_BUTTON), SetMinimalSize(50, 0), SetStringTip(STR_GRAPH_KEY_BUTTON, STR_GRAPH_KEY_TOOLTIP),
 		NWidget(WWT_SHADEBOX, Colours::Brown),
