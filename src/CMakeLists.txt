@@ -458,6 +458,11 @@ add_files(
     querystring_gui.h
     rail.cpp
     rail.h
+    rail_copy_paste.cpp
+    rail_copy_paste.h
+    rail_copy_paste_gui.cpp
+    rail_copy_paste_map.cpp
+    rail_copy_paste_map.h
     rail_cmd.cpp
     rail_cmd.h
     rail_gui.cpp

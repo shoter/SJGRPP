@@ -904,6 +904,24 @@ enum class WindowClass : uint16_t {
 	 */
 	GrowthGraph,
 
+	/**
+	 * Rail copy and paste window (the Rail Duplicator); %Window numbers:
+	 *   - 0 = #RailCopyPasteWidgets
+	 */
+	RailCopyPaste,
+
+	/**
+	 * Progress of a rail paste (the Grand Paste Derby); %Window numbers:
+	 *   - 0 = #RailPasteDerbyWidgets
+	 */
+	RailPasteDerby,
+
+	/**
+	 * Rail copy and paste presets (the Cosmos of Saved Ideas); %Window numbers:
+	 *   - 0 = #RailPresetCosmosWidgets
+	 */
+	RailPresetCosmos,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

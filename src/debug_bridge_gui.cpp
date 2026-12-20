@@ -18,6 +18,7 @@
 #include "league_gui.h"
 #include "news_gui.h"
 #include "plans_func.h"
+#include "rail_copy_paste_map.h"
 #include "sector_func.h"
 #include "smallmap_gui.h"
 #include "station_base.h"
@@ -105,6 +106,7 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "income_graph", plain(ShowIncomeGraph) },
 		{ "operating_profit_graph", plain(ShowOperatingProfitGraph) },
 		{ "growth_graph", plain(ShowGrowthGraph) },
+		{ "rail_copy_paste", plain(ShowRailCopyPasteWindow) },
 		{ "delivered_cargo_graph", plain(ShowDeliveredCargoGraph) },
 		{ "performance_graph", plain(ShowPerformanceHistoryGraph) },
 		{ "performance_detail", plain(ShowPerformanceRatingDetail) },

@@ -2940,3 +2940,96 @@ STR_SHARING_FEE_MESSAGE_CANCELLED                               :{COMPANY} cance
 STR_SHARING_FEE_NEWS                                            :{BIG_FONT}{BLACK}{RAW_STRING}
 STR_ERROR_CAN_T_CHANGE_SHARING_FEE                              :{WHITE}Can't change the sharing fee...
 STR_ERROR_SHARING_FEE_ABOVE_MAXIMUM                             :{WHITE}... the highest fee allowed is {CURRENCY_LONG}
+
+STR_RCP_TOOLBAR_BUTTON                                          :{BLACK}?!
+STR_RCP_TOOLBAR_TOOLTIP                                         :{BLACK}Open the Rail Duplicator 3000: copy and paste your railway, and keep copies as planets in the Cosmos of Saved Ideas
+STR_RCP_CAPTION_0                                               :{WHITE}THE RAIL DUPLICATOR 3000 (est. yesterday)
+STR_RCP_CAPTION_1                                               :{YELLOW}THE RAIL DUPLICATOR 3000 - now with 40% more duplication
+STR_RCP_CAPTION_2                                               :{WHITE}THE RAIL DUPLICATOR 3000 - do not feed after midnight
+STR_RCP_CAPTION_3                                               :{ORANGE}THE RAIL DUPLICATOR 3000 - certified by nobody in particular
+STR_RCP_CAPTION_4                                               :{WHITE}THE RAIL DUPLICATOR 3000 - contains no actual photocopier
+STR_RCP_LAW                                                     :{TINY_FONT}{WHITE}By ancient law, the controls are sorted by the length of their names.
+STR_RCP_COPY                                                    :{BLACK}YOINK
+STR_RCP_COPY_TOOLTIP                                            :{BLACK}Copy: drag a rectangle over the land. Every track, signal, depot, bridge and tunnel of your company inside it is yoinked into the clipboard. Bridges and tunnels need both ends inside. Stations are too heavy to yoink
+STR_RCP_PASTE                                                   :{BLACK}PLOP!
+STR_RCP_PASTE_TOOLTIP                                           :{BLACK}Paste: click where the north corner of the clipboard should plop down. The pieces are built one by one with the normal build commands; land is never terraformed, so pieces that do not fit simply fail
+STR_RCP_COSMOS                                                  :{BLACK}THE COSMOS
+STR_RCP_COSMOS_TOOLTIP                                          :{BLACK}Presets: open the Cosmos of Saved Ideas, where saved clipboards orbit the sun
+STR_RCP_STOP                                                    :{BLACK}STOP THE HORSES
+STR_RCP_STOP_TOOLTIP                                            :{BLACK}Stop the paste in progress. What was already sent is still built
+STR_RCP_FORGET                                                  :{BLACK}FORGET EVERYTHING
+STR_RCP_FORGET_TOOLTIP                                          :{BLACK}Empty the clipboard. Presets are not affected
+STR_RCP_POLAROID_TOOLTIP                                        :{BLACK}A polaroid of the clipboard, seen from above: x to the right, y downwards. Yellow lines are tracks, red dots signals, orange squares depots, blue lines bridges, grey dashes tunnels
+STR_RCP_POLAROID_EMPTY                                          :{BLACK}a photograph of nothing at all
+STR_RCP_POLAROID_CAPTION                                        :{BLACK}{NUM} x {NUM} - yoinked!
+STR_RCP_FORTUNE_TOOLTIP                                         :{BLACK}A fortune cookie. It has no influence on your railway. Probably
+STR_RCP_FORTUNE_HEADER                                          :{WHITE}~ FORTUNE COOKIE ~
+STR_RCP_FORTUNE_0                                               :A tall signal will enter your life.
+STR_RCP_FORTUNE_1                                               :Your next paste will be remembered by at least one cow.
+STR_RCP_FORTUNE_2                                               :Beware of slopes. They do not want your railway, and nobody here will flatten them.
+STR_RCP_FORTUNE_3                                               :Lucky numbers: 4, 8, 15, 16, 23 and standard gauge.
+STR_RCP_FORTUNE_4                                               :Whoever pastes onto the sea builds a very expensive nothing.
+STR_RCP_FORTUNE_5                                               :A depot facing the wrong way is still a depot. Spiritually.
+STR_RCP_FORTUNE_6                                               :The cosmos remembers every preset you launch. Mostly.
+STR_RCP_FORTUNE_7                                               :The server only accepts a few commands at a time. Patience is a horse.
+STR_RCP_FORTUNE_8                                               :Today is a good day to yoink a junction.
+STR_RCP_FORTUNE_9                                               :You will soon travel the inner orbit. Bring a sandwich.
+STR_RCP_INVENTORY                                               :{BLACK}Clipboard: {NUM} track{P "" s}, {NUM} signal{P "" s}, {NUM} depot{P "" s}, {NUM} bridge{P "" s}, {NUM} tunnel{P "" s}
+STR_RCP_REPORT_IDLE                                             :{BLACK}The machine hums expectantly.
+STR_RCP_REPORT_COPIED                                           :{BLACK}SNAP! {NUM} piece{P "" s} of railway yoinked from {NUM} x {NUM} tiles.
+STR_RCP_REPORT_COPIED_NOTHING                                   :{BLACK}You yoinked {NUM} x {NUM} tiles of pure nothing. None of it was your railway.
+STR_RCP_REPORT_FORGOTTEN                                        :{BLACK}The clipboard has been wiped clean, like a mind after a long holiday.
+STR_RCP_REPORT_PASTE_STARTED                                    :{BLACK}The horses are on the track. Watch the Derby!
+STR_RCP_REPORT_LOADED                                           :{BLACK}Planet "{RAW_STRING}" was swallowed by the sun. It is your clipboard now.
+STR_RCP_ERROR_EMPTY                                             :{WHITE}The clipboard is as empty as the void between stars
+STR_RCP_ERROR_EMPTY_DETAIL                                      :{WHITE}Press YOINK first and drag a rectangle over some of your railway
+STR_RCP_ERROR_RACE_RUNNING                                      :{WHITE}One Derby at a time
+STR_RCP_ERROR_RACE_RUNNING_DETAIL                               :{WHITE}The horses are still running. Stop them or let them finish first
+
+STR_RCP_DERBY_CAPTION                                           :{WHITE}THE GRAND PASTE DERBY
+STR_RCP_DERBY_HORSE_TRACK                                       :Sir Trackalot
+STR_RCP_DERBY_HORSE_DEPOT                                       :Depot Doris
+STR_RCP_DERBY_HORSE_BRIDGE                                      :Bridget
+STR_RCP_DERBY_HORSE_TUNNEL                                      :Tunnel Vision
+STR_RCP_DERBY_HORSE_SIGNAL                                      :Signal Sally
+STR_RCP_DERBY_HORSE_BRIDGE_SIGNAL                               :Lady Semaphora of the Bridges
+STR_RCP_DERBY_LANE                                              :{TINY_FONT}{WHITE}{STRING} {SILVER}{NUM}/{NUM}
+STR_RCP_DERBY_LANE_DITCH                                        :{TINY_FONT}{WHITE}{STRING} {SILVER}{NUM}/{NUM} {RED}({NUM} in the ditch)
+STR_RCP_DERBY_ODDS                                              :{TINY_FONT}{YELLOW}odds {NUM}/{NUM}
+STR_RCP_DERBY_SCRATCHED                                         :{TINY_FONT}{SILVER}{STRING}: scratched - did not turn up
+STR_RCP_DERBY_COMMENT_BRIDGES                                   :{BLACK}They're off! Bridget and Tunnel Vision go first - somebody has to hold the other tracks up!
+STR_RCP_DERBY_COMMENT_TRACKS                                    :{BLACK}Sir Trackalot thunders down the straight, Depot Doris right at his flank!
+STR_RCP_DERBY_COMMENT_SIGNALS                                   :{BLACK}Here comes Signal Sally on the outside, waving at everybody, as signals do!
+STR_RCP_DERBY_COMMENT_FINISHED                                  :{BLACK}PHOTO FINISH! {GREEN}{NUM} piece{P "" s} built{BLACK}, {RED}{NUM} fell in the ditch{BLACK} (could not be built there).
+STR_RCP_DERBY_COMMENT_CANCELLED                                 :{BLACK}The race was called off. {NUM} built, {NUM} never left the stables. The horses are disappointed but unharmed.
+STR_RCP_DERBY_COMMENT_COMPANY                                   :{BLACK}The race was called off: you changed company. {NUM} built, {NUM} never left the stables.
+STR_RCP_DERBY_STATS                                             :{BLACK}Sent: {NUM}   Waiting for the server: {NUM}   In the ditch: {NUM}
+STR_RCP_DERBY_PACE_NETWORK                                      :{TINY_FONT}{BLACK}Pace: one command every {NUM} ticks, at most {NUM} waiting for the server. Multiplayer manners.
+STR_RCP_DERBY_PACE_LOCAL                                        :{TINY_FONT}{BLACK}Pace: {NUM} commands per tick. Nobody is watching.
+STR_RCP_DERBY_STOP                                              :{BLACK}STOP THE RACE
+STR_RCP_DERBY_LEAVE                                             :{BLACK}LEAVE THE STADIUM
+STR_RCP_DERBY_STOP_TOOLTIP                                      :{BLACK}Stop the paste (what was already sent is still built), or close this window once the race is over
+
+STR_RCP_COSMOS_CAPTION                                          :{WHITE}THE COSMOS OF SAVED IDEAS
+STR_RCP_COSMOS_LAUNCH_INNER                                     :{BLACK}LAUNCH INTO INNER ORBIT
+STR_RCP_COSMOS_LAUNCH_INNER_TOOLTIP                             :{BLACK}Save the clipboard as a preset of this game only: the inner orbit can be seen only in this savegame or on this server
+STR_RCP_COSMOS_LAUNCH_OUTER                                     :{BLACK}LAUNCH INTO OUTER ORBIT
+STR_RCP_COSMOS_LAUNCH_OUTER_TOOLTIP                             :{BLACK}Save the clipboard as a preset of every game: the cold outer reaches can be seen from every game
+STR_RCP_COSMOS_SWALLOW                                          :{BLACK}SWALLOW INTO THE SUN
+STR_RCP_COSMOS_SWALLOW_TOOLTIP                                  :{BLACK}Load the selected planet into the clipboard (the sun). Then press PLOP! to paste it
+STR_RCP_COSMOS_SUPERNOVA                                        :{BLACK}SUPERNOVA
+STR_RCP_COSMOS_SUPERNOVA_TOOLTIP                                :{BLACK}Delete the selected planet. Forever. With fire
+STR_RCP_COSMOS_SPACE_TOOLTIP                                    :{BLACK}Click a planet to select it. The inner orbit holds the presets of this game, the outer orbit the presets of every game. The cosmos holds its breath while your mouse is inside it
+STR_RCP_COSMOS_SUN                                              :{BLACK}SUN
+STR_RCP_COSMOS_EMPTY                                            :{SILVER}The universe is empty. Launch something!
+STR_RCP_COSMOS_HOLDING_BREATH                                   :{TINY_FONT}{SILVER}(the cosmos holds its breath)
+STR_RCP_COSMOS_STATUS_NONE                                      :{WHITE}No planet selected. Inner orbit (this game): {NUM}. Outer orbit (every game): {NUM}.
+STR_RCP_COSMOS_STATUS_SELECTED                                  :{WHITE}Selected: {YELLOW}{RAW_STRING}{WHITE} - {STRING}, {NUM} piece{P "" s}, {NUM} x {NUM} tiles
+STR_RCP_COSMOS_ORBIT_INNER                                      :inner orbit (this game)
+STR_RCP_COSMOS_ORBIT_OUTER                                      :outer orbit (every game)
+STR_RCP_COSMOS_STATUS_BROKEN                                    :{RED}The star charts are written in a language from the future, or are torn (presets file version {NUM}). The cosmos is read only.
+STR_RCP_COSMOS_NAME_QUERY                                       :{WHITE}BAPTISE YOUR NEW PLANET
+STR_RCP_COSMOS_SUPERNOVA_QUERY_CAPTION                          :{WHITE}SUPERNOVA?
+STR_RCP_COSMOS_SUPERNOVA_QUERY                                  :{YELLOW}Really explode the planet "{RAW_STRING}"? Its tracks will have nowhere to live.
+STR_RCP_COSMOS_ERROR_SAVE                                       :{WHITE}The cosmos could not write its star charts
+STR_RCP_COSMOS_ERROR_SAVE_DETAIL                                :{WHITE}The presets file in the personal directory could not be written
