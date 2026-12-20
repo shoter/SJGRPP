@@ -291,6 +291,20 @@ std::optional<std::string> GetClipboardContents()
 
 	return std::nullopt;
 }
+
+/**
+ * Put a text in the clipboard of the system.
+ * @param text The text, in UTF-8.
+ * @return Whether the clipboard has the text now.
+ */
+bool SetClipboardContents([[maybe_unused]] std::string_view text)
+{
+#ifdef WITH_SDL2
+	return SDL_SetClipboardText(std::string{text}.c_str()) == 0;
+#else
+	return false;
+#endif
+}
 #endif
 
 

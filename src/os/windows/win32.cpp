@@ -538,6 +538,34 @@ std::optional<std::string> GetClipboardContents()
 	return result;
 }
 
+/**
+ * Put a text in the clipboard of the system.
+ * @param text The text, in UTF-8.
+ * @return Whether the clipboard has the text now.
+ */
+bool SetClipboardContents(std::string_view text)
+{
+	const std::wstring wide = OTTD2FS(std::string{text});
+	const size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
+
+	if (!OpenClipboard(nullptr)) return false;
+	EmptyClipboard();
+	bool ok = false;
+	HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+	if (mem != nullptr) {
+		void *dest = GlobalLock(mem);
+		if (dest != nullptr) {
+			memcpy(dest, wide.c_str(), bytes);
+			GlobalUnlock(mem);
+			/* The system owns the memory once it took it. */
+			ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr;
+		}
+		if (!ok) GlobalFree(mem);
+	}
+	CloseClipboard();
+	return ok;
+}
+
 
 /**
  * Convert to OpenTTD's encoding from a wide string.

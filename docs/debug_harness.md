@@ -86,6 +86,13 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
 - `lockstep on|off`, `step <n>` (lockstep only; replies after the ticks ran and were drawn),
   `wait_ticks <n> [timeout_ms]`, `wait_frames <n>`.
 - `quit`, `crash yes-really [segv]` (to test crash tooling).
+- `rail_capture <x> <y> <w> <h>` – what the copy tool of the rail toolbar takes from an area for the local company:
+  size, pieces (`items`) and the text form of the blueprint. `rail_clipboard [text]` – the text that export and
+  import of the blueprint library use as the clipboard of the system (under automation the real clipboard is not
+  touched); without text it is read. `rail_blueprints_reload` – read the file with the blueprints again. Watches:
+  `rail_blueprint.paste` (state and counters of the paste queue), `rail_blueprint.clipboard`,
+  `rail_blueprint.library`, `rail_blueprint.presets`, `rail_blueprint.game_key` and `rail_blueprint.message`;
+  `utils/debug_harness/rail_blueprint.py` has helpers for all of them.
 - `old_cargo_filter_packet <0|1>` â€“ send and expect the cargo filter of vehicle lists in commands as the single byte of
   older builds, which is what builds with the version name `sjgrpp-0.73.5` do. Set it on the server and every client.
 - `update_offer <file> <version> <build> <build_time> <platform>` â€“ do what the game does with the list of releases

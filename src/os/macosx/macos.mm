@@ -124,6 +124,21 @@ std::optional<std::string> GetClipboardContents()
 	return [ string UTF8String ];
 }
 
+/**
+ * Put a text in the clipboard of the system (COCOA).
+ * @param text The text, in UTF-8.
+ * @return Whether the clipboard has the text now.
+ */
+bool SetClipboardContents(std::string_view text)
+{
+	NSString *string = [ [ [ NSString alloc ] initWithBytes:text.data() length:text.size() encoding:NSUTF8StringEncoding ] autorelease ];
+	if (string == nil) return false;
+
+	NSPasteboard *pb = [ NSPasteboard generalPasteboard ];
+	[ pb clearContents ];
+	return [ pb setString:string forType:NSPasteboardTypeString ];
+}
+
 /** Set the application's bundle directory.
  *
  * This is needed since OS X application bundles do not have a

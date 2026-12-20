@@ -40,6 +40,8 @@
 #include "zoom_func.h"
 #include "rail_cmd.h"
 #include "rail_gui.h"
+#include "rail_blueprint_func.h"
+#include "error.h"
 #include "tracerestrict.h"
 #include "programmable_signals.h"
 #include "newgrf_newsignals.h"
@@ -76,6 +78,8 @@ extern TileIndex _rail_track_endtile; // rail_cmd.cpp
 
 static const int HOTKEY_POLYRAIL     = 0x1000;
 static const int HOTKEY_NEW_POLYRAIL = 0x1001;
+static const int HOTKEY_BLUEPRINT_ROTATE_CW  = 0x1002;
+static const int HOTKEY_BLUEPRINT_ROTATE_CCW = 0x1003;
 
 struct WaypointPickerSelection {
 	StationClassID sel_class; ///< Selected station class.
@@ -569,7 +573,7 @@ struct BuildRailToolbarWindow : Window {
 	static inline const std::initializer_list<WidgetID> can_build_widgets = {
 		WID_RAT_BUILD_NS, WID_RAT_BUILD_X, WID_RAT_BUILD_EW, WID_RAT_BUILD_Y, WID_RAT_AUTORAIL,
 		WID_RAT_BUILD_DEPOT, WID_RAT_BUILD_WAYPOINT, WID_RAT_BUILD_STATION, WID_RAT_BUILD_SIGNALS,
-		WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_CONVERT_RAIL,
+		WID_RAT_BUILD_BRIDGE, WID_RAT_BUILD_TUNNEL, WID_RAT_CONVERT_RAIL, WID_RAT_PASTE,
 	};
 
 	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
@@ -599,9 +603,12 @@ struct BuildRailToolbarWindow : Window {
 			this->ReInit();
 		}
 
+		if (this->IsWidgetLowered(WID_RAT_PASTE)) this->SetPasteSelectionSize();
+
 		bool can_build = CanBuildVehicleInfrastructure(VehicleType::Train);
 		for (const WidgetID widget : can_build_widgets) this->SetWidgetDisabledState(widget, !can_build);
 		if (!can_build) {
+			CloseWindowById(WindowClass::RailPaste, 0);
 			CloseWindowById(WindowClass::BuildSignal, TransportType::Rail);
 			CloseWindowById(WindowClass::BuildStation, TransportType::Rail);
 			CloseWindowById(WindowClass::BuildDepot, TransportType::Rail);
@@ -702,6 +709,17 @@ struct BuildRailToolbarWindow : Window {
 			Dimension d = GetSpriteSize(SPR_BLOT);
 			DrawSprite(SPR_BLOT, PALETTE_TO_GREY, (r.left + r.right - d.width) / 2, (r.top + r.bottom - d.height) / 2);
 		}
+		if (widget == WID_RAT_COPY || widget == WID_RAT_PASTE || widget == WID_RAT_BLUEPRINTS) {
+			/* The base graphics have no pictures for these, so they are drawn. */
+			DrawRailBlueprintIcon(widget - WID_RAT_COPY, r, this->IsWidgetDisabled(widget));
+		}
+	}
+
+	/** Make the tile selection of the paste tool as large as what it builds. */
+	void SetPasteSelectionSize()
+	{
+		const RailBlueprint &bp = GetRailClipboard();
+		SetTileSelectSize(std::max<int>(bp.width, 1), std::max<int>(bp.height, 1));
 	}
 
 	/**
@@ -729,6 +747,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return SPR_CURSOR_BRIDGE;
 			case WID_RAT_BUILD_TUNNEL: return GetRailTypeInfo(_cur_railtype)->cursor.tunnel;
 			case WID_RAT_CONVERT_RAIL: return GetRailTypeInfo(_cur_railtype)->cursor.convert;
+			case WID_RAT_COPY: return SPR_CURSOR_CLONE_TRAIN;
+			case WID_RAT_PASTE: return GetRailTypeInfo(_cur_railtype)->cursor.autorail;
 			default: NOT_REACHED();
 		}
 	}
@@ -754,6 +774,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return HT_RECT;
 			case WID_RAT_BUILD_TUNNEL: return HT_SPECIAL | HT_TUNNEL;
 			case WID_RAT_CONVERT_RAIL: return _ctrl_pressed ? HT_RAIL : HT_RECT | HT_DIAGONAL;
+			case WID_RAT_COPY: return HT_RECT;
+			case WID_RAT_PASTE: return HT_RECT;
 			default: NOT_REACHED();
 		}
 	}
@@ -768,6 +790,18 @@ struct BuildRailToolbarWindow : Window {
 		if (widget == WID_RAT_REMOVE) {
 			BuildRailClick_Remove(this);
 			if (_ctrl_pressed) RailToolbar_CtrlChanged(this);
+			return;
+		}
+
+		if (widget == WID_RAT_BLUEPRINTS) {
+			ShowRailBlueprintLibrary();
+			return;
+		}
+
+		if (widget == WID_RAT_PASTE && GetRailClipboard().IsEmpty() && !this->IsWidgetLowered(WID_RAT_PASTE)) {
+			/* Nothing to build: the library is where a blueprint comes from, other than from the copy tool. */
+			ShowRailBlueprintMessage(GetEncodedString(STR_RAIL_PASTE_ERROR_CLIPBOARD_EMPTY), {}, WarningLevel::Info);
+			ShowRailBlueprintLibrary();
 			return;
 		}
 
@@ -844,6 +878,14 @@ struct BuildRailToolbarWindow : Window {
 				if (started && _ctrl_pressed) _thd.square_palette = SPR_ZONING_INNER_HIGHLIGHT_GREEN;
 				break;
 			}
+
+			case WID_RAT_PASTE:
+				if (started) {
+					this->SetPasteSelectionSize();
+					SetRailPastePreview(true);
+					ShowRailPasteWindow(this);
+				}
+				break;
 		}
 	}
 
@@ -852,7 +894,17 @@ struct BuildRailToolbarWindow : Window {
 		if (IsSpecialHotkey(hotkey)) return this->ChangeRailTypeOnHotkey(hotkey);
 		MarkTileDirtyByTile(TileVirtXY(_thd.pos.x, _thd.pos.y)); // redraw tile selection
 
+		/* There is nothing to remove with the paste tool, so its key turns what is pasted. */
+		if (hotkey == WID_RAT_REMOVE && this->IsWidgetLowered(WID_RAT_PASTE)) hotkey = HOTKEY_BLUEPRINT_ROTATE_CW;
+
 		switch (hotkey) {
+			case HOTKEY_BLUEPRINT_ROTATE_CW:
+			case HOTKEY_BLUEPRINT_ROTATE_CCW:
+				if (GetRailClipboard().IsEmpty()) return EventState::NotHandled;
+				RotateRailClipboard(hotkey == HOTKEY_BLUEPRINT_ROTATE_CW ? 1 : -1);
+				SndClickBeep();
+				return EventState::Handled;
+
 			case HOTKEY_POLYRAIL:
 			case HOTKEY_NEW_POLYRAIL:
 				if (!_settings_client.gui.show_rail_polyline_tool) return EventState::Handled;
@@ -944,8 +996,34 @@ struct BuildRailToolbarWindow : Window {
 				}
 				break;
 
+			case WID_RAT_COPY:
+				VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_COPY_RAIL);
+				break;
+
+			case WID_RAT_PASTE:
+				if (!StartRailPaste(tile)) ShowRailBlueprintMessage(GetEncodedString(STR_RAIL_PASTE_ERROR_CAN_T_PASTE), {}, WarningLevel::Info);
+				break;
+
 			default: NOT_REACHED();
 		}
+	}
+
+	/** The copy tool was dragged over an area: take its railway and go on with the paste tool. */
+	void CopyRailArea(TileIndex start_tile, TileIndex end_tile)
+	{
+		const TileArea area(start_tile, end_tile);
+		if (area.w > RAIL_BLUEPRINT_MAX_SIZE || area.h > RAIL_BLUEPRINT_MAX_SIZE) {
+			ShowRailBlueprintMessage(GetEncodedString(STR_RAIL_COPY_ERROR_CAN_T_COPY), GetEncodedString(STR_RAIL_COPY_ERROR_TOO_LARGE, RAIL_BLUEPRINT_MAX_SIZE), WarningLevel::Info);
+			return;
+		}
+		RailBlueprint bp = CaptureRailBlueprint(area, _local_company);
+		if (bp.IsEmpty()) {
+			ShowRailBlueprintMessage(GetEncodedString(STR_RAIL_COPY_ERROR_CAN_T_COPY), GetEncodedString(STR_RAIL_COPY_ERROR_NOTHING), WarningLevel::Info);
+			return;
+		}
+		SetRailClipboard(std::move(bp));
+		if (_settings_client.sound.confirm) SndPlayFx(SND_15_BEEP);
+		if (!this->IsWidgetDisabled(WID_RAT_PASTE)) this->OnClick(Point{}, WID_RAT_PASTE, 1);
 	}
 
 	void OnPlaceDrag(ViewportPlaceMethod select_method, [[maybe_unused]] ViewportDragDropSelectionProcess select_proc, [[maybe_unused]] Point pt) override
@@ -981,6 +1059,10 @@ struct BuildRailToolbarWindow : Window {
 
 				case DDSP_DEMOLISH_AREA:
 					GUIPlaceProcDragXY(select_proc, start_tile, end_tile);
+					break;
+
+				case DDSP_COPY_RAIL:
+					this->CopyRailArea(start_tile, end_tile);
 					break;
 
 				case DDSP_CONVERT_RAIL:
@@ -1044,6 +1126,8 @@ struct BuildRailToolbarWindow : Window {
 		CloseWindowById(WindowClass::BuildWaypoint, TransportType::Rail);
 		CloseWindowById(WindowClass::JoinStation, 0);
 		CloseWindowByClass(WindowClass::BuildBridge);
+		CloseWindowById(WindowClass::RailPaste, 0);
+		SetRailPastePreview(false);
 	}
 
 	void OnPlacePresize([[maybe_unused]] Point pt, TileIndex tile) override
@@ -1121,6 +1205,11 @@ struct BuildRailToolbarWindow : Window {
 		Hotkey('R', "remove", WID_RAT_REMOVE),
 		Hotkey('C', "convert", WID_RAT_CONVERT_RAIL),
 		Hotkey(WKC_CTRL | 'C', "convert_track", WID_RAT_CONVERT_RAIL_TRACK),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'C', "blueprint_copy", WID_RAT_COPY),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'V', "blueprint_paste", WID_RAT_PASTE),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'B', "blueprint_library", WID_RAT_BLUEPRINTS),
+		Hotkey(WKC_CTRL | 'R', "blueprint_rotate_clockwise", HOTKEY_BLUEPRINT_ROTATE_CW),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'R', "blueprint_rotate_anticlockwise", HOTKEY_BLUEPRINT_ROTATE_CCW),
 		Hotkey(WKC_L_BRACKET, "prev_railtype", to_underlying(SpecialListHotkeys::PreviousItem)),
 		Hotkey(WKC_R_BRACKET, "next_railtype", to_underlying(SpecialListHotkeys::NextItem)),
 		Hotkey(WKC_L_BRACKET | WKC_CTRL, "first_railtype", to_underlying(SpecialListHotkeys::FirstItem)),
@@ -1170,6 +1259,15 @@ static constexpr std::initializer_list<NWidgetPart> _nested_build_rail_widgets =
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_RAT_CONVERT_RAIL),
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_CONVERT_RAIL, STR_NULL),
+
+		NWidget(WWT_PANEL, Colours::DarkGreen), SetToolbarSpacerMinimalSize(), EndContainer(),
+
+		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_RAT_COPY),
+						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_EMPTY, STR_RAIL_TOOLBAR_TOOLTIP_COPY),
+		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_RAT_PASTE),
+						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_EMPTY, STR_RAIL_TOOLBAR_TOOLTIP_PASTE),
+		NWidget(WWT_PUSHIMGBTN, Colours::DarkGreen, WID_RAT_BLUEPRINTS),
+						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_EMPTY, STR_RAIL_TOOLBAR_TOOLTIP_BLUEPRINTS),
 	EndContainer(),
 };
 
@@ -1181,6 +1279,38 @@ static WindowDesc _build_rail_desc(__FILE__, __LINE__,
 	&BuildRailToolbarWindow::hotkeys
 );
 
+
+/** The rail type of the rail toolbar, which is what is built with when a blueprint asks for one this game lacks. */
+RailType GetRailToolbarRailType()
+{
+	return _cur_railtype;
+}
+
+/**
+ * Start the paste tool of the rail toolbar, opening the toolbar if needed.
+ * @return Whether the tool is active now.
+ */
+bool StartRailPasteTool()
+{
+	extern RailType _last_built_railtype;
+	Window *w = ShowBuildRailToolbar(_last_built_railtype);
+	if (w == nullptr || w->IsWidgetDisabled(WID_RAT_PASTE)) return false;
+	if (!w->IsWidgetLowered(WID_RAT_PASTE)) w->OnClick(Point{}, WID_RAT_PASTE, 1);
+	return w->IsWidgetLowered(WID_RAT_PASTE);
+}
+
+/**
+ * Start the copy tool of the rail toolbar, opening the toolbar if needed.
+ * @return Whether the tool is active now.
+ */
+bool StartRailCopyTool()
+{
+	extern RailType _last_built_railtype;
+	Window *w = ShowBuildRailToolbar(_last_built_railtype);
+	if (w == nullptr) return false;
+	if (!w->IsWidgetLowered(WID_RAT_COPY)) w->OnClick(Point{}, WID_RAT_COPY, 1);
+	return w->IsWidgetLowered(WID_RAT_COPY);
+}
 
 /**
  * Open the build rail toolbar window for a specific rail type.

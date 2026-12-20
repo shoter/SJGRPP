@@ -49,6 +49,8 @@
 #include <mutex>
 #include <optional>
 
+#include "rail_blueprint_func.h"
+#include "rail_blueprint_store.h"
 #include "safeguards.h"
 
 using json = nlohmann::json;
@@ -490,6 +492,9 @@ static const char HELP_TEXT[] =
 	"ping | help | info | quit | crash yes-really [segv]  (deliberate crash, to test crash tooling)\n"
 	"fail_saves <count>                the next <count> savegame files fail to write and close as on a full disk (0: none)\n"
 	"update_offer <file> <version> <build> <build_time> <platform>   offer the update in a releases list (GitHub API JSON) to this build\n"
+	"rail_clipboard [text]             text that export and import of rail blueprints use as the clipboard of the system; without text: read it\n"
+	"rail_capture <x> <y> <w> <h>      what the rail copy tool takes from an area, for the local company: size, pieces and the text form\n"
+	"rail_blueprints_reload            read the file with the rail blueprints again\n"
 	"updater_args <arguments>          add arguments to the command line of the updater program (tests: --quiet --base-url <url>)\n"
 	"old_cargo_filter_packet <0|1>     send and expect vehicle list cargo filters in commands as the single byte of older builds\n"
 	"console <command line>            run a console command, returns its output lines\n"
@@ -544,6 +549,40 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 		int64_t count = ParseInt(Arg(args, 1, "count"), "count");
 		if (count < 0 || count > UINT16_MAX) throw BridgeError{ "count out of range" };
 		SlDebugFailNextSaves(static_cast<uint>(count));
+		return "ok";
+	}
+
+	if (cmd == "rail_clipboard") {
+		/* Under automation the blueprint library does not touch the clipboard of the system, see SetSystemClipboardText(). */
+		if (args.size() > 1) {
+			SetTestClipboardText(args[1]);
+			return "ok";
+		}
+		return GetSystemClipboardText().value_or(std::string{});
+	}
+
+	if (cmd == "rail_capture") {
+		/* What the copy tool takes from an area for the local company. */
+		if (_game_mode != GameMode::Normal || !Company::IsValidID(_local_company)) throw BridgeError{ "no company to copy for" };
+		const uint x = ParseInt(Arg(args, 1, "x"), "x");
+		const uint y = ParseInt(Arg(args, 2, "y"), "y");
+		const uint w = ParseInt(Arg(args, 3, "w"), "w");
+		const uint h = ParseInt(Arg(args, 4, "h"), "h");
+		if (w == 0 || h == 0 || x + w > Map::SizeX() || y + h > Map::SizeY()) throw BridgeError{ "area outside map" };
+		const RailBlueprint bp = CaptureRailBlueprint(TileArea(TileXY(x, y), w, h), _local_company);
+		json items = json::array();
+		for (const RailBlueprintItem &item : bp.items) {
+			items.push_back({ { "type", to_underlying(item.type) }, { "x", item.x }, { "y", item.y }, { "dir", item.dir }, { "length", item.length },
+					{ "railtype", item.railtype }, { "sig_type", item.sig_type }, { "sig_variant", item.sig_variant }, { "sig_dirs", item.sig_dirs },
+					{ "bridge_type", item.bridge_type } });
+		}
+		return json{ { "w", bp.width }, { "h", bp.height }, { "pieces", bp.CountPieces() }, { "items", items },
+				{ "text", bp.IsEmpty() ? std::string{} : EncodeRailBlueprint(bp) } };
+	}
+
+	if (cmd == "rail_blueprints_reload") {
+		RailBlueprintStore::Instance().Reload();
+		InvalidateWindowClassesData(WindowClass::RailBlueprints);
 		return "ok";
 	}
 

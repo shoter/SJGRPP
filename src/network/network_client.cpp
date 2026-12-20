@@ -43,6 +43,7 @@
 #include "../session_stats.h"
 #include "../settings_func.h"
 #include "../openttd.h"
+#include "../rail_blueprint_func.h"
 #include "../3rdparty/monocypher/monocypher.h"
 
 #include <tuple>
@@ -1681,6 +1682,10 @@ void NetworkClientSendSettingsPassword(std::string_view password)
  */
 void NetworkClientRequestMove(CompanyID company_id, std::string_view pass)
 {
+	/* The server moves the client when it gets the request. A command that is sent after it and still names the
+	 * company the client is leaving is 'a command for the wrong company', for which the server drops the client:
+	 * the queue that pastes railways must not send any more. */
+	AbortRailPaste();
 	MyClient::SendMove(company_id, pass);
 }
 
