@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <ctime>
+#include <random>
 
 static constexpr uint32_t RAIL = 0x5241494C; // 'RAIL'
 static constexpr uint32_t ELRL = 0x454C524C; // 'ELRL'
@@ -732,8 +732,10 @@ struct TempPresetFile {
 
 	TempPresetFile()
 	{
+		/* The tests may run at the same time, each in its own process: a counter or the time is not enough. */
 		static int counter = 0;
-		this->path = std::filesystem::temp_directory_path() / fmt::format("sjgrpp_rail_blueprints_test_{}_{}.txt", static_cast<uint64_t>(time(nullptr)), counter++);
+		std::random_device random;
+		this->path = std::filesystem::temp_directory_path() / fmt::format("sjgrpp_rail_blueprints_test_{:08x}{:08x}_{}.txt", random(), random(), counter++);
 		std::error_code ec;
 		std::filesystem::remove(this->path, ec);
 	}
