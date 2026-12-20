@@ -12,6 +12,7 @@
 #include "error.h"
 #include "gui.h"
 #include "command_func.h"
+#include "rail_clipboard.h"
 #include "command_settings_type.h"
 #include "command_table.h"
 #include "network/network_type.h"
@@ -486,6 +487,9 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		extern void ExecuteCommandCallback(CommandCallback callback, CallbackParameter callback_param, const CommandCost &result, Commands cmd, TileIndex tile, const CommandPayloadBase &payload);
 		ExecuteCommandCallback(callback, callback_param, res, cmd, tile, *use_payload);
 	}
+
+	/* A paste of railways waits for the result of each of its commands before it sends more. */
+	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) RailPasteCommandExecuted(cmd, tile, res.Succeeded());
 
 	return res.Succeeded();
 }

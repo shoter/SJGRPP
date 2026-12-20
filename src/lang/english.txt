@@ -2902,6 +2902,43 @@ STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_BRIDGE                  :{BLACK}Build ra
 STR_RAIL_TOOLBAR_TOOLTIP_BUILD_RAILROAD_TUNNEL                  :{BLACK}Build railway tunnel. Also press Shift to show cost estimate only
 STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR                :{BLACK}Toggle build/remove for railway track, signals, waypoints and stations. Ctrl+Click to also remove the rail of waypoints and stations
 STR_RAIL_TOOLBAR_TOOLTIP_CONVERT_RAIL                           :{BLACK}Convert/Upgrade the type of rail. Also press Shift to show cost estimate only
+STR_RAIL_TOOLBAR_COPY                                           :{BLACK}Copy
+STR_RAIL_TOOLBAR_PASTE                                          :{BLACK}Paste
+STR_RAIL_TOOLBAR_CLIPBOARD                                      :{BLACK}Presets
+STR_RAIL_TOOLBAR_TOOLTIP_COPY                                   :{BLACK}Copy railways: drag over an area of land to copy your track, signals, depots, bridges and tunnels in it
+STR_RAIL_TOOLBAR_TOOLTIP_PASTE                                  :{BLACK}Paste the copied railways: click where the outlined area should go. Nothing is terraformed or removed; what does not fit is left out
+STR_RAIL_TOOLBAR_TOOLTIP_CLIPBOARD                              :{BLACK}Open the railway clipboard: its presets and the progress of a paste
+
+# Railway clipboard window
+STR_RAIL_CLIPBOARD_CAPTION                                      :{WHITE}Railway clipboard
+STR_RAIL_CLIPBOARD_EMPTY                                        :{BLACK}Clipboard: empty
+STR_RAIL_CLIPBOARD_CONTENT                                      :{BLACK}Clipboard: {NUM} x {NUM} tiles, {NUM} piece{P "" s}
+STR_RAIL_CLIPBOARD_SCOPE_GLOBAL                                 :{BLACK}All games
+STR_RAIL_CLIPBOARD_SCOPE_GLOBAL_TOOLTIP                         :{BLACK}Show the presets which are available in every game
+STR_RAIL_CLIPBOARD_SCOPE_GAME                                   :{BLACK}This game
+STR_RAIL_CLIPBOARD_SCOPE_GAME_TOOLTIP                           :{BLACK}Show the presets which are only available in this game: this savegame, or this server
+STR_RAIL_CLIPBOARD_LIST_TOOLTIP                                 :{BLACK}Presets - click on a preset to select it, double-click to load it into the clipboard
+STR_RAIL_CLIPBOARD_PRESET                                       :{RAW_STRING} ({NUM} x {NUM}, {NUM} piece{P "" s})
+STR_RAIL_CLIPBOARD_SAVE                                         :{BLACK}Save
+STR_RAIL_CLIPBOARD_SAVE_TOOLTIP                                 :{BLACK}Save the clipboard as a preset in the shown list. A preset of the same name is replaced
+STR_RAIL_CLIPBOARD_LOAD                                         :{BLACK}Load
+STR_RAIL_CLIPBOARD_LOAD_TOOLTIP                                 :{BLACK}Put the selected preset into the clipboard, ready to paste
+STR_RAIL_CLIPBOARD_DELETE                                       :{BLACK}Delete
+STR_RAIL_CLIPBOARD_DELETE_TOOLTIP                               :{BLACK}Delete the selected preset
+STR_RAIL_CLIPBOARD_SAVE_QUERY_CAPTION                           :{WHITE}Name of the preset
+STR_RAIL_CLIPBOARD_PASTE_IDLE                                   :{BLACK}No paste in progress
+STR_RAIL_CLIPBOARD_PASTE_ACTIVE                                 :{BLACK}Pasting: {NUM} of {NUM} built, {NUM} failed
+STR_RAIL_CLIPBOARD_PASTE_LAST                                   :{BLACK}Last paste: {NUM} of {NUM} built, {NUM} failed
+STR_RAIL_CLIPBOARD_PASTE_CANCEL                                 :{BLACK}Cancel paste
+STR_RAIL_CLIPBOARD_PASTE_CANCEL_TOOLTIP                         :{BLACK}Stop building the paste. What was built already stays
+STR_RAIL_PASTE_RESULT                                           :Railways pasted: {NUM} of {NUM} piece{P "" s} built
+STR_RAIL_PASTE_RESULT_FAILED                                    :... {NUM} piece{P "" s} could not be built here
+STR_RAIL_PASTE_RESULT_CANCELLED                                 :... {NUM} could not be built here, {NUM} cancelled
+STR_ERROR_RAIL_PASTE_CAN_T_PASTE                                :Can't paste railways...
+STR_ERROR_RAIL_PASTE_IN_PROGRESS                                :... the previous paste is still being built
+STR_ERROR_RAIL_COPY_CAN_T_COPY                                  :Can't copy railways...
+STR_ERROR_RAIL_COPY_NOTHING_HERE                                :... there are no railways of your company in this area
+STR_ERROR_RAIL_PRESET_CAN_T_SAVE                                :Can't write the file with the railway presets
 
 STR_RAIL_NAME_RAILROAD                                          :Railway
 STR_RAIL_NAME_ELRAIL                                            :Electrified railway

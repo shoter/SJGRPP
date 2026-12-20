@@ -65,6 +65,7 @@
 #include "engine_override.h"
 #include "core/random_func.hpp"
 #include "rail_gui.h"
+#include "rail_clipboard.h"
 #include "road_gui.h"
 #include "core/backup_type.hpp"
 #include "hotkeys.h"
@@ -1866,6 +1867,7 @@ void GameLoop()
 		StateGameLoop();
 	}
 	ExecuteCommandQueue();
+	RailPasteGameLoop();
 
 	if (_pause_mode.None() && _display_opt.Test(DisplayOption::FullAnimation)) {
 		extern std::mutex _cur_palette_mutex;

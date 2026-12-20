@@ -40,6 +40,8 @@
 #include "zoom_func.h"
 #include "rail_cmd.h"
 #include "rail_gui.h"
+#include "rail_clipboard.h"
+#include "error.h"
 #include "tracerestrict.h"
 #include "programmable_signals.h"
 #include "newgrf_newsignals.h"
@@ -601,6 +603,12 @@ struct BuildRailToolbarWindow : Window {
 
 		bool can_build = CanBuildVehicleInfrastructure(VehicleType::Train);
 		for (const WidgetID widget : can_build_widgets) this->SetWidgetDisabledState(widget, !can_build);
+
+		/* Nothing to paste without a copy. With the paste tool open, the outline follows the clipboard. */
+		if (_rail_clipboard.Empty() && this->IsWidgetLowered(WID_RAT_PASTE)) ResetObjectToPlace();
+		this->SetWidgetDisabledState(WID_RAT_PASTE, _rail_clipboard.Empty());
+		if (this->IsWidgetLowered(WID_RAT_PASTE)) SetTileSelectSize(_rail_clipboard.width, _rail_clipboard.height);
+
 		if (!can_build) {
 			CloseWindowById(WindowClass::BuildSignal, TransportType::Rail);
 			CloseWindowById(WindowClass::BuildStation, TransportType::Rail);
@@ -729,6 +737,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return SPR_CURSOR_BRIDGE;
 			case WID_RAT_BUILD_TUNNEL: return GetRailTypeInfo(_cur_railtype)->cursor.tunnel;
 			case WID_RAT_CONVERT_RAIL: return GetRailTypeInfo(_cur_railtype)->cursor.convert;
+			case WID_RAT_COPY: return SPR_CURSOR_QUERY;
+			case WID_RAT_PASTE: return SPR_CURSOR_MOUSE;
 			default: NOT_REACHED();
 		}
 	}
@@ -754,6 +764,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return HT_RECT;
 			case WID_RAT_BUILD_TUNNEL: return HT_SPECIAL | HT_TUNNEL;
 			case WID_RAT_CONVERT_RAIL: return _ctrl_pressed ? HT_RAIL : HT_RECT | HT_DIAGONAL;
+			case WID_RAT_COPY: return HT_RECT;
+			case WID_RAT_PASTE: return HT_RECT;
 			default: NOT_REACHED();
 		}
 	}
@@ -768,6 +780,11 @@ struct BuildRailToolbarWindow : Window {
 		if (widget == WID_RAT_REMOVE) {
 			BuildRailClick_Remove(this);
 			if (_ctrl_pressed) RailToolbar_CtrlChanged(this);
+			return;
+		}
+
+		if (widget == WID_RAT_CLIPBOARD) {
+			ShowRailClipboardWindow();
 			return;
 		}
 
@@ -844,6 +861,11 @@ struct BuildRailToolbarWindow : Window {
 				if (started && _ctrl_pressed) _thd.square_palette = SPR_ZONING_INNER_HIGHLIGHT_GREEN;
 				break;
 			}
+
+			case WID_RAT_PASTE:
+				/* The outline of the copied area shows where the paste goes. */
+				if (started) SetTileSelectSize(_rail_clipboard.width, _rail_clipboard.height);
+				break;
 		}
 	}
 
@@ -944,6 +966,14 @@ struct BuildRailToolbarWindow : Window {
 				}
 				break;
 
+			case WID_RAT_COPY:
+				VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_COPY_RAIL);
+				break;
+
+			case WID_RAT_PASTE:
+				if (StartRailPaste(tile) && !_settings_client.gui.persistent_buildingtools) ResetObjectToPlace();
+				break;
+
 			default: NOT_REACHED();
 		}
 	}
@@ -990,6 +1020,17 @@ struct BuildRailToolbarWindow : Window {
 				case DDSP_CONVERT_RAIL_TRACK: {
 					Track track = (Track)(_thd.drawstyle & HT_DIR_MASK); // 0..5
 					Command<Commands::ConvertRailTrack>::Post(STR_ERROR_CAN_T_CONVERT_RAIL, CommandCallback::PlaySound_CONSTRUCTION_RAIL, end_tile, (_thd.drawstyle & HT_RAIL) ? end_tile : start_tile, track, _cur_railtype);
+					break;
+				}
+
+				case DDSP_COPY_RAIL: {
+					RailClipboard clipboard = CopyRailArea(start_tile, end_tile, _local_company);
+					if (clipboard.Empty()) {
+						ShowErrorMessage(GetEncodedString(STR_ERROR_RAIL_COPY_CAN_T_COPY), GetEncodedString(STR_ERROR_RAIL_COPY_NOTHING_HERE), WarningLevel::Info);
+						break;
+					}
+					SetRailClipboard(std::move(clipboard));
+					if (!_settings_client.gui.persistent_buildingtools) ResetObjectToPlace();
 					break;
 				}
 
@@ -1121,6 +1162,9 @@ struct BuildRailToolbarWindow : Window {
 		Hotkey('R', "remove", WID_RAT_REMOVE),
 		Hotkey('C', "convert", WID_RAT_CONVERT_RAIL),
 		Hotkey(WKC_CTRL | 'C', "convert_track", WID_RAT_CONVERT_RAIL_TRACK),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'C', "copy", WID_RAT_COPY),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'V', "paste", WID_RAT_PASTE),
+		Hotkey(WKC_CTRL | WKC_SHIFT | 'P', "clipboard", WID_RAT_CLIPBOARD),
 		Hotkey(WKC_L_BRACKET, "prev_railtype", to_underlying(SpecialListHotkeys::PreviousItem)),
 		Hotkey(WKC_R_BRACKET, "next_railtype", to_underlying(SpecialListHotkeys::NextItem)),
 		Hotkey(WKC_L_BRACKET | WKC_CTRL, "first_railtype", to_underlying(SpecialListHotkeys::FirstItem)),
@@ -1170,6 +1214,15 @@ static constexpr std::initializer_list<NWidgetPart> _nested_build_rail_widgets =
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_RAT_CONVERT_RAIL),
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_CONVERT_RAIL, STR_NULL),
+
+		NWidget(WWT_PANEL, Colours::DarkGreen), SetToolbarSpacerMinimalSize(), EndContainer(),
+
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_RAT_COPY),
+						SetFill(0, 1), SetStringTip(STR_RAIL_TOOLBAR_COPY, STR_RAIL_TOOLBAR_TOOLTIP_COPY),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_RAT_PASTE),
+						SetFill(0, 1), SetStringTip(STR_RAIL_TOOLBAR_PASTE, STR_RAIL_TOOLBAR_TOOLTIP_PASTE),
+		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_RAT_CLIPBOARD),
+						SetFill(0, 1), SetStringTip(STR_RAIL_TOOLBAR_CLIPBOARD, STR_RAIL_TOOLBAR_TOOLTIP_CLIPBOARD),
 	EndContainer(),
 };
 

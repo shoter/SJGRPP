@@ -458,6 +458,9 @@ add_files(
     querystring_gui.h
     rail.cpp
     rail.h
+    rail_clipboard.cpp
+    rail_clipboard.h
+    rail_clipboard_gui.cpp
     rail_cmd.cpp
     rail_cmd.h
     rail_gui.cpp

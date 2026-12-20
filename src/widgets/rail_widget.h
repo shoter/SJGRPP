@@ -31,6 +31,24 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_REMOVE,         ///< Bulldozer to remove rail.
 	WID_RAT_CONVERT_RAIL,   ///< Convert other rail to this type.
 	WID_RAT_CONVERT_RAIL_TRACK, ///< Convert other rail to this type (track).
+	WID_RAT_COPY,           ///< Copy the railways of an area.
+	WID_RAT_PASTE,          ///< Paste the copied railways.
+	WID_RAT_CLIPBOARD,      ///< Open the railway clipboard window with the presets.
+};
+
+/** Widgets of the #RailClipboardWindow class. */
+enum RailClipboardWidgets : WidgetID {
+	WID_RCB_CAPTION,        ///< Caption of the window.
+	WID_RCB_CLIPBOARD,      ///< What is in the clipboard.
+	WID_RCB_SCOPE_GLOBAL,   ///< Show the presets of all games.
+	WID_RCB_SCOPE_GAME,     ///< Show the presets of this game.
+	WID_RCB_LIST,           ///< List of presets.
+	WID_RCB_SCROLLBAR,      ///< Scrollbar of the list.
+	WID_RCB_SAVE,           ///< Save the clipboard as a preset.
+	WID_RCB_LOAD,           ///< Load the selected preset into the clipboard.
+	WID_RCB_DELETE,         ///< Delete the selected preset.
+	WID_RCB_PASTE_STATUS,   ///< Progress of the paste.
+	WID_RCB_PASTE_CANCEL,   ///< Cancel the paste.
 };
 
 /** Widgets of the #BuildRailStationWindow class. */

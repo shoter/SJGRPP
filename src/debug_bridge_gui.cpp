@@ -24,6 +24,8 @@
 #include "station_func.h"
 #include "industry.h"
 #include "industry_chain_links.h"
+#include "rail_clipboard.h"
+#include "rail_gui.h"
 #include "timetable.h"
 #include "town.h"
 #include "used_vehicle.h"
@@ -135,6 +137,8 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "town", [](int64_t arg) { const Town *t = NthItem<Town>(arg); if (t == nullptr) return false; ShowTownViewWindow(t->index); return true; } },
 		{ "industry", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryViewWindow(i->index); return true; } },
 		{ "industry_nearby_chain", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryChainLinksWindow(i->index); return true; } },
+		{ "rail_toolbar", [](int64_t arg) { return ShowBuildRailToolbar(static_cast<RailType>(std::clamp<int64_t>(arg, 0, RAILTYPE_END - 1))) != nullptr; } },
+		{ "rail_clipboard", plain(ShowRailClipboardWindow) },
 		{ "vehicle", vehicle(ShowVehicleViewWindow) },
 		{ "orders", vehicle(ShowOrdersWindow) },
 		{ "timetable", vehicle(ShowTimetableWindow) },

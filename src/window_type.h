@@ -904,6 +904,12 @@ enum class WindowClass : uint16_t {
 	 */
 	GrowthGraph,
 
+	/**
+	 * Railway clipboard and its presets; %Window numbers:
+	 *   - 0 = #RailClipboardWidgets
+	 */
+	RailClipboard,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };
