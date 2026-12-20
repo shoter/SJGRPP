@@ -244,10 +244,10 @@ class Bridge:
         """
         Do what the game does with the list of releases it downloads when the main menu opens (GitHub API JSON, here
         the given file), as if it were the given build: open the update window for the newest build of that version.
+        The path is made absolute, as the game runs in its own directory.
         Returns {"offered": False}, or {"offered": True, "tag", "package", "changes"} of the update that is offered.
         """
-        # The game runs in the directory of its instance, so a relative path would not be found.
-        return self.call("update_offer", str(Path(releases_file).resolve()), version, build, build_time, platform)
+        return self.call("update_offer", Path(releases_file).resolve(), version, build, build_time, platform)
 
     def updater_args(self, arguments: str = "") -> None:
         """Add arguments to the command line of the updater program (sjgrpp-updater.exe --quiet --base-url ...)."""
