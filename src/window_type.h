@@ -892,6 +892,12 @@ enum class WindowClass : uint16_t {
 	 */
 	UpdateAvailable,
 
+	/**
+	 * Nearby chain of an industry; %Window numbers:
+	 *   - #IndustryID = #IndustryChainLinksWidgets
+	 */
+	IndustryChainLinks,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

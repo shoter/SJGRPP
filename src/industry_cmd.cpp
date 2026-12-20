@@ -199,6 +199,7 @@ Industry::~Industry()
 	DeleteIndustryNews(this->index);
 	CloseWindowById(WindowClass::IndustryView, this->index);
 	CloseWindowById(WindowClass::IndustryProductionGraph, this->index);
+	CloseWindowById(WindowClass::IndustryChainLinks, this->index);
 	DeleteNewGRFInspectWindow(GrfSpecFeature::Industries, this->index.base());
 
 	Source src = Source::Make<SourceType::Industry>(this->index);
@@ -219,6 +220,7 @@ Industry::~Industry()
 void Industry::PostDestructor(size_t)
 {
 	InvalidateWindowData(WindowClass::IndustryDirectory, 0, IDIWD_FORCE_REBUILD);
+	InvalidateWindowClassesData(WindowClass::IndustryChainLinks);
 	SetWindowDirty(WindowClass::BuildIndustry, 0);
 }
 
@@ -2066,6 +2068,7 @@ static void DoCreateNewIndustry(Industry *i, TileIndex tile, IndustryType type, 
 		for (uint j = 0; j != 50; j++) PlantRandomFarmField(i);
 	}
 	InvalidateWindowData(WindowClass::IndustryDirectory, 0, IDIWD_FORCE_REBUILD);
+	InvalidateWindowClassesData(WindowClass::IndustryChainLinks);
 	SetWindowDirty(WindowClass::BuildIndustry, 0);
 
 	if (!_generating_world) PopulateStationsNearby(i);

@@ -276,6 +276,9 @@ add_files(
     house.h
     house_type.h
     industry.h
+    industry_chain_links.cpp
+    industry_chain_links.h
+    industry_chain_links_gui.cpp
     industry_cmd.cpp
     industry_cmd.h
     industry_gui.cpp

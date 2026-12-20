@@ -1,1 +1,1 @@
-The stations menu has a Neutral stations list for oil rigs, other industry stations and overseas stations.
+Industry windows have a Nearby Chain button listing suppliers and clients on the map, with lines to them.

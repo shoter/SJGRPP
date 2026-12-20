@@ -22,6 +22,8 @@
 #include "smallmap_gui.h"
 #include "station_base.h"
 #include "station_func.h"
+#include "industry.h"
+#include "industry_chain_links.h"
 #include "timetable.h"
 #include "town.h"
 #include "used_vehicle.h"
@@ -36,6 +38,7 @@
 #include "safeguards.h"
 
 void ShowDeparturesWindow(StationID station); // departures_gui.h is not self-contained
+void ShowIndustryViewWindow(IndustryID industry);
 
 namespace {
 
@@ -129,6 +132,8 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 			ShowVehicleListWindow(Company::IsValidID(st->owner) ? st->owner : CompanyArg(-1), VehicleType::Road, id);
 		}) },
 		{ "town", [](int64_t arg) { const Town *t = NthItem<Town>(arg); if (t == nullptr) return false; ShowTownViewWindow(t->index); return true; } },
+		{ "industry", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryViewWindow(i->index); return true; } },
+		{ "industry_nearby_chain", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryChainLinksWindow(i->index); return true; } },
 		{ "vehicle", vehicle(ShowVehicleViewWindow) },
 		{ "orders", vehicle(ShowOrdersWindow) },
 		{ "timetable", vehicle(ShowTimetableWindow) },
