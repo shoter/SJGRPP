@@ -127,6 +127,8 @@
 #	include <emscripten/html5.h>
 #endif
 
+#include "rail_plan.h"
+
 #include "safeguards.h"
 
 void CallLandscapeTick();
@@ -1866,6 +1868,7 @@ void GameLoop()
 		StateGameLoop();
 	}
 	ExecuteCommandQueue();
+	RailPlansOnGameLoop();
 
 	if (_pause_mode.None() && _display_opt.Test(DisplayOption::FullAnimation)) {
 		extern std::mutex _cur_palette_mutex;

@@ -487,6 +487,12 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		ExecuteCommandCallback(callback, callback_param, res, cmd, tile, *use_payload);
 	}
 
+	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) {
+		/* Construction plans of pasted railways follow the results of their commands, whatever their callback. */
+		extern void RailPlansOnCommandExecuted(Commands cmd, TileIndex tile, const CommandPayloadBase &payload, const CommandCost &res);
+		RailPlansOnCommandExecuted(cmd, tile, *use_payload, res);
+	}
+
 	return res.Succeeded();
 }
 

@@ -31,6 +31,35 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_REMOVE,         ///< Bulldozer to remove rail.
 	WID_RAT_CONVERT_RAIL,   ///< Convert other rail to this type.
 	WID_RAT_CONVERT_RAIL_TRACK, ///< Convert other rail to this type (track).
+	WID_RAT_COPY,           ///< Copy the railway in an area.
+	WID_RAT_PASTE,          ///< Paste the copied railway as a construction plan.
+	WID_RAT_RAIL_PLANS,     ///< Open the construction plans window.
+};
+
+/** Widgets of the construction plans window of pasted railways. */
+enum RailPlanWidgets : WidgetID {
+	WID_RPL_LIST,      ///< List of the plans.
+	WID_RPL_SCROLLBAR, ///< Scrollbar of the list.
+	WID_RPL_START,     ///< Start building the selected plan.
+	WID_RPL_PAUSE,     ///< Pause or resume the selected plan.
+	WID_RPL_RETRY,     ///< Try the failed pieces of the selected plan again.
+	WID_RPL_REMOVE,    ///< Remove the selected plan.
+	WID_RPL_GOTO,      ///< Scroll the main view to the selected plan.
+	WID_RPL_AREA,      ///< Build only the pieces of plans in an area dragged on the map.
+	WID_RPL_PRESETS,   ///< Open the presets window.
+	WID_RPL_RESERVE,   ///< Set the money the plans leave unspent.
+	WID_RPL_STATUS,    ///< Status line: commands waiting for the server.
+};
+
+/** Widgets of the presets window of the railway copy and paste tool. */
+enum RailPresetWidgets : WidgetID {
+	WID_RPR_CLIPBOARD,   ///< What is in the clipboard.
+	WID_RPR_LIST,        ///< List of the presets.
+	WID_RPR_SCROLLBAR,   ///< Scrollbar of the list.
+	WID_RPR_SAVE_GLOBAL, ///< Save the clipboard as a global preset.
+	WID_RPR_SAVE_GAME,   ///< Save the clipboard as a preset of this game.
+	WID_RPR_LOAD,        ///< Load the selected preset into the clipboard and start pasting it.
+	WID_RPR_DELETE,      ///< Delete the selected preset.
 };
 
 /** Widgets of the #BuildRailStationWindow class. */

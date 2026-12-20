@@ -460,10 +460,15 @@ add_files(
     rail.h
     rail_cmd.cpp
     rail_cmd.h
+    rail_copy_paste.cpp
+    rail_copy_paste.h
     rail_gui.cpp
     rail_gui.h
     rail_gui_type.h
     rail_map.h
+    rail_plan.cpp
+    rail_plan.h
+    rail_plan_gui.cpp
     rail_settings.h
     rail_type.h
     random_access_file.cpp

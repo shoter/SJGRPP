@@ -20,6 +20,7 @@ void ShowBuildRailStationPickerAndSelect(StationType station_type, const Station
 void ReinitGuiAfterToggleElrail(bool disable);
 void ResetSignalVariant(int32_t = 0);
 void InitializeRailGUI();
+void StartRailPasteTool();
 DropDownList GetRailTypeDropDownList(bool for_replacement = false, bool all_option = false);
 
 #endif /* RAIL_GUI_H */

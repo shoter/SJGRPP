@@ -2940,3 +2940,69 @@ STR_SHARING_FEE_MESSAGE_CANCELLED                               :{COMPANY} cance
 STR_SHARING_FEE_NEWS                                            :{BIG_FONT}{BLACK}{RAW_STRING}
 STR_ERROR_CAN_T_CHANGE_SHARING_FEE                              :{WHITE}Can't change the sharing fee...
 STR_ERROR_SHARING_FEE_ABOVE_MAXIMUM                             :{WHITE}... the highest fee allowed is {CURRENCY_LONG}
+
+STR_RAIL_TOOLBAR_COPY                                           :{BLACK}Copy
+STR_RAIL_TOOLBAR_COPY_TOOLTIP                                   :{BLACK}Copy railway: drag a rectangle over your track, signals, depots, bridges and tunnels to copy them, then place the copy with the paste tool
+STR_RAIL_TOOLBAR_PASTE                                          :{BLACK}Paste
+STR_RAIL_TOOLBAR_PASTE_TOOLTIP                                  :{BLACK}Paste railway: place the copied railway as a construction plan. Press 'O' to rotate it. Nothing is built until the plan is started in the construction plans window
+STR_RAIL_TOOLBAR_PLANS                                          :{BLACK}Plans
+STR_RAIL_TOOLBAR_PLANS_TOOLTIP                                  :{BLACK}Open the construction plans of pasted railways
+STR_RAIL_COPY_ERROR_NOTHING                                     :{WHITE}There is no railway of your company in this area
+STR_RAIL_PASTE_ERROR_CLIPBOARD_EMPTY                            :{WHITE}Nothing to paste: copy a railway or load a preset first
+STR_RAIL_PASTE_ERROR_DOES_NOT_FIT                               :{WHITE}The plan does not fit on the map here
+STR_RAIL_PLAN_ERROR_RAILTYPE                                    :{WHITE}... this rail type is not available
+STR_RAIL_PLAN_ERROR_TUNNEL_OTHER_END                            :{WHITE}... the tunnel would come out on another tile
+STR_RAIL_PLAN_ERROR_NOT_SENT                                    :{WHITE}... the command could not be sent
+STR_RAIL_PLAN_ERROR_NO_ANSWER                                   :{WHITE}... no answer to the command
+STR_RAIL_PLAN_FAILED_SUMMARY                                    :{WHITE}Construction plan #{NUM}: {NUM} piece{P "" s} could not be built
+STR_RAIL_PLANS_CAPTION                                          :{WHITE}Railway Construction Plans
+STR_RAIL_PLANS_LIST_TOOLTIP                                     :{BLACK}Plans of pasted railways, only on your screen. Click to select a plan, double click or Ctrl+Click to go to it. Blue pieces are still to be built, yellow ones are being built, red ones failed
+STR_RAIL_PLANS_NONE                                             :{BLACK}No construction plans. Copy a railway with the 'Copy' tool of the railway construction toolbar and place it with 'Paste'
+STR_RAIL_PLANS_ROW                                              :{BLACK}#{NUM} {RAW_STRING}: {STRING} {BLACK}- {NUM}/{NUM} built - {CURRENCY_LONG} to go
+STR_RAIL_PLANS_ROW_FAILED                                       :{BLACK}#{NUM} {RAW_STRING}: {STRING} {BLACK}- {NUM}/{NUM} built, {RED}{NUM} failed{BLACK} - {CURRENCY_LONG} to go
+STR_RAIL_PLANS_STATE_PLACED                                     :{LTBLUE}placed
+STR_RAIL_PLANS_STATE_BUILDING                                   :{YELLOW}building
+STR_RAIL_PLANS_STATE_PAUSED                                     :{ORANGE}paused
+STR_RAIL_PLANS_STATE_WAITING_MONEY                              :{ORANGE}waiting for money
+STR_RAIL_PLANS_STATE_DONE                                       :{GREEN}done
+STR_RAIL_PLANS_STATE_DONE_FAILURES                              :{RED}done with failures
+STR_RAIL_PLANS_START                                            :{BLACK}Start
+STR_RAIL_PLANS_START_TOOLTIP                                    :{BLACK}Build all of the selected plan
+STR_RAIL_PLANS_PAUSE                                            :{BLACK}Pause
+STR_RAIL_PLANS_RESUME                                           :{BLACK}Resume
+STR_RAIL_PLANS_PAUSE_TOOLTIP                                    :{BLACK}Pause the selected plan, or resume it
+STR_RAIL_PLANS_RETRY                                            :{BLACK}Retry failed
+STR_RAIL_PLANS_RETRY_TOOLTIP                                    :{BLACK}Try the failed pieces of the selected plan again, e.g. after clearing what was in the way
+STR_RAIL_PLANS_REMOVE                                           :{BLACK}Remove plan
+STR_RAIL_PLANS_REMOVE_TOOLTIP                                   :{BLACK}Remove the selected plan. What was built stays
+STR_RAIL_PLANS_GOTO                                             :{BLACK}Go to
+STR_RAIL_PLANS_GOTO_TOOLTIP                                     :{BLACK}Centre the main view on the selected plan
+STR_RAIL_PLANS_AREA                                             :{BLACK}Build area
+STR_RAIL_PLANS_AREA_TOOLTIP                                     :{BLACK}Drag a rectangle on the map to build only the pieces of plans inside it now
+STR_RAIL_PLANS_PRESETS                                          :{BLACK}Presets
+STR_RAIL_PLANS_PRESETS_TOOLTIP                                  :{BLACK}Save the copied railway as a preset, or load a preset to paste it
+STR_RAIL_PLANS_RESERVE                                          :{BLACK}Keep {CURRENCY_SHORT}
+STR_RAIL_PLANS_RESERVE_TOOLTIP                                  :{BLACK}Money the plans leave unspent. A plan waits when the next piece would go below it, and goes on by itself when there is money again
+STR_RAIL_PLANS_RESERVE_QUERY                                    :{WHITE}Money to keep
+STR_RAIL_PLANS_STATUS_NETWORK                                   :{BLACK}Multiplayer: one command per tick, {NUM} waiting for the server (at most {NUM})
+STR_RAIL_PLANS_STATUS_LOCAL                                     :{BLACK}Single player: up to {NUM} pieces per tick
+STR_RAIL_PLANS_STATUS_TOOLTIP                                   :{BLACK}How fast the plans are built. All plans share one queue of ordinary build commands, paced so that a server never sees too many at once
+STR_RAIL_PRESETS_CAPTION                                        :{WHITE}Railway Presets
+STR_RAIL_PRESETS_CLIPBOARD                                      :{BLACK}Copied: {NUM}x{NUM} tiles, {NUM} piece{P "" s}
+STR_RAIL_PRESETS_CLIPBOARD_EMPTY                                :{BLACK}Copied: nothing yet
+STR_RAIL_PRESETS_LIST_TOOLTIP                                   :{BLACK}Presets: global ones are in every game, the others only in this game. Click to select, double click to paste
+STR_RAIL_PRESETS_NONE                                           :{BLACK}No presets. Copy a railway and save it here
+STR_RAIL_PRESETS_ROW                                            :{BLACK}{RAW_STRING} {SILVER}({STRING}, {NUM}x{NUM}, {NUM} piece{P "" s})
+STR_RAIL_PRESETS_SCOPE_GLOBAL                                   :global
+STR_RAIL_PRESETS_SCOPE_GAME                                     :this game
+STR_RAIL_PRESETS_DEFAULT_NAME                                   :Railway {NUM}x{NUM}
+STR_RAIL_PRESETS_NAME_QUERY                                     :{WHITE}Name of the preset
+STR_RAIL_PRESETS_SAVE_GLOBAL                                    :{BLACK}Save global
+STR_RAIL_PRESETS_SAVE_GLOBAL_TOOLTIP                            :{BLACK}Save the copied railway as a preset for every game
+STR_RAIL_PRESETS_SAVE_GAME                                      :{BLACK}Save for this game
+STR_RAIL_PRESETS_SAVE_GAME_TOOLTIP                              :{BLACK}Save the copied railway as a preset only for this game (this savegame, or this server)
+STR_RAIL_PRESETS_LOAD                                           :{BLACK}Paste
+STR_RAIL_PRESETS_LOAD_TOOLTIP                                   :{BLACK}Copy the selected preset and place it with the paste tool
+STR_RAIL_PRESETS_DELETE                                         :{BLACK}Delete
+STR_RAIL_PRESETS_DELETE_TOOLTIP                                 :{BLACK}Delete the selected preset
+STR_RAIL_PRESETS_ERROR_SAVE                                     :{WHITE}Could not write the presets file

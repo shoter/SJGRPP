@@ -24,6 +24,9 @@
 #include "station_func.h"
 #include "industry.h"
 #include "industry_chain_links.h"
+#include "rail_plan.h"
+#include "station_type.h"
+#include "rail_gui.h"
 #include "timetable.h"
 #include "town.h"
 #include "used_vehicle.h"
@@ -112,6 +115,9 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "league", plain(ShowFirstLeagueTable) },
 		{ "plans", plain(ShowPlansWindow) },
 		{ "sectors", plain(ShowSectorWindow) },
+		{ "rail_toolbar", plain([]() { extern RailType _last_built_railtype; ShowBuildRailToolbar(_last_built_railtype); }) },
+		{ "rail_plans", plain([]() { ShowRailPlansWindow(); }) },
+		{ "rail_presets", plain(ShowRailPresetsWindow) },
 		{ "company", company(ShowCompany) },
 		{ "finances", company(ShowCompanyFinances) },
 		{ "company_stations", company(ShowCompanyStations) },

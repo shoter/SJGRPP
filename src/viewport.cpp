@@ -141,6 +141,7 @@
 #include "table/strings.h"
 #include "table/string_colours.h"
 #include "industry_chain_links.h"
+#include "rail_plan.h"
 #include "debug_bridge.h"
 #include "core/format.hpp"
 
@@ -1799,6 +1800,32 @@ static void HighlightTownLocalAuthorityTiles(const TileInfo *ti)
 }
 
 /**
+ * Draw the construction plans of pasted railways and the preview of the paste tool on a tile.
+ * @param *ti TileInfo Tile that is being drawn
+ */
+static void DrawRailPlanOverlay(const TileInfo *ti)
+{
+	TileIndex preview_origin = INVALID_TILE;
+	if ((_thd.drawstyle & HT_DRAG_MASK) == HT_RECT && _thd.pos.x >= 0 && _thd.pos.y >= 0) preview_origin = TileVirtXY(_thd.pos.x, _thd.pos.y);
+	std::vector<RailPlanTileMark> marks;
+	GetRailPlanTileMarks(ti->tile, preview_origin, marks);
+	for (const RailPlanTileMark &mark : marks) {
+		PaletteID pal;
+		switch (mark.colour) {
+			case RailPlanMarkColour::Preview: pal = SPR_ZONING_INNER_HIGHLIGHT_GREEN; break;
+			case RailPlanMarkColour::Pending: pal = PALETTE_SEL_TILE_BLUE; break;
+			case RailPlanMarkColour::InFlight: pal = SPR_ZONING_INNER_HIGHLIGHT_YELLOW; break;
+			case RailPlanMarkColour::Failed: default: pal = PALETTE_SEL_TILE_RED; break;
+		}
+		if (mark.whole_tile) {
+			DrawTileSelectionRect(ti, pal);
+		} else {
+			DrawAutorailSelection(ti, static_cast<HighLightStyle>(mark.track), pal);
+		}
+	}
+}
+
+/**
  * Checks if the specified tile is selected and if so draws selection using correct selectionstyle.
  * @param *ti TileInfo Tile that is being drawn
  */
@@ -1813,6 +1840,8 @@ static void DrawTileSelection(const TileInfo *ti)
 
 	TileHighlightType tht = GetTileHighlightType(ti->tile);
 	DrawTileHighlightType(ti, tht);
+
+	if (RailPlanOverlayActive()) DrawRailPlanOverlay(ti);
 
 	switch (_thd.drawstyle & HT_DRAG_MASK) {
 		default: break; // No tile selection active?

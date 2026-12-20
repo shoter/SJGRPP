@@ -444,6 +444,7 @@ struct GUISettings : public TimeSettings {
 	bool        show_vehicle_route_steps;                        ///< Show route step markers when vehicles route overlay is being shown
 	uint8_t     dash_level_of_route_lines;                       ///< the dash level passed to GfxDrawLine() (plain if 0) for vehicle route lines
 	uint16_t    industry_chain_max_distance;                     ///< maximum distance of the industries listed in the nearby chain window of an industry, in tiles
+	uint32_t    rail_plan_money_reserve;                         ///< money the construction plans of pasted railways leave unspent
 	uint8_t     dash_level_of_plan_lines;                        ///< the dash level passed to GfxDrawLine() (plain if 0) for plan lines
 	SelectedPlanLineDrawMode selected_plan_line_mode;            ///< mode for drawing selected plan lines
 	bool        show_vehicle_list_company_colour;                ///< show the company colour of vehicles which have an owner different to the owner of the vehicle list
