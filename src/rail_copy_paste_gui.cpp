@@ -1119,8 +1119,8 @@ struct RailPresetsWindow : public Window {
 	{
 		switch (widget) {
 			case WID_RPP_LIST: {
-				auto row = this->vscroll->GetScrolledRowFromWidget(pt.y, this, WID_RPP_LIST, WidgetDimensions::scaled.framerect.top);
-				this->selected = row < this->visible.size() ? static_cast<int>(row) : -1;
+				const int row = this->vscroll->GetScrolledRowFromWidget(pt.y, this, WID_RPP_LIST, WidgetDimensions::scaled.framerect.top);
+				this->selected = row >= 0 && static_cast<size_t>(row) < this->visible.size() ? row : -1;
 				this->Rebuild();
 				if (click_count > 1) this->LoadSelected();
 				break;
