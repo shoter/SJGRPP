@@ -22,6 +22,7 @@ enum BuyUsedVehicleWidgets : WidgetID {
 	WID_UV_PANEL,                     ///< Details of the selected used vehicle.
 	WID_UV_BUY_SEL,                   ///< Selection to hide the buy button when not in a depot.
 	WID_UV_BUY,                       ///< Buy button.
+	WID_UV_SHOW_HIDDEN,               ///< Toggle whether to display the used vehicles of hidden models.
 };
 
 #endif /* WIDGETS_USED_VEHICLE_WIDGET_H */

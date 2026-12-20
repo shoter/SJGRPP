@@ -54,6 +54,18 @@ def windows(b: Bridge) -> dict[int, dict]:
     return out
 
 
+def show_hidden(b: Bridge, kind: str, show: bool | None = None) -> bool:
+    """Whether the open window of a vehicle type shows the used vehicles of hidden models; show sets it with the button first."""
+    def state() -> bool:
+        items = filter(None, b.get("used_vehicles.show_hidden")["used_vehicles.show_hidden"].split(";"))
+        return dict(item.split(":") for item in items)[str(VEHICLE_TYPES[kind])] == "1"
+
+    if show is not None and state() != show:
+        b.click_widget(WINDOW_CLASS, VEHICLE_TYPES[kind], uv_widget("WID_UV_SHOW_HIDDEN"))
+        b.wait_frames(3)
+    return state()
+
+
 def open_window(b: Bridge, kind: str) -> dict:
     """Open the view-only used vehicle window of a vehicle type and return its state."""
     b.call("show", SHOW_NAMES[kind])

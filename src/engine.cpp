@@ -32,6 +32,7 @@
 #include "articulated_vehicles.h"
 #include "settings_type.h"
 #include "error.h"
+#include "used_vehicle.h"
 #include "script/api/script_event_types.hpp"
 
 #include "table/strings.h"
@@ -1112,6 +1113,7 @@ CommandCost CmdSetVehicleVisibility(DoCommandFlags flags, EngineID engine_id, bo
 	if (flags.Test(DoCommandFlag::Execute)) {
 		e->company_hidden.Set(_current_company, hide);
 		AddRemoveEngineFromAutoreplaceAndBuildWindows(e->type);
+		InvalidateUsedVehicleWindows();
 	}
 
 	return CommandCost();

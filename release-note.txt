@@ -1,1 +1,1 @@
-Railways can be copied, pasted and kept as blueprints in a library.
+The used vehicle window hides models you hid in the purchase window, with a 'Show hidden' button.

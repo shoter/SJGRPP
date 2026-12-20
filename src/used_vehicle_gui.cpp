@@ -57,6 +57,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_buy_used_vehicle_wid
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_UV_SORT_ASCENDING_DESCENDING), SetStringTip(STR_BUTTON_SORT_BY, STR_TOOLTIP_SORT_ORDER),
 		NWidget(WWT_DROPDOWN, Colours::Grey, WID_UV_SORT_DROPDOWN), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_SORT_CRITERIA),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_TEXTBTN, Colours::Grey, WID_UV_SHOW_HIDDEN), SetStringTip(STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN, STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN_TOOLTIP),
 		NWidget(WWT_DROPDOWN, Colours::Grey, WID_UV_CARGO_FILTER_DROPDOWN), SetResize(1, 0), SetFill(1, 0), SetToolTip(STR_TOOLTIP_FILTER_CRITERIA),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey),
@@ -101,6 +104,7 @@ static const std::initializer_list<const StringID> _used_vehicle_sort_names = {
 static VehicleTypeIndexArray<UsedVehicleSort> _used_vehicle_last_sort = {UsedVehicleSort::Name, UsedVehicleSort::Name, UsedVehicleSort::Name, UsedVehicleSort::Name}; ///< Last sort criteria, for each vehicle type.
 static VehicleTypeIndexArray<bool> _used_vehicle_last_descending = {}; ///< Last sort direction, for each vehicle type.
 static VehicleTypeIndexArray<CargoType> _used_vehicle_last_cargo = {CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY}; ///< Last cargo filter, for each vehicle type.
+static VehicleTypeIndexArray<bool> _used_vehicle_last_show_hidden = {}; ///< Last 'show hidden' state, for each vehicle type.
 
 /** Window listing the used vehicles of one vehicle type. */
 struct BuyUsedVehicleWindow : Window {
@@ -114,6 +118,7 @@ struct BuyUsedVehicleWindow : Window {
 	UsedVehicleSort sort_criteria;         ///< Sort criteria.
 	bool descending;                       ///< Sort in descending order.
 	CargoType cargo_filter;                ///< Cargo filter criteria.
+	bool show_hidden;                      ///< Also show the used vehicles of the models the company has hidden in the purchase window.
 	uint details_height = USED_VEHICLE_DETAILS_LINES; ///< Height of the details panel in lines, it grows to fit the text.
 	uint details_lines = 0;                ///< Number of lines the details of the selected listing took when last drawn.
 	StringFilter string_filter{};          ///< Filter for vehicle names.
@@ -125,6 +130,7 @@ struct BuyUsedVehicleWindow : Window {
 		this->descending = _used_vehicle_last_descending[type];
 		this->cargo_filter = _used_vehicle_last_cargo[type];
 		if (this->cargo_filter < NUM_CARGO && !_standard_cargo_mask.Test(this->cargo_filter)) this->cargo_filter = CargoFilterCriteria::CF_ANY;
+		this->show_hidden = _used_vehicle_last_show_hidden[type];
 
 		if (tile != INVALID_TILE) {
 			if (type == VehicleType::Train) this->railtype = GetRailType(tile);
@@ -137,6 +143,9 @@ struct BuyUsedVehicleWindow : Window {
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_UV_SCROLLBAR);
 		if (tile == INVALID_TILE) this->GetWidget<NWidgetStacked>(WID_UV_BUY_SEL)->SetDisplayedPlane(SZSP_NONE);
+		NWidgetCore *show_hidden_widget = this->GetWidget<NWidgetCore>(WID_UV_SHOW_HIDDEN);
+		show_hidden_widget->SetStringTip(STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN + to_underlying(type), STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN_TOOLTIP + to_underlying(type));
+		show_hidden_widget->SetLowered(this->show_hidden);
 		this->FinishInitNested(tile == INVALID_TILE ? static_cast<WindowNumber>(type) : static_cast<WindowNumber>(tile.base()));
 		this->owner = (tile != INVALID_TILE) ? GetTileOwner(tile) : _local_company;
 		this->querystrings[WID_UV_FILTER] = &this->filter_editbox;
@@ -175,6 +184,7 @@ struct BuyUsedVehicleWindow : Window {
 		for (const UsedVehicleListing &l : _used_vehicle_market.listings) {
 			const Engine *e = Engine::GetIfValid(l.engine);
 			if (e == nullptr || e->type != this->vehicle_type || !IsUsedVehicleMarketEngine(l.engine)) continue;
+			if (!this->show_hidden && e->IsVariantHidden(_local_company)) continue;
 			if (!this->PassesCargoFilter(l)) continue;
 
 			std::string name = GetString(STR_ENGINE_NAME, PackEngineNameDParam(l.engine, EngineNameContext::PurchaseList));
@@ -438,6 +448,13 @@ struct BuyUsedVehicleWindow : Window {
 				this->InvalidateData();
 				break;
 
+			case WID_UV_SHOW_HIDDEN:
+				this->show_hidden = !this->show_hidden;
+				_used_vehicle_last_show_hidden[this->vehicle_type] = this->show_hidden;
+				this->SetWidgetLoweredState(widget, this->show_hidden);
+				this->InvalidateData();
+				break;
+
 			case WID_UV_SORT_DROPDOWN:
 				ShowDropDownMenu(this, _used_vehicle_sort_names, to_underlying(this->sort_criteria), widget, 0, 0);
 				break;
@@ -505,6 +522,20 @@ static std::string DumpUsedVehicleWindows()
 }
 
 DEBUG_BRIDGE_WATCH("used_vehicles.windows", DumpUsedVehicleWindows());
+
+/** Whether the open used vehicle windows show the vehicles of hidden models, as "vehicle type:0 or 1" separated by ';', for the debug bridge. */
+static std::string DumpUsedVehicleWindowsShowHidden()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		if (w->window_class != WindowClass::BuyUsedVehicle) continue;
+		const BuyUsedVehicleWindow *uw = static_cast<const BuyUsedVehicleWindow *>(w);
+		buf.format("{}:{};", to_underlying(uw->vehicle_type), uw->show_hidden ? 1 : 0);
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("used_vehicles.show_hidden", DumpUsedVehicleWindowsShowHidden());
 
 static WindowDesc _buy_used_vehicle_desc(__FILE__, __LINE__,
 	WindowPosition::Automatic, "buy_used_vehicle", 340, 300,
