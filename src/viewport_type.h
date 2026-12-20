@@ -201,6 +201,7 @@ enum ViewportDragDropSelectionProcess : uint8_t {
 	DDSP_REMOVE_STATION,       ///< Station removal
 	DDSP_CONVERT_RAIL,         ///< Rail conversion
 	DDSP_CONVERT_RAIL_TRACK,   ///< Rail conversion (track)
+	DDSP_RAIL_COPY,            ///< Copy railways
 
 	/* Road specific actions */
 	DDSP_PLACE_ROAD_X_DIR,     ///< Road placement (X axis)

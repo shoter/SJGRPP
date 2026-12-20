@@ -904,6 +904,18 @@ enum class WindowClass : uint16_t {
 	 */
 	GrowthGraph,
 
+	/**
+	 * Status line of copy and paste of railways; %Window numbers:
+	 *   - 0 = #RailClipStatusWidgets
+	 */
+	RailClipboardStatus,
+
+	/**
+	 * Quick slots of copy and paste of railways; %Window numbers:
+	 *   - 0 = #RailClipSlotsWidgets
+	 */
+	RailClipboardSlots,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

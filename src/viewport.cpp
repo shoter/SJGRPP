@@ -91,6 +91,7 @@
 #include "waypoint_func.h"
 #include "window_func.h"
 #include "tilehighlight_func.h"
+#include "rail_clipboard_paste.h"
 #include "zoning.h"
 #include "window_gui.h"
 #include "linkgraph/linkgraph_gui.h"
@@ -1819,7 +1820,13 @@ static void DrawTileSelection(const TileInfo *ti)
 
 		case HT_RECT:
 			if (!is_redsq) {
-				if (IsInsideSelectedRectangle(ti->x, ti->y)) {
+				TrackBits paste_tracks;
+				bool paste_structure;
+				if (IsInsideSelectedRectangle(ti->x, ti->y) && GetRailPastePreviewTile(ti, paste_tracks, paste_structure)) {
+					/* Preview of the rail paste tool: the track and structures that will be built. */
+					if (paste_structure) DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
+					for (Track t : SetTrackBitIterator(paste_tracks)) DrawAutorailSelection(ti, static_cast<HighLightStyle>(t));
+				} else if (IsInsideSelectedRectangle(ti->x, ti->y)) {
 					DrawTileSelectionRect(ti, _thd.square_palette);
 				} else if (_thd.outersize.x > 0 && (tht == TileHighlightType::None || tht == TileHighlightType::Red) &&
 						/* Check if it's inside the outer area? */

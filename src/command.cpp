@@ -37,6 +37,7 @@
 #include "debug_desync.h"
 #include "order_backup.h"
 #include "core/checksum_func.hpp"
+#include "rail_clipboard_paste.h"
 #include "3rdparty/cpp-ring-buffer/ring_buffer.hpp"
 #include <array>
 
@@ -465,6 +466,9 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		if (HasChickenBit(DCBF_DESYNC_CHECK_NO_GENERAL)) flags &= ~CHECK_CACHE_GENERAL;
 		CheckCaches(true, nullptr, flags);
 	}
+
+	/* A command of this client came back from the server: the rail paste queue counts its commands on their way. */
+	if ((intl_flags & DCIF_NETWORK_COMMAND) && !(intl_flags & DCIF_NOT_MY_CMD)) RailPasteOnOwnNetworkCommand(cmd, tile, res);
 
 	if (res.Failed()) {
 		/* Only show the error when it's for us. */

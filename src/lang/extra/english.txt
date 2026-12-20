@@ -2940,3 +2940,37 @@ STR_SHARING_FEE_MESSAGE_CANCELLED                               :{COMPANY} cance
 STR_SHARING_FEE_NEWS                                            :{BIG_FONT}{BLACK}{RAW_STRING}
 STR_ERROR_CAN_T_CHANGE_SHARING_FEE                              :{WHITE}Can't change the sharing fee...
 STR_ERROR_SHARING_FEE_ABOVE_MAXIMUM                             :{WHITE}... the highest fee allowed is {CURRENCY_LONG}
+
+STR_RAIL_TOOLBAR_COPY                                           :Copy
+STR_RAIL_TOOLBAR_PASTE                                          :Paste
+STR_RAIL_TOOLBAR_SLOTS                                          :1-9
+STR_RAIL_TOOLBAR_TOOLTIP_COPY                                   :{BLACK}Copy railways: drag a rectangle over your track, signals, depots, bridges and tunnels (Shift+C). Ctrl keeps the tool for another copy
+STR_RAIL_TOOLBAR_TOOLTIP_PASTE                                  :{BLACK}Paste the copied railways at the cursor (Shift+V). While pasting: . and , rotate, F mirrors, Tab and Shift+Tab go through the last 8 copies, Ctrl+Click pastes and keeps the tool, Escape stops
+STR_RAIL_TOOLBAR_TOOLTIP_SLOTS                                  :{BLACK}Quick slots of saved railways (Shift+S). Shift+1 to Shift+9 load a slot and paste it, Alt+1 to Alt+9 save the clipboard in a slot
+STR_RAIL_CLIP_COPIED                                            :Copied {NUM} piece{P "" s} ({NUM}x{NUM})
+STR_RAIL_CLIP_NOTHING_COPIED                                    :Nothing copied: no railways of your company here
+STR_RAIL_CLIP_EMPTY                                             :Nothing to paste: copy railways first (Shift+C)
+STR_RAIL_CLIP_HISTORY                                           :Copy {NUM} of {NUM}: {NUM}x{NUM}, {NUM} piece{P "" s}
+STR_RAIL_CLIP_TRANSFORM                                         :, turned {NUM}°{STRING}
+STR_RAIL_CLIP_MIRRORED                                          :, mirrored
+STR_RAIL_CLIP_PASTE_PROGRESS                                    :Pasting: {NUM} of {NUM} command{P "" s} sent
+STR_RAIL_CLIP_PASTE_PROGRESS_MORE                               :Pasting: {NUM} of {NUM} commands sent, {NUM} more paste{P "" s} waiting
+STR_RAIL_CLIP_PASTE_DONE                                        :Pasted {NUM} piece{P "" s}
+STR_RAIL_CLIP_PASTE_DONE_FAILED                                 :Pasted {NUM} of {NUM} piece{P "" s}: {RED}{NUM} could not be built
+STR_RAIL_CLIP_PASTE_STOPPED_COMPANY                             :Paste stopped: the company changed
+STR_RAIL_CLIP_SLOT_EMPTY                                        :Slot {NUM} is empty
+STR_RAIL_CLIP_SLOT_STORED                                       :Saved in slot {NUM}: {RAW_STRING}
+STR_RAIL_CLIP_SLOT_LOADED                                       :Slot {NUM}: {RAW_STRING}
+STR_RAIL_CLIP_PRESET_FILE_NEWER                                 :The slots file is from a newer version of the game: it is not changed
+STR_RAIL_CLIP_DEFAULT_NAME                                      :Railways {NUM}x{NUM}
+STR_RAIL_CLIP_STATUS_TOOLTIP                                    :{BLACK}Copy and paste of railways. Close it to stop a paste
+STR_RAIL_CLIP_SLOTS_CAPTION                                     :{WHITE}Rail slots
+STR_RAIL_CLIP_SLOTS_EMPTY                                       :empty
+STR_RAIL_CLIP_SLOTS_SIZE                                        :{NUM}x{NUM}, {NUM} piece{P "" s}
+STR_RAIL_CLIP_SLOTS_GLOBAL                                      :Global
+STR_RAIL_CLIP_SLOTS_GAME                                        :This game
+STR_RAIL_CLIP_SLOTS_RENAME                                      :Rename
+STR_RAIL_CLIP_SLOTS_CLEAR                                       :Clear
+STR_RAIL_CLIP_SLOTS_TOOLTIP                                     :{BLACK}Click a name to load the slot and paste it, or an empty slot to save the clipboard in it. 'Global' slots are in every game, 'This game' slots only in this savegame or on this server: click to switch
+STR_RAIL_CLIP_SLOTS_RENAME_QUERY                                :{WHITE}Name of the slot
+STR_RAIL_CLIP_SLOTS_HINT                                        :{BLACK}Shift+1..9: load and paste   Alt+1..9: save

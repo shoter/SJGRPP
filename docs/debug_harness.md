@@ -80,7 +80,7 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
   the window definition), widget rectangles/strings/state; frame widgets without an ID come with a `role`
   (`closebox`, `caption`, ...). The Python client maps class/type numbers to enum names.
 - `move`, `click <x> <y> [right] [ctrl] [shift]`, `click_widget <class> <number> <widget> [...]`,
-  `drag x1 y1 x2 y2 [steps]`, `wheel x y delta`, `key <name|char> [ctrl] [shift] [alt]`, `text <string>`.
+  `drag x1 y1 x2 y2 [steps]`, `mouse_down x y` / `mouse_up x y` (a drag over several frames, with `move` and `wait_frames` in between), `wheel x y delta`, `key <name|char> [ctrl] [shift] [alt]` (punctuation by its character or name: `period`, `comma`, `slash`, ...), `text <string>`.
 - `tile_screen <tx> <ty>`, `screen_tile <x> <y>` – map/screen coordinate conversion via the main viewport.
 - `resize <w> <h>`.
 - `lockstep on|off`, `step <n>` (lockstep only; replies after the ticks ran and were drawn),

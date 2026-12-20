@@ -384,6 +384,13 @@ class Bridge:
     def drag(self, x1: int, y1: int, x2: int, y2: int, steps: int = 10) -> None:
         self.call("drag", x1, y1, x2, y2, steps)
 
+    def mouse_down(self, x: int, y: int) -> None:
+        """Press the left button at (x, y); with move, wait_frames and mouse_up a drag that the game sees frame by frame."""
+        self.call("mouse_down", x, y)
+
+    def mouse_up(self, x: int, y: int) -> None:
+        self.call("mouse_up", x, y)
+
     def wheel(self, x: int, y: int, delta: int) -> None:
         self.call("wheel", x, y, delta)
 

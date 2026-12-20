@@ -31,6 +31,9 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_REMOVE,         ///< Bulldozer to remove rail.
 	WID_RAT_CONVERT_RAIL,   ///< Convert other rail to this type.
 	WID_RAT_CONVERT_RAIL_TRACK, ///< Convert other rail to this type (track).
+	WID_RAT_COPY,           ///< Copy railways.
+	WID_RAT_PASTE,          ///< Paste railways.
+	WID_RAT_SLOTS,          ///< Quick slots of saved railways.
 };
 
 /** Widgets of the #BuildRailStationWindow class. */

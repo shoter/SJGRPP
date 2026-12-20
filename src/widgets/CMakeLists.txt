@@ -45,6 +45,7 @@ add_files(
     plans_widget.h
     sector_widget.h
     sjgrpp_info_widget.h
+    rail_clipboard_widget.h
     rail_widget.h
     road_widget.h
     screenshot_widget.h

@@ -320,6 +320,14 @@ static uint16_t ParseKey(const std::string &name, char32_t &unicode)
 		{ "end", WKC_END }, { "home", WKC_HOME }, { "left", WKC_LEFT }, { "up", WKC_UP }, { "right", WKC_RIGHT },
 		{ "down", WKC_DOWN }, { "return", WKC_RETURN }, { "enter", WKC_RETURN }, { "tab", WKC_TAB },
 		{ "space", WKC_SPACE }, { "backquote", WKC_BACKQUOTE }, { "pause", WKC_PAUSE },
+		{ "slash", WKC_SLASH }, { "semicolon", WKC_SEMICOLON }, { "equals", WKC_EQUALS }, { "lbracket", WKC_L_BRACKET },
+		{ "backslash", WKC_BACKSLASH }, { "rbracket", WKC_R_BRACKET }, { "singlequote", WKC_SINGLEQUOTE },
+		{ "comma", WKC_COMMA }, { "period", WKC_PERIOD }, { "minus", WKC_MINUS }, { "hash", WKC_HASH },
+	};
+	/* Punctuation has its own key codes, as the video drivers report them. */
+	static const std::map<char, uint16_t> punctuation = {
+		{ '/', WKC_SLASH }, { ';', WKC_SEMICOLON }, { '=', WKC_EQUALS }, { '[', WKC_L_BRACKET }, { '\\', WKC_BACKSLASH },
+		{ ']', WKC_R_BRACKET }, { '\'', WKC_SINGLEQUOTE }, { ',', WKC_COMMA }, { '.', WKC_PERIOD }, { '-', WKC_MINUS }, { '#', WKC_HASH },
 	};
 	unicode = 0;
 	auto it = named.find(name);
@@ -336,6 +344,7 @@ static uint16_t ParseKey(const std::string &name, char32_t &unicode)
 		char c = name[0];
 		unicode = static_cast<unsigned char>(c);
 		if (c >= 'a' && c <= 'z') return static_cast<uint16_t>(c - 'a' + 'A');
+		if (auto p = punctuation.find(c); p != punctuation.end()) return p->second;
 		return static_cast<uint16_t>(static_cast<unsigned char>(c));
 	}
 	throw BridgeError{ fmt::format("unknown key: '{}'", name) };
@@ -501,7 +510,7 @@ static const char HELP_TEXT[] =
 	"screenshot [path] [screen|viewport|world|minimap]   (screen = raw headless frame buffer)\n"
 	"windows | widgets <class> <number> (frame widgets without ID are included with a 'role') | close_window <class> <number>\n"
 	"move <x> <y> | click <x> <y> [right] [ctrl] [shift] | click_widget <class> <number> <widget> [right] [ctrl] [shift]\n"
-	"drag <x1> <y1> <x2> <y2> [steps] | wheel <x> <y> <delta> | key <name|char> [ctrl] [shift] [alt] | text <string>\n"
+	"drag <x1> <y1> <x2> <y2> [steps] | mouse_down <x> <y> | mouse_up <x> <y> | wheel <x> <y> <delta> | key <name|char> [ctrl] [shift] [alt] | text <string>\n"
 	"tile_screen <tx> <ty> | screen_tile <x> <y>\n"
 	"resize <w> <h>\n"
 	"lockstep on|off | step <ticks> | wait_ticks <ticks> [timeout_ms] | wait_frames <frames>\n"
@@ -768,6 +777,16 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 		}
 		_left_button_down = false;
 		_left_button_clicked = false;
+		HandleMouseEvents();
+		return "ok";
+	}
+
+	/* A drag over several frames: "mouse_down", "move"s with "wait_frames" in between, "mouse_up". */
+	if (cmd == "mouse_down" || cmd == "mouse_up") {
+		RequireScreen();
+		MoveMouse(ParseInt(Arg(args, 1, "x"), "x"), ParseInt(Arg(args, 2, "y"), "y"));
+		_left_button_down = cmd == "mouse_down";
+		if (!_left_button_down) _left_button_clicked = false;
 		HandleMouseEvents();
 		return "ok";
 	}
