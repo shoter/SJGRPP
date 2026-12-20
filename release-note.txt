@@ -1,1 +1,1 @@
-Internal: the update scenarios of the game tests pass again, so releases are published again.
+The stations menu has a Neutral stations list for oil rigs, other industry stations and overseas stations.

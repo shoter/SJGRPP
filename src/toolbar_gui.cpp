@@ -185,6 +185,7 @@ static void PopupMainToolbarMenu(Window *w, WidgetID widget, const std::initiali
 static const int CTMN_CLIENT_LIST = MAX_COMPANIES; ///< Indicates the "all connected players" entry.
 static const int CTMN_SPECTATE = COMPANY_SPECTATOR.base(); ///< Indicates the "become spectator" entry.
 static const int CTMN_SPECTATOR = CompanyID::Invalid().base(); ///< Indicates that a window is being opened for the spectator.
+static const int CTMN_NEUTRAL_STATIONS = OWNER_NONE.base(); ///< Indicates the "neutral stations" entry of the stations menu.
 
 /**
  * Pop up a generic company list menu.
@@ -213,6 +214,10 @@ static void PopupMainCompanyToolbMenu(Window *w, WidgetID widget, CompanyMask gr
 
 		case WID_TN_GOAL:
 			list.push_back(MakeDropDownListStringItem(STR_GOALS_SPECTATOR, CTMN_SPECTATOR));
+			break;
+
+		case WID_TN_STATIONS:
+			list.push_back(MakeDropDownListStringItem(STR_STATION_LIST_NEUTRAL_STATIONS, CTMN_NEUTRAL_STATIONS));
 			break;
 	}
 
@@ -604,7 +609,11 @@ static CallBackFunction ToolbarStationsClick(Window *w)
  */
 static CallBackFunction MenuClickStations(int index)
 {
-	ShowCompanyStations((CompanyID)index);
+	if (index == CTMN_NEUTRAL_STATIONS) {
+		ShowNeutralStations();
+	} else {
+		ShowCompanyStations((CompanyID)index);
+	}
 	return CallBackFunction::None;
 }
 

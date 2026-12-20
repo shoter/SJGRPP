@@ -13,6 +13,8 @@
 #include "core/geometry_type.hpp"
 #include "tilearea_type.h"
 #include "window_type.h"
+#include "company_type.h"
+#include "industry_type.h"
 
 struct Station;
 struct CargoSpec;
@@ -35,6 +37,51 @@ using StationPickerCmdProc = std::function<bool(bool test, StationID to_join)>;
 void ShowSelectStationIfNeeded(TileArea ta, StationPickerCmdProc proc);
 void ShowSelectRailWaypointIfNeeded(TileArea ta, StationPickerCmdProc proc);
 void ShowSelectRoadWaypointIfNeeded(TileArea ta, StationPickerCmdProc proc);
+
+/** The kinds of stations the list of neutral stations can be limited to. Other values are the #IndustryType of the industry of the station. */
+enum NeutralStationKind : int {
+	NSK_ALL = 0x100,      ///< Every neutral station.
+	NSK_OVERSEAS = 0x101, ///< Overseas stations.
+};
+
+/**
+ * Whether a station belongs in the list of neutral stations: the stations no company built.
+ * Overseas stations stay in the list while a company controls them.
+ * @param owner Owner of the station.
+ * @param overseas Whether it is an overseas station.
+ * @return True iff the station is listed.
+ */
+inline bool IsNeutralListStation(Owner owner, bool overseas)
+{
+	return overseas || owner == OWNER_NONE;
+}
+
+/**
+ * Whether a neutral station passes the kind filter of the list of neutral stations.
+ * @param kind A #NeutralStationKind, or the #IndustryType the industry of the station must have.
+ * @param overseas Whether it is an overseas station.
+ * @param industry Type of the industry the station belongs to, #IT_INVALID if none.
+ * @return True iff the station is shown.
+ */
+inline bool NeutralStationMatchesKind(int kind, bool overseas, IndustryType industry)
+{
+	if (kind == NSK_ALL) return true;
+	if (kind == NSK_OVERSEAS) return overseas;
+	return !overseas && industry != IT_INVALID && kind == industry;
+}
+
+/**
+ * Whether a neutral station counts as served by a company, for the 'Served by me' filter of the list of neutral stations.
+ * Ratings belong to the station, not to a company, so the company must also use the station.
+ * @param used_by_company Whether the company controls the station or has vehicles with orders to it.
+ * @param has_rating Whether a cargo has a rating at the station.
+ * @param best_rating The highest rating of the cargoes with a rating, 0 to 255.
+ * @return True iff the company uses the station and the best rating is over 1%.
+ */
+inline bool IsNeutralStationServed(bool used_by_company, bool has_rating, uint8_t best_rating)
+{
+	return used_by_company && has_rating && best_rating * 100 > 255;
+}
 
 void GuiShowStationRatingTooltip(Window *parent, const Station *st, const CargoSpec *cs);
 

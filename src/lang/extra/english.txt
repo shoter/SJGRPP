@@ -2866,6 +2866,14 @@ STR_OVERSEAS_COUNTRY_SYRIA                                      :Syria
 STR_OVERSEAS_COUNTRY_BURKINA_FASO                               :Burkina Faso
 STR_OVERSEAS_COUNTRY_SRI_LANKA                                  :Sri Lanka
 
+STR_STATION_LIST_NEUTRAL_STATIONS                               :Neutral stations
+STR_STATION_LIST_NEUTRAL_CAPTION                                :{WHITE}Neutral stations - {COMMA} Station{P "" s}
+STR_STATION_LIST_KIND_ALL                                       :All kinds
+STR_STATION_LIST_KIND_OVERSEAS                                  :Overseas stations
+STR_STATION_LIST_SERVED                                         :{BLACK}Served by me
+STR_STATION_LIST_SERVED_TOOLTIP                                 :{BLACK}Show only the stations your company serves: it controls the station or has vehicles with orders to it, and a cargo rating there is over 1%
+STR_STATION_LIST_KIND_TOOLTIP                                   :{BLACK}Show only the neutral stations of this kind: overseas stations, or the stations of one type of industry
+
 STR_OVERSEAS_COUNTRY                                            :{BLACK}Country: {WHITE}{STRING} {BLACK}({COMMA} km from Poland)
 STR_OVERSEAS_CONTROLLED_BY                                      :{BLACK}Controlled by: {WHITE}{COMPANY}
 STR_OVERSEAS_NOT_CONTROLLED                                     :{BLACK}Controlled by: {WHITE}nobody
