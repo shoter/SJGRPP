@@ -41,6 +41,9 @@ def run(ctx):
     cluster = mixed_cluster(ctx, "old_server", old_exe, old_server=True)
     paste_in_cluster(ctx, cluster, "old server: ", "old_server_", with_watch=(False, True, False))
     cluster.stop()
+    # Stopped on purpose: not a health problem of the scenario.
+    ctx.clusters.remove(cluster)
+    ctx.instances = [i for i in ctx.instances if i not in cluster.instances]
 
     cluster = mixed_cluster(ctx, "new_server", old_exe, old_server=False)
     paste_in_cluster(ctx, cluster, "new server, old client 2: ", "new_server_", with_watch=(True, True, False))

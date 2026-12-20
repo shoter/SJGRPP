@@ -263,9 +263,11 @@ def run(ctx):
     diffs = [(i % AREA_W, i // AREA_W, src_tiles[i], dst_tiles[i]) for i in range(len(src_tiles)) if src_tiles[i] != dst_tiles[i]]
     ctx.check(not diffs, f"the pasted area equals the source tile by tile ({diffs[:5]})")
     ctx.check(before != dst_tiles, "the destination changed")
-    scroll_to(b, mx, dst[0] + AREA_W // 2, dst[1] + AREA_H // 2)
-    ctx.screenshot(b, "pasted")
+    ctx.screenshot(b, "derby_finished")
     b.close_window("RailPasteDerby", 0)
+    # The source on the left, the copy on the right.
+    scroll_to(b, mx, (src[0] + dst[0] + AREA_W) // 2, src[1] + AREA_H // 2 + 2)
+    ctx.screenshot(b, "pasted")
 
     # Pasting onto the finished copy again sends nothing: every piece is already there.
     paste_at(b, mx, *dst)
