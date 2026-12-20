@@ -42,6 +42,8 @@
 
 #include "table/strings.h"
 
+#include "rail_copy_paste_func.h"
+
 #include "safeguards.h"
 
 ClientID _cmd_client_id = ClientID::Invalid;
@@ -481,6 +483,9 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		 * concept of cost, so don't show it there either. */
 		ShowCostOrIncomeAnimation(x, y, GetSlopePixelZ(x, y), res.GetCost());
 	}
+
+	/* A paste of railway waits for the result of each of its commands. This is local: nothing travels with the command for it. */
+	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) RailPasteOnCommandResult(cmd, tile, res);
 
 	if (!estimate_only && !only_sending && callback != CommandCallback::None) {
 		extern void ExecuteCommandCallback(CommandCallback callback, CallbackParameter callback_param, const CommandCost &result, Commands cmd, TileIndex tile, const CommandPayloadBase &payload);

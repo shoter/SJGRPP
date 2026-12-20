@@ -320,6 +320,7 @@ static uint16_t ParseKey(const std::string &name, char32_t &unicode)
 		{ "end", WKC_END }, { "home", WKC_HOME }, { "left", WKC_LEFT }, { "up", WKC_UP }, { "right", WKC_RIGHT },
 		{ "down", WKC_DOWN }, { "return", WKC_RETURN }, { "enter", WKC_RETURN }, { "tab", WKC_TAB },
 		{ "space", WKC_SPACE }, { "backquote", WKC_BACKQUOTE }, { "pause", WKC_PAUSE },
+		{ "comma", WKC_COMMA }, { "period", WKC_PERIOD },
 	};
 	unicode = 0;
 	auto it = named.find(name);

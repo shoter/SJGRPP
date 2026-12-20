@@ -52,6 +52,8 @@
 
 #include <bitset>
 
+#include "rail_copy_paste_func.h"
+
 #include "safeguards.h"
 
 static Point _drag_delta; ///< delta between mouse cursor and upper left corner of dragged window
@@ -3360,6 +3362,8 @@ void InputLoop()
 	CheckSoftLimit();
 
 	DebugBridge::Poll();
+
+	RailPastePump();
 
 	Window::DeleteClosedWindows();
 

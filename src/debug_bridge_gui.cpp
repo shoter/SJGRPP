@@ -18,6 +18,9 @@
 #include "league_gui.h"
 #include "news_gui.h"
 #include "plans_func.h"
+#include "rail.h"
+#include "rail_copy_paste_func.h"
+#include "rail_gui.h"
 #include "sector_func.h"
 #include "smallmap_gui.h"
 #include "station_base.h"
@@ -134,6 +137,13 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "town", [](int64_t arg) { const Town *t = NthItem<Town>(arg); if (t == nullptr) return false; ShowTownViewWindow(t->index); return true; } },
 		{ "industry", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryViewWindow(i->index); return true; } },
 		{ "industry_nearby_chain", [](int64_t arg) { const Industry *i = NthItem<Industry>(arg); if (i == nullptr) return false; ShowIndustryChainLinksWindow(i->index); return true; } },
+		{ "rail_toolbar", [](int64_t arg) {
+			/* The argument is the rail type of the toolbar; without it, the first one the company can build. */
+			RailType rt = arg >= 0 && arg < RAILTYPE_END ? static_cast<RailType>(arg) : RAILTYPE_BEGIN;
+			if (!Company::IsValidID(_local_company) || !HasRailTypeAvail(_local_company, rt)) return false;
+			return ShowBuildRailToolbar(rt) != nullptr;
+		} },
+		{ "rail_presets", plain(ShowRailPresetsWindow) },
 		{ "vehicle", vehicle(ShowVehicleViewWindow) },
 		{ "orders", vehicle(ShowOrdersWindow) },
 		{ "timetable", vehicle(ShowTimetableWindow) },

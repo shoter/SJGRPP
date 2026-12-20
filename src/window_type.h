@@ -898,6 +898,18 @@ enum class WindowClass : uint16_t {
 	 */
 	IndustryChainLinks,
 
+	/**
+	 * Paste tool of the rail toolbar; %Window numbers:
+	 *   - 0 = #RailPasteWidgets
+	 */
+	RailPaste,
+
+	/**
+	 * Railway presets; %Window numbers:
+	 *   - 0 = #RailPresetsWidgets
+	 */
+	RailPresets,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

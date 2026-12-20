@@ -31,6 +31,31 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_REMOVE,         ///< Bulldozer to remove rail.
 	WID_RAT_CONVERT_RAIL,   ///< Convert other rail to this type.
 	WID_RAT_CONVERT_RAIL_TRACK, ///< Convert other rail to this type (track).
+	WID_RAT_COPY,           ///< Copy the railway in an area.
+	WID_RAT_PASTE,          ///< Paste the copied railway.
+};
+
+/** Widgets of the #RailPasteWindow class. */
+enum RailPasteWidgets : WidgetID {
+	WID_RPT_ROTATE_LEFT,    ///< Rotate the clipboard a quarter turn anticlockwise.
+	WID_RPT_ROTATE_RIGHT,   ///< Rotate the clipboard a quarter turn clockwise.
+	WID_RPT_MIRROR_X,       ///< Mirror the clipboard along the X axis.
+	WID_RPT_MIRROR_Y,       ///< Mirror the clipboard along the Y axis.
+	WID_RPT_RAILTYPE,       ///< Drop down list of the rail type to build.
+	WID_RPT_INFO,           ///< Size of the clipboard, cost and number of blocked pieces.
+	WID_RPT_PROGRESS,       ///< Progress of the paste.
+	WID_RPT_CANCEL,         ///< Stop the paste.
+	WID_RPT_PRESETS,        ///< Open the presets window.
+};
+
+/** Widgets of the #RailPresetsWindow class. */
+enum RailPresetsWidgets : WidgetID {
+	WID_RPP_LIST,           ///< List of the presets.
+	WID_RPP_SCROLLBAR,      ///< Scrollbar of the list.
+	WID_RPP_LOAD,           ///< Put the selected preset in the clipboard.
+	WID_RPP_DELETE,         ///< Delete the selected preset.
+	WID_RPP_SAVE_GLOBAL,    ///< Save the clipboard as a preset of every game.
+	WID_RPP_SAVE_GAME,      ///< Save the clipboard as a preset of this game.
 };
 
 /** Widgets of the #BuildRailStationWindow class. */

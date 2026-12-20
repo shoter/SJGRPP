@@ -459,6 +459,10 @@ add_files(
     rail.h
     rail_cmd.cpp
     rail_cmd.h
+    rail_copy_paste.cpp
+    rail_copy_paste.h
+    rail_copy_paste_func.h
+    rail_copy_paste_gui.cpp
     rail_gui.cpp
     rail_gui.h
     rail_gui_type.h

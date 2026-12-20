@@ -2933,3 +2933,62 @@ STR_SHARING_FEE_MESSAGE_CANCELLED                               :{COMPANY} cance
 STR_SHARING_FEE_NEWS                                            :{BIG_FONT}{BLACK}{RAW_STRING}
 STR_ERROR_CAN_T_CHANGE_SHARING_FEE                              :{WHITE}Can't change the sharing fee...
 STR_ERROR_SHARING_FEE_ABOVE_MAXIMUM                             :{WHITE}... the highest fee allowed is {CURRENCY_LONG}
+
+STR_RAIL_TOOLBAR_TOOLTIP_COPY_RAIL                              :{BLACK}Copy railway: drag an area to copy the track, signals, depots, bridges and tunnels of your company in it
+STR_RAIL_TOOLBAR_TOOLTIP_PASTE_RAIL                             :{BLACK}Paste the copied railway, or a railway preset. The pieces that fit are built one after the other, without changing the land
+
+STR_RAIL_PASTE_CAPTION                                          :{WHITE}Paste Railway
+STR_RAIL_PASTE_ROTATE_LEFT                                      :{BLACK}Rotate left
+STR_RAIL_PASTE_ROTATE_LEFT_TOOLTIP                              :{BLACK}Rotate the copied railway a quarter turn anticlockwise
+STR_RAIL_PASTE_ROTATE_RIGHT                                     :{BLACK}Rotate right
+STR_RAIL_PASTE_ROTATE_RIGHT_TOOLTIP                             :{BLACK}Rotate the copied railway a quarter turn clockwise
+STR_RAIL_PASTE_MIRROR_X                                         :{BLACK}Mirror NE-SW
+STR_RAIL_PASTE_MIRROR_X_TOOLTIP                                 :{BLACK}Mirror the copied railway: its north-east and south-west sides swap
+STR_RAIL_PASTE_MIRROR_Y                                         :{BLACK}Mirror NW-SE
+STR_RAIL_PASTE_MIRROR_Y_TOOLTIP                                 :{BLACK}Mirror the copied railway: its north-west and south-east sides swap
+STR_RAIL_PASTE_RAILTYPE_AS_COPIED                               :Rail types as copied
+STR_RAIL_PASTE_RAILTYPE_TOOLBAR                                 :All as {STRING}
+STR_RAIL_PASTE_RAILTYPE_TOOLTIP                                 :{BLACK}Build each piece with the rail type it was copied with, or everything with the rail type of the rail toolbar
+STR_RAIL_PASTE_CLIPBOARD_EMPTY                                  :{BLACK}Nothing copied yet
+STR_RAIL_PASTE_CLIPBOARD                                        :{BLACK}Copied: {NUM} x {NUM} tiles, pieces: {NUM}
+STR_RAIL_PASTE_COST_NONE                                        :{BLACK}Cost: -
+STR_RAIL_PASTE_COST                                             :{BLACK}Cost: {GOLD}{CURRENCY_LONG}
+STR_RAIL_PASTE_COST_TOO_HIGH                                    :{BLACK}Cost: {RED}{CURRENCY_LONG} (not enough money)
+STR_RAIL_PASTE_POINT_AT_MAP                                     :{BLACK}Point at the map to see where it fits
+STR_RAIL_PASTE_FITS_ALL                                         :{BLACK}All {NUM} pieces fit here
+STR_RAIL_PASTE_BLOCKED                                          :{RED}{NUM} of {NUM} pieces do not fit here
+STR_RAIL_PASTE_INFO_TOOLTIP                                     :{BLACK}What a click on the map would build: the cost of the pieces that fit, and how many do not fit. Those are red on the map and are left out
+STR_RAIL_PASTE_PROGRESS                                         :Building: {NUM} of {NUM}, failed: {NUM}
+STR_RAIL_PASTE_SUMMARY                                          :Built: {NUM}, already there: {NUM}, failed: {NUM}
+STR_RAIL_PASTE_SUMMARY_CANCELLED                                :Built: {NUM}, already there: {NUM}, failed: {NUM}, cancelled: {NUM}
+STR_RAIL_PASTE_PROGRESS_TOOLTIP                                 :{BLACK}Progress of the paste; when it is done, what became of the last paste
+STR_RAIL_PASTE_CANCEL                                           :{BLACK}Cancel
+STR_RAIL_PASTE_CANCEL_TOOLTIP                                   :{BLACK}Stop the paste: what is built stays, the rest is not built
+STR_RAIL_PASTE_PRESETS                                          :{BLACK}Presets
+STR_RAIL_PASTE_PRESETS_TOOLTIP                                  :{BLACK}Save the copied railway as a preset, or paste a saved one
+STR_RAIL_PASTE_FINISHED                                         :{WHITE}Railway paste finished
+STR_RAIL_PASTE_FINISHED_DETAIL                                  :{WHITE}Built: {NUM}, already there: {NUM}, not built: {NUM}
+
+STR_RAIL_PRESETS_CAPTION                                        :{WHITE}Railway Presets
+STR_RAIL_PRESETS_LIST_TOOLTIP                                   :{BLACK}The presets of every game, and those saved for this game. Click a preset to select it, double click to paste it
+STR_RAIL_PRESETS_NONE                                           :No presets yet. Copy a railway, then save it here
+STR_RAIL_PRESETS_UNREADABLE                                     :The presets file can't be read by this version of the game
+STR_RAIL_PRESETS_SIZE                                           :{NUM} x {NUM}, pieces: {NUM}
+STR_RAIL_PRESETS_SCOPE_GLOBAL                                   :Every game
+STR_RAIL_PRESETS_SCOPE_GAME                                     :This game
+STR_RAIL_PRESETS_LOAD                                           :{BLACK}Paste
+STR_RAIL_PRESETS_LOAD_TOOLTIP                                   :{BLACK}Copy the selected preset and start pasting it
+STR_RAIL_PRESETS_DELETE                                         :{BLACK}Delete
+STR_RAIL_PRESETS_DELETE_TOOLTIP                                 :{BLACK}Delete the selected preset
+STR_RAIL_PRESETS_SAVE_GLOBAL                                    :{BLACK}Save for every game
+STR_RAIL_PRESETS_SAVE_GLOBAL_TOOLTIP                            :{BLACK}Save the copied railway as a preset that every game shows
+STR_RAIL_PRESETS_SAVE_GAME                                      :{BLACK}Save for this game
+STR_RAIL_PRESETS_SAVE_GAME_TOOLTIP                              :{BLACK}Save the copied railway as a preset that only this game shows: this savegame and the saves made from it, or this server
+STR_RAIL_PRESETS_NAME_QUERY_CAPTION                             :{WHITE}Name of the preset
+
+STR_ERROR_RAIL_COPY_CAN_T_COPY                                  :{WHITE}Can't copy this area...
+STR_ERROR_RAIL_COPY_NOTHING                                     :{WHITE}... there is no railway of your company in it
+STR_ERROR_RAIL_COPY_TOO_LARGE                                   :{WHITE}... an area can be {NUM} tiles long at most
+STR_ERROR_RAIL_PRESETS_CAN_T_SAVE                               :{WHITE}Can't save the railway presets...
+STR_ERROR_RAIL_PRESETS_FILE_UNREADABLE                          :{WHITE}... the presets file can't be read by this version of the game, so it is left as it is
+STR_ERROR_RAIL_PRESETS_FILE_WRITE                               :{WHITE}... the file could not be written

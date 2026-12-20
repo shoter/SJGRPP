@@ -58,6 +58,8 @@
 
 #include <variant>
 
+#include "rail_copy_paste_func.h"
+
 #include "safeguards.h"
 
 
@@ -542,6 +544,39 @@ struct BuildRailToolbarWindow : Window {
 	RailType railtype = INVALID_RAILTYPE; ///< Rail type to build.
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
 
+	/**
+	 * Draw the picture of the copy or the paste button: two sheets, or a clipboard with a sheet.
+	 * The base graphics have no such pictures, so they are drawn here.
+	 * @param r The button.
+	 * @param paste Draw the picture of the paste button.
+	 * @param lowered Whether the button is pressed.
+	 * @param disabled Whether the button is disabled.
+	 */
+	static void DrawRailCopyPasteIcon(const Rect &r, bool paste, bool lowered, bool disabled)
+	{
+		const int unit = std::max(1, ScaleGUITrad(1));
+		/* A sheet of 9 by 11 units with two lines of 'text'. */
+		auto sheet = [&](int x, int y) {
+			GfxFillRect(x, y, x + 9 * unit - 1, y + 11 * unit - 1, PC_BLACK);
+			GfxFillRect(x + unit, y + unit, x + 8 * unit - 1, y + 10 * unit - 1, disabled ? PC_GREY : PC_WHITE);
+			for (int line : {3, 5, 7}) GfxFillRect(x + 2 * unit, y + line * unit, x + 7 * unit - 1, y + (line + 1) * unit - 1, PC_GREY);
+		};
+
+		const int x = CentreBounds(r.left, r.right, 14 * unit) + (lowered ? unit : 0);
+		const int y = CentreBounds(r.top, r.bottom, 16 * unit) + (lowered ? unit : 0);
+		if (paste) {
+			/* The board, its clip, and a sheet on it. */
+			GfxFillRect(x, y + 2 * unit, x + 14 * unit - 1, y + 16 * unit - 1, PC_BLACK);
+			GfxFillRect(x + unit, y + 3 * unit, x + 13 * unit - 1, y + 15 * unit - 1, disabled ? PC_DARK_GREY : PixelColour{0x3C});
+			GfxFillRect(x + 4 * unit, y, x + 10 * unit - 1, y + 3 * unit - 1, PC_BLACK);
+			GfxFillRect(x + 5 * unit, y + unit, x + 9 * unit - 1, y + 2 * unit - 1, PC_GREY);
+			sheet(x + 3 * unit, y + 4 * unit);
+		} else {
+			sheet(x, y);
+			sheet(x + 5 * unit, y + 5 * unit);
+		}
+	}
+
 	BuildRailToolbarWindow(WindowDesc &desc, RailType railtype) : Window(desc), railtype(railtype)
 	{
 		this->invalidation_policy = WindowInvalidationPolicy::QueueSingle;
@@ -702,6 +737,7 @@ struct BuildRailToolbarWindow : Window {
 			Dimension d = GetSpriteSize(SPR_BLOT);
 			DrawSprite(SPR_BLOT, PALETTE_TO_GREY, (r.left + r.right - d.width) / 2, (r.top + r.bottom - d.height) / 2);
 		}
+		if (widget == WID_RAT_COPY || widget == WID_RAT_PASTE) DrawRailCopyPasteIcon(r, widget == WID_RAT_PASTE, this->IsWidgetLowered(widget), this->IsWidgetDisabled(widget));
 	}
 
 	/**
@@ -729,6 +765,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return SPR_CURSOR_BRIDGE;
 			case WID_RAT_BUILD_TUNNEL: return GetRailTypeInfo(_cur_railtype)->cursor.tunnel;
 			case WID_RAT_CONVERT_RAIL: return GetRailTypeInfo(_cur_railtype)->cursor.convert;
+			case WID_RAT_COPY: return SPR_CURSOR_CLONE_TRAIN;
+			case WID_RAT_PASTE: return GetRailTypeInfo(_cur_railtype)->cursor.autorail;
 			default: NOT_REACHED();
 		}
 	}
@@ -754,6 +792,8 @@ struct BuildRailToolbarWindow : Window {
 			case WID_RAT_BUILD_BRIDGE: return HT_RECT;
 			case WID_RAT_BUILD_TUNNEL: return HT_SPECIAL | HT_TUNNEL;
 			case WID_RAT_CONVERT_RAIL: return _ctrl_pressed ? HT_RAIL : HT_RECT | HT_DIAGONAL;
+			case WID_RAT_COPY: return HT_RECT;
+			case WID_RAT_PASTE: return HT_RECT;
 			default: NOT_REACHED();
 		}
 	}
@@ -844,6 +884,10 @@ struct BuildRailToolbarWindow : Window {
 				if (started && _ctrl_pressed) _thd.square_palette = SPR_ZONING_INNER_HIGHLIGHT_GREEN;
 				break;
 			}
+
+			case WID_RAT_PASTE:
+				if (started) ShowRailPasteWindow(this);
+				break;
 		}
 	}
 
@@ -944,6 +988,14 @@ struct BuildRailToolbarWindow : Window {
 				}
 				break;
 
+			case WID_RAT_COPY:
+				VpStartPlaceSizing(tile, VPM_X_AND_Y, DDSP_COPY_RAIL);
+				break;
+
+			case WID_RAT_PASTE:
+				RailPasteAt(tile);
+				break;
+
 			default: NOT_REACHED();
 		}
 	}
@@ -985,6 +1037,11 @@ struct BuildRailToolbarWindow : Window {
 
 				case DDSP_CONVERT_RAIL:
 					Command<Commands::ConvertRail>::Post(STR_ERROR_CAN_T_CONVERT_RAIL, CommandCallback::PlaySound_CONSTRUCTION_RAIL, end_tile, start_tile, _cur_railtype, _ctrl_pressed);
+					break;
+
+				case DDSP_COPY_RAIL:
+					/* With something copied the next thing to do is to paste it. */
+					if (RailCopyArea(start_tile, end_tile) && !this->IsWidgetLowered(WID_RAT_PASTE)) this->OnClick(Point(), WID_RAT_PASTE, 1);
 					break;
 
 				case DDSP_CONVERT_RAIL_TRACK: {
@@ -1044,6 +1101,7 @@ struct BuildRailToolbarWindow : Window {
 		CloseWindowById(WindowClass::BuildWaypoint, TransportType::Rail);
 		CloseWindowById(WindowClass::JoinStation, 0);
 		CloseWindowByClass(WindowClass::BuildBridge);
+		CloseWindowById(WindowClass::RailPaste, 0);
 	}
 
 	void OnPlacePresize([[maybe_unused]] Point pt, TileIndex tile) override
@@ -1121,6 +1179,8 @@ struct BuildRailToolbarWindow : Window {
 		Hotkey('R', "remove", WID_RAT_REMOVE),
 		Hotkey('C', "convert", WID_RAT_CONVERT_RAIL),
 		Hotkey(WKC_CTRL | 'C', "convert_track", WID_RAT_CONVERT_RAIL_TRACK),
+		Hotkey(WKC_SHIFT | 'C', "copy", WID_RAT_COPY),
+		Hotkey(WKC_SHIFT | 'V', "paste", WID_RAT_PASTE),
 		Hotkey(WKC_L_BRACKET, "prev_railtype", to_underlying(SpecialListHotkeys::PreviousItem)),
 		Hotkey(WKC_R_BRACKET, "next_railtype", to_underlying(SpecialListHotkeys::NextItem)),
 		Hotkey(WKC_L_BRACKET | WKC_CTRL, "first_railtype", to_underlying(SpecialListHotkeys::FirstItem)),
@@ -1170,6 +1230,13 @@ static constexpr std::initializer_list<NWidgetPart> _nested_build_rail_widgets =
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_REMOVE, STR_RAIL_TOOLBAR_TOOLTIP_TOGGLE_BUILD_REMOVE_FOR),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_RAT_CONVERT_RAIL),
 						SetFill(0, 1), SetToolbarMinimalSize(1), SetSpriteTip(SPR_IMG_CONVERT_RAIL, STR_NULL),
+
+		NWidget(WWT_PANEL, Colours::DarkGreen), SetToolbarSpacerMinimalSize(), EndContainer(),
+
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_RAT_COPY),
+						SetFill(0, 1), SetToolbarMinimalSize(1), SetStringTip(STR_EMPTY, STR_RAIL_TOOLBAR_TOOLTIP_COPY_RAIL),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_RAT_PASTE),
+						SetFill(0, 1), SetToolbarMinimalSize(1), SetStringTip(STR_EMPTY, STR_RAIL_TOOLBAR_TOOLTIP_PASTE_RAIL),
 	EndContainer(),
 };
 
@@ -1190,6 +1257,25 @@ static WindowDesc _build_rail_desc(__FILE__, __LINE__,
  * @param railtype Rail type to open the window for
  * @return newly opened rail toolbar, or nullptr if the toolbar could not be opened.
  */
+/**
+ * The rail type of the rail toolbar.
+ * @return The rail type the toolbar builds, or the one it last built with when it is closed.
+ */
+RailType GetRailToolbarRailType()
+{
+	return _cur_railtype;
+}
+
+/** Open the rail toolbar when needed and start its paste tool. */
+void ActivateRailPasteTool()
+{
+	extern RailType _last_built_railtype;
+	Window *w = FindWindowById(WindowClass::BuildToolbar, TransportType::Rail);
+	if (w == nullptr) w = ShowBuildRailToolbar(_last_built_railtype);
+	if (w == nullptr) return;
+	if (!w->IsWidgetLowered(WID_RAT_PASTE)) w->OnHotkey(WID_RAT_PASTE);
+}
+
 Window *ShowBuildRailToolbar(RailType railtype)
 {
 	if (!Company::IsValidID(_local_company)) return nullptr;

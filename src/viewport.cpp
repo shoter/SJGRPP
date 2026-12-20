@@ -144,6 +144,8 @@
 #include "debug_bridge.h"
 #include "core/format.hpp"
 
+#include "rail_copy_paste_func.h"
+
 #include "safeguards.h"
 
 Point _tile_fract_coords;
@@ -1802,6 +1804,30 @@ static void HighlightTownLocalAuthorityTiles(const TileInfo *ti)
  * Checks if the specified tile is selected and if so draws selection using correct selectionstyle.
  * @param *ti TileInfo Tile that is being drawn
  */
+/**
+ * Draw the preview of a railway paste on a tile: the pieces of track in the colour of the selection when they
+ * can be built and in red when they can not, and an outline of the tile for depots, bridges and tunnels.
+ * @param ti The tile.
+ */
+static void DrawRailPastePreview(const TileInfo *ti)
+{
+	const RailPastePreviewTile *mark = GetRailPastePreviewTile(ti->tile);
+	if (mark == nullptr) return;
+
+	if (mark->square != RailPastePreviewTile::Square::None) {
+		DrawTileSelectionRect(ti, mark->square == RailPastePreviewTile::Square::Blocked ? PALETTE_SEL_TILE_RED : PAL_NONE);
+	}
+	for (Track track : SetTrackBitIterator(mark->fits)) DrawAutorailSelection(ti, static_cast<HighLightStyle>(track), PAL_NONE);
+	for (Track track : SetTrackBitIterator(mark->blocked)) DrawAutorailSelection(ti, static_cast<HighLightStyle>(track), PALETTE_SEL_TILE_RED);
+
+	if (mark->blocked != TRACK_BIT_NONE || mark->square == RailPastePreviewTile::Square::Blocked) {
+		/* What blocks a piece often hides the ground: outline the tile in red once more, in front of what stands on it. */
+		static constexpr int8_t ABOVE = 100;
+		AddSortableSpriteToDraw(SPR_SELECT_TILE + SlopeToSpriteOffset(ti->tileh), PALETTE_SEL_TILE_RED, ti->x, ti->y, ti->z + 7,
+				SpriteBounds({0, 0, ABOVE}, {TILE_SIZE, TILE_SIZE, 1}, {0, 0, -ABOVE}));
+	}
+}
+
 static void DrawTileSelection(const TileInfo *ti)
 {
 	/* Highlight tiles inside local authority of selected towns. */
@@ -1814,11 +1840,14 @@ static void DrawTileSelection(const TileInfo *ti)
 	TileHighlightType tht = GetTileHighlightType(ti->tile);
 	DrawTileHighlightType(ti, tht);
 
+	DrawRailPastePreview(ti);
+
 	switch (_thd.drawstyle & HT_DRAG_MASK) {
 		default: break; // No tile selection active?
 
 		case HT_RECT:
-			if (!is_redsq) {
+			/* The preview of a railway paste takes the place of the selected tile. */
+			if (!is_redsq && !IsRailPastePreviewActive()) {
 				if (IsInsideSelectedRectangle(ti->x, ti->y)) {
 					DrawTileSelectionRect(ti, _thd.square_palette);
 				} else if (_thd.outersize.x > 0 && (tht == TileHighlightType::None || tht == TileHighlightType::Red) &&
