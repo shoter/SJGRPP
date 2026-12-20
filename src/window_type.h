@@ -904,6 +904,18 @@ enum class WindowClass : uint16_t {
 	 */
 	GrowthGraph,
 
+	/**
+	 * Library of rail blueprints; %Window numbers:
+	 *   - 0 = #RailBlueprintLibraryWidgets
+	 */
+	RailBlueprints,
+
+	/**
+	 * Options of the paste tool of the rail toolbar; %Window numbers:
+	 *   - 0 = #RailPasteWidgets
+	 */
+	RailPaste,
+
 	End,              ///< End sentinel.
 	Invalid = 0xFFFF, ///< Invalid window.
 };

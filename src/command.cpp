@@ -42,6 +42,7 @@
 
 #include "table/strings.h"
 
+#include "rail_blueprint_func.h"
 #include "safeguards.h"
 
 ClientID _cmd_client_id = ClientID::Invalid;
@@ -466,6 +467,14 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		CheckCaches(true, nullptr, flags);
 	}
 
+	bool quiet = false; // The cost is shown with the cost of the whole paste.
+	if ((intl_flags & (DCIF_NETWORK_COMMAND | DCIF_NOT_MY_CMD)) == DCIF_NETWORK_COMMAND) {
+		/* A command of this client came back from the server: the queue that pastes railways waits for its own ones. */
+		quiet = RailPasteOnOwnNetworkCommand(cmd, tile, res);
+	} else if (!only_sending) {
+		quiet = IsRailPasteExecuting();
+	}
+
 	if (res.Failed()) {
 		/* Only show the error when it's for us. */
 		if (estimate_only || (IsLocalCompany() && error_msg != 0 && !(intl_flags & DCIF_NOT_MY_CMD))) {
@@ -473,7 +482,7 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		}
 	} else if (estimate_only) {
 		ShowEstimatedCostOrIncome(res.GetCost(), x, y);
-	} else if (!only_sending && tile != 0 && IsLocalCompany() && _game_mode != GameMode::Editor && HasBit(_extra_display_opt, XDO_SHOW_MONEY_TEXT_EFFECTS)) {
+	} else if (!quiet && !only_sending && tile != 0 && IsLocalCompany() && _game_mode != GameMode::Editor && HasBit(_extra_display_opt, XDO_SHOW_MONEY_TEXT_EFFECTS)) {
 		/* Only show the cost animation when we did actually
 		 * execute the command, i.e. we're not sending it to
 		 * the server, when it has cost the local company

@@ -144,6 +144,7 @@
 #include "debug_bridge.h"
 #include "core/format.hpp"
 
+#include "rail_blueprint_func.h"
 #include "safeguards.h"
 
 Point _tile_fract_coords;
@@ -1820,7 +1821,20 @@ static void DrawTileSelection(const TileInfo *ti)
 		case HT_RECT:
 			if (!is_redsq) {
 				if (IsInsideSelectedRectangle(ti->x, ti->y)) {
-					DrawTileSelectionRect(ti, _thd.square_palette);
+					if (_rail_paste_preview_active) {
+						/* The paste tool of the rail toolbar: show the pieces it will build instead of a filled area. */
+						const uint8_t preview = GetRailPastePreviewBits((ti->x - _thd.pos.x) / (int)TILE_SIZE, (ti->y - _thd.pos.y) / (int)TILE_SIZE);
+						if ((preview & RAIL_PASTE_PREVIEW_SOLID) != 0) {
+							DrawTileSelectionRect(ti, _thd.square_palette);
+						} else if ((preview & RAIL_PASTE_PREVIEW_SPAN) != 0) {
+							DrawTileSelectionRect(ti, PALETTE_SEL_TILE_BLUE);
+						}
+						for (Track track : SetTrackBitIterator(static_cast<TrackBits>(preview & RAIL_PASTE_PREVIEW_TRACKS))) {
+							DrawAutorailSelection(ti, static_cast<HighLightStyle>(track));
+						}
+					} else {
+						DrawTileSelectionRect(ti, _thd.square_palette);
+					}
 				} else if (_thd.outersize.x > 0 && (tht == TileHighlightType::None || tht == TileHighlightType::Red) &&
 						/* Check if it's inside the outer area? */
 						IsInsideBS(ti->x, _thd.pos.x + _thd.offs.x, _thd.size.x + _thd.outersize.x) &&

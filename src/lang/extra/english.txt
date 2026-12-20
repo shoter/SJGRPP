@@ -2940,3 +2940,109 @@ STR_SHARING_FEE_MESSAGE_CANCELLED                               :{COMPANY} cance
 STR_SHARING_FEE_NEWS                                            :{BIG_FONT}{BLACK}{RAW_STRING}
 STR_ERROR_CAN_T_CHANGE_SHARING_FEE                              :{WHITE}Can't change the sharing fee...
 STR_ERROR_SHARING_FEE_ABOVE_MAXIMUM                             :{WHITE}... the highest fee allowed is {CURRENCY_LONG}
+
+STR_RAIL_TOOLBAR_TOOLTIP_COPY                                   :{BLACK}Copy railway: drag over an area to copy the track, signals, depots, bridges and tunnels of your company in it
+STR_RAIL_TOOLBAR_TOOLTIP_PASTE                                  :{BLACK}Paste railway: click on the map to build what was copied. R turns it a quarter turn
+STR_RAIL_TOOLBAR_TOOLTIP_BLUEPRINTS                             :{BLACK}Blueprint library: copied railways kept by name, to build them again later or in another game
+
+STR_RAIL_COPY_ERROR_CAN_T_COPY                                  :{WHITE}Can't copy railway...
+STR_RAIL_COPY_ERROR_NOTHING                                     :{WHITE}... there is no railway of your company in the area
+STR_RAIL_COPY_ERROR_TOO_LARGE                                   :{WHITE}... the area is longer than {NUM} tiles
+STR_RAIL_PASTE_ERROR_CLIPBOARD_EMPTY                            :{WHITE}Nothing to paste: copy a railway or load a blueprint first
+STR_RAIL_PASTE_ERROR_CAN_T_PASTE                                :{WHITE}Can't paste now: too many pastes are waiting to be built
+STR_RAIL_PASTE_ERROR_NO_MONEY                                   :{WHITE}Paste stopped: not enough money
+STR_RAIL_PASTE_ERROR_NO_MONEY_DETAIL                            :{WHITE}{NUM} of {NUM} pieces built, {NUM} left. Paste again at the same place to build the rest
+STR_RAIL_PASTE_ERROR_PIECES_FAILED                              :{WHITE}{NUM} of {NUM} pieces could not be built
+STR_RAIL_PASTE_ERROR_PIECES_FAILED_DETAIL                       :{WHITE}{NUM} built, {NUM} there already. The land does not fit or something is in the way
+
+STR_RAIL_PASTE_CAPTION                                          :{WHITE}Paste Railway
+STR_RAIL_PASTE_INFO                                             :{BLACK}{NUM} x {NUM} tiles, {NUM} piece{P "" s}
+STR_RAIL_PASTE_INFO_EMPTY                                       :{BLACK}Nothing copied
+STR_RAIL_PASTE_PREVIEW_TOOLTIP                                  :{BLACK}What will be built, seen as on the map: track (white), signals (red), depots (yellow), bridges (blue) and tunnels (orange, dashed)
+STR_RAIL_PASTE_ROTATE_LEFT                                      :{BLACK}Turn left
+STR_RAIL_PASTE_ROTATE_LEFT_TOOLTIP                              :{BLACK}Turn what is pasted a quarter turn anticlockwise
+STR_RAIL_PASTE_ROTATE_RIGHT                                     :{BLACK}Turn right
+STR_RAIL_PASTE_ROTATE_RIGHT_TOOLTIP                             :{BLACK}Turn what is pasted a quarter turn clockwise
+STR_RAIL_PASTE_STATUS_IDLE                                      :{BLACK}Click on the map to build
+STR_RAIL_PASTE_STATUS_RUNNING                                   :{BLACK}Building: {NUM} of {NUM}
+STR_RAIL_PASTE_STATUS_PAUSED                                    :{BLACK}Game paused: {NUM} of {NUM}
+STR_RAIL_PASTE_STATUS_FINISHED                                  :{BLACK}{NUM} built, {NUM} there already, {NUM} failed
+STR_RAIL_PASTE_STATUS_NO_MONEY                                  :{BLACK}No money: {NUM} of {NUM} built
+STR_RAIL_PASTE_STATUS_CANCELLED                                 :{BLACK}Stopped: {NUM} of {NUM} built
+STR_RAIL_PASTE_STATUS_TOOLTIP                                   :{BLACK}Progress of building. Pieces are built one after the other; what the land does not allow is counted as failed
+STR_RAIL_PASTE_CANCEL                                           :{BLACK}Stop building
+STR_RAIL_PASTE_CANCEL_TOOLTIP                                   :{BLACK}Stop building what was pasted. What is built already stays
+STR_RAIL_PASTE_SAVE                                             :{BLACK}Save...
+STR_RAIL_PASTE_SAVE_TOOLTIP                                     :{BLACK}Keep this railway as a blueprint in the library
+STR_RAIL_PASTE_LIBRARY                                          :{BLACK}Library
+STR_RAIL_PASTE_LIBRARY_TOOLTIP                                  :{BLACK}Open the blueprint library
+
+STR_RAIL_BLUEPRINTS_CAPTION                                     :{WHITE}Rail Blueprints ({NUM} of {NUM})
+STR_RAIL_BLUEPRINTS_SCOPE_ALL                                   :{BLACK}All
+STR_RAIL_BLUEPRINTS_SCOPE_ALL_TOOLTIP                           :{BLACK}Show the global blueprints and the blueprints of this game
+STR_RAIL_BLUEPRINTS_SCOPE_GLOBAL                                :{BLACK}Global
+STR_RAIL_BLUEPRINTS_SCOPE_GLOBAL_TOOLTIP                        :{BLACK}Show the global blueprints, which are there in every game
+STR_RAIL_BLUEPRINTS_SCOPE_GAME                                  :{BLACK}This game
+STR_RAIL_BLUEPRINTS_SCOPE_GAME_TOOLTIP                          :{BLACK}Show the blueprints of this game: this saved game or this server
+STR_RAIL_BLUEPRINTS_SORT_NAME                                   :Name
+STR_RAIL_BLUEPRINTS_SORT_DATE                                   :Date saved
+STR_RAIL_BLUEPRINTS_SORT_SIZE                                   :Size
+STR_RAIL_BLUEPRINTS_FOLDER_FILTER                               :{BLACK}Folder: {RAW_STRING}
+STR_RAIL_BLUEPRINTS_FOLDER_FILTER_TOOLTIP                       :{BLACK}Show the blueprints of one folder only
+STR_RAIL_BLUEPRINTS_FOLDER_ALL                                  :All
+STR_RAIL_BLUEPRINTS_FOLDER_NONE                                 :(none)
+STR_RAIL_BLUEPRINTS_FOLDER_NEW                                  :New folder...
+STR_RAIL_BLUEPRINTS_FILTER_TOOLTIP                              :{BLACK}Show the blueprints with this text in their name only
+STR_RAIL_BLUEPRINTS_LIST_TOOLTIP                                :{BLACK}Blueprints: name, size in tiles, number of pieces and where it is kept. Click to select, double click to build it
+STR_RAIL_BLUEPRINTS_LIST_EMPTY                                  :{BLACK}No blueprints. Copy a railway and save it here
+STR_RAIL_BLUEPRINTS_LIST_NO_MATCH                               :{BLACK}No blueprint matches
+STR_RAIL_BLUEPRINTS_LIST_NAME_IN_FOLDER                         :{SILVER}{RAW_STRING} / {WHITE}{RAW_STRING}
+STR_RAIL_BLUEPRINTS_LIST_SIZE                                   :{NUM} x {NUM}
+STR_RAIL_BLUEPRINTS_LIST_GLOBAL                                 :Global
+STR_RAIL_BLUEPRINTS_LIST_GAME                                   :This game
+STR_RAIL_BLUEPRINTS_PREVIEW_TOOLTIP                             :{BLACK}The selected blueprint, seen as on the map: track (white), signals (red), depots (yellow), bridges (blue) and tunnels (orange, dashed)
+STR_RAIL_BLUEPRINTS_PREVIEW_NONE                                :{BLACK}Select a blueprint
+STR_RAIL_BLUEPRINTS_DETAILS_NAME                                :{WHITE}{RAW_STRING}
+STR_RAIL_BLUEPRINTS_DETAILS_SIZE                                :{BLACK}Size: {GOLD}{NUM} x {NUM} tiles
+STR_RAIL_BLUEPRINTS_DETAILS_PIECES                              :{BLACK}Track: {GOLD}{NUM}{BLACK}  Signals: {GOLD}{NUM}{BLACK}  Depots: {GOLD}{NUM}
+STR_RAIL_BLUEPRINTS_DETAILS_SPANS                               :{BLACK}Bridges: {GOLD}{NUM}{BLACK}  Tunnels: {GOLD}{NUM}
+STR_RAIL_BLUEPRINTS_DETAILS_KEPT                                :{BLACK}Kept: {GOLD}{STRING}{BLACK}  Folder: {GOLD}{RAW_STRING}
+STR_RAIL_BLUEPRINTS_DETAILS_SAVED                               :{BLACK}Saved: {GOLD}{RAW_STRING}
+STR_RAIL_BLUEPRINTS_DETAILS_EXPORTED                            :{GREEN}Text copied to the clipboard
+STR_RAIL_BLUEPRINTS_DETAILS_TOOLTIP                             :{BLACK}Details of the selected blueprint
+STR_RAIL_BLUEPRINTS_SAVE                                        :{BLACK}Save clipboard
+STR_RAIL_BLUEPRINTS_SAVE_TOOLTIP                                :{BLACK}Keep what was copied as a blueprint: a global one, or one of this game
+STR_RAIL_BLUEPRINTS_SAVE_GLOBAL                                 :As a global blueprint
+STR_RAIL_BLUEPRINTS_SAVE_GAME                                   :As a blueprint of this game
+STR_RAIL_BLUEPRINTS_LOAD                                        :{BLACK}Build
+STR_RAIL_BLUEPRINTS_LOAD_TOOLTIP                                :{BLACK}Take the selected blueprint and start the paste tool to build it
+STR_RAIL_BLUEPRINTS_RENAME                                      :{BLACK}Rename
+STR_RAIL_BLUEPRINTS_RENAME_TOOLTIP                              :{BLACK}Change the name of the selected blueprint
+STR_RAIL_BLUEPRINTS_DELETE                                      :{BLACK}Delete
+STR_RAIL_BLUEPRINTS_DELETE_TOOLTIP                              :{BLACK}Delete the selected blueprint
+STR_RAIL_BLUEPRINTS_MOVE_TO_GLOBAL                              :{BLACK}Make global
+STR_RAIL_BLUEPRINTS_MOVE_TO_GAME                                :{BLACK}Move to this game
+STR_RAIL_BLUEPRINTS_MOVE_TOOLTIP                                :{BLACK}Move the selected blueprint: from this game to the global ones, or from the global ones to this game
+STR_RAIL_BLUEPRINTS_COPY_TO_GLOBAL                              :{BLACK}Copy to global
+STR_RAIL_BLUEPRINTS_COPY_TO_GAME                                :{BLACK}Copy to this game
+STR_RAIL_BLUEPRINTS_COPY_TOOLTIP                                :{BLACK}Make a copy of the selected blueprint: a global one of a blueprint of this game, or the other way round
+STR_RAIL_BLUEPRINTS_FOLDER                                      :{BLACK}Folder
+STR_RAIL_BLUEPRINTS_FOLDER_TOOLTIP                              :{BLACK}Put the selected blueprint in a folder, or take it out of its folder
+STR_RAIL_BLUEPRINTS_EXPORT                                      :{BLACK}Export
+STR_RAIL_BLUEPRINTS_EXPORT_TOOLTIP                              :{BLACK}Copy the selected blueprint as text to the clipboard of your computer, to give it to another player
+STR_RAIL_BLUEPRINTS_IMPORT                                      :{BLACK}Import
+STR_RAIL_BLUEPRINTS_IMPORT_TOOLTIP                              :{BLACK}Make a blueprint of the text in the clipboard of your computer, which another player exported
+STR_RAIL_BLUEPRINTS_QUERY_NAME                                  :{WHITE}Name of the blueprint
+STR_RAIL_BLUEPRINTS_QUERY_FOLDER                                :{WHITE}Name of the folder
+STR_RAIL_BLUEPRINTS_QUERY_DELETE_CAPTION                        :{WHITE}Delete blueprint
+STR_RAIL_BLUEPRINTS_QUERY_DELETE                                :{WHITE}Delete the blueprint '{RAW_STRING}'?
+STR_RAIL_BLUEPRINTS_DEFAULT_NAME                                :Blueprint {NUM} x {NUM}
+STR_RAIL_BLUEPRINTS_IMPORTED_NAME                               :Imported blueprint
+STR_RAIL_BLUEPRINTS_ERROR_SAVE                                  :{WHITE}Can't save the blueprint...
+STR_RAIL_BLUEPRINTS_ERROR_FILE                                  :{WHITE}... the file with the blueprints can't be written
+STR_RAIL_BLUEPRINTS_ERROR_NOTHING_COPIED                        :{WHITE}... nothing was copied yet
+STR_RAIL_BLUEPRINTS_ERROR_IMPORT                                :{WHITE}Can't import a blueprint...
+STR_RAIL_BLUEPRINTS_ERROR_IMPORT_NO_TEXT                        :{WHITE}... there is no text in the clipboard
+STR_RAIL_BLUEPRINTS_ERROR_IMPORT_BAD_TEXT                       :{WHITE}... the text in the clipboard is not a blueprint, or it is damaged
+STR_RAIL_BLUEPRINTS_ERROR_IMPORT_VERSION                        :{WHITE}... the blueprint was made by a newer version of the game
+STR_RAIL_BLUEPRINTS_ERROR_EXPORT                                :{WHITE}Can't copy the text to the clipboard

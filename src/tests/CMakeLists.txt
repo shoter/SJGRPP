@@ -19,6 +19,7 @@ add_test_files(
     mock_spritecache.h
     neutral_station_list.cpp
     overseas.cpp
+    rail_blueprint.cpp
     rl_braking_lookahead.cpp
     saveload_file_writer.cpp
     sector_area_rights.cpp

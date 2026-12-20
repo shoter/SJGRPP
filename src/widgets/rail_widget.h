@@ -31,6 +31,46 @@ enum RailToolbarWidgets : WidgetID {
 	WID_RAT_REMOVE,         ///< Bulldozer to remove rail.
 	WID_RAT_CONVERT_RAIL,   ///< Convert other rail to this type.
 	WID_RAT_CONVERT_RAIL_TRACK, ///< Convert other rail to this type (track).
+	WID_RAT_COPY,           ///< Copy the railway of an area.
+	WID_RAT_PASTE,          ///< Build the copied railway.
+	WID_RAT_BLUEPRINTS,     ///< Open the blueprint library.
+};
+
+/** Widgets of the #RailPasteWindow class. */
+enum RailPasteWidgets : WidgetID {
+	WID_RP_PREVIEW,      ///< Drawing of what will be built.
+	WID_RP_INFO,         ///< Size and number of pieces of what will be built.
+	WID_RP_ROTATE_LEFT,  ///< Turn a quarter turn anticlockwise.
+	WID_RP_ROTATE_RIGHT, ///< Turn a quarter turn clockwise.
+	WID_RP_STATUS,       ///< Progress of the paste.
+	WID_RP_CANCEL,       ///< Stop the paste.
+	WID_RP_SAVE,         ///< Keep what will be built as a preset.
+	WID_RP_LIBRARY,      ///< Open the blueprint library.
+};
+
+/** Widgets of the #RailBlueprintLibraryWindow class. */
+enum RailBlueprintLibraryWidgets : WidgetID {
+	WID_RBL_CAPTION,       ///< Caption of the window.
+	WID_RBL_SCOPE_ALL,     ///< Show the presets of every game and of this game.
+	WID_RBL_SCOPE_GLOBAL,  ///< Show the presets of every game.
+	WID_RBL_SCOPE_GAME,    ///< Show the presets of this game.
+	WID_RBL_SORT_ORDER,    ///< Ascending or descending.
+	WID_RBL_SORT_CRITERIA, ///< What to sort by.
+	WID_RBL_FOLDER_FILTER, ///< Which folder to show.
+	WID_RBL_FILTER,        ///< Text the names have to contain.
+	WID_RBL_LIST,          ///< The presets.
+	WID_RBL_SCROLLBAR,     ///< Scrollbar of the presets.
+	WID_RBL_PREVIEW,       ///< Drawing of the selected preset.
+	WID_RBL_DETAILS,       ///< Details of the selected preset.
+	WID_RBL_SAVE,          ///< Keep the clipboard as a preset.
+	WID_RBL_LOAD,          ///< Put the selected preset in the clipboard and start pasting.
+	WID_RBL_RENAME,        ///< Rename the selected preset.
+	WID_RBL_DELETE,        ///< Delete the selected preset.
+	WID_RBL_MOVE_SCOPE,    ///< Move the selected preset to this game or to every game.
+	WID_RBL_COPY_SCOPE,    ///< Copy the selected preset to this game or to every game.
+	WID_RBL_FOLDER,        ///< Put the selected preset in a folder.
+	WID_RBL_EXPORT,        ///< Copy the text form of the selected preset to the system clipboard.
+	WID_RBL_IMPORT,        ///< Make a preset of the text in the system clipboard.
 };
 
 /** Widgets of the #BuildRailStationWindow class. */

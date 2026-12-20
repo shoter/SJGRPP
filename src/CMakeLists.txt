@@ -460,6 +460,13 @@ add_files(
     rail.h
     rail_cmd.cpp
     rail_cmd.h
+    rail_blueprint.cpp
+    rail_blueprint.h
+    rail_blueprint_func.h
+    rail_blueprint_gui.cpp
+    rail_blueprint_paste.cpp
+    rail_blueprint_store.cpp
+    rail_blueprint_store.h
     rail_gui.cpp
     rail_gui.h
     rail_gui_type.h
