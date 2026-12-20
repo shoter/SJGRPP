@@ -1,1 +1,1 @@
-On Windows the main menu offers to update the game to the newest build of your version and lists what is new.
+Internal: the update scenarios of the game tests pass again, so releases are published again.
