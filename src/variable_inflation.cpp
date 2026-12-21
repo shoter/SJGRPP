@@ -17,6 +17,9 @@
 #include "core/random_func.hpp"
 #include "window_func.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include "safeguards.h"
 
 VariableInflation _variable_inflation;
