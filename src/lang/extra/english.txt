@@ -2756,6 +2756,8 @@ STR_GRAPH_ECONOMY_KEY_CUMULATIVE_INCOME                         :{TINY_FONT}{BLA
 STR_GRAPH_ECONOMY_KEY_CURRENT_INCOME                            :{TINY_FONT}{BLACK}Current income inflation
 STR_GRAPH_ECONOMY_TOGGLE_KEY                                    :{BLACK}Click to toggle display of this line
 STR_GRAPH_ECONOMY_YEAR                                          :{NUM}
+STR_GRAPH_ECONOMY_AVERAGE                                       :Average yearly inflation since {NUM}: costs {WHITE}{DECIMAL}%{BLACK}, income {WHITE}{DECIMAL}%
+STR_GRAPH_ECONOMY_AVERAGE_TOOLTIP                               :{BLACK}The fixed yearly rate which gives the same rise of prices and of cargo payments as happened since the start of that year
 STR_GRAPH_REAL_TERMS_BUTTON                                     :{BLACK}Real terms
 STR_GRAPH_MENU_GROWTH_GRAPH                                     :Growth graph
 STR_GRAPH_GROWTH_CAPTION                                        :{WHITE}Growth Graph - change from year to year

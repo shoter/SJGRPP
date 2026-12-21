@@ -3035,6 +3035,9 @@ bool AfterLoadGame()
 		RecordInflationHistory();
 	}
 
+	/* Games saved before the baseline of the average inflation was kept do not have one. */
+	EnsureInflationBaseline();
+
 	if (SlXvIsFeatureMissing(XSLFI_SHARING_FEE_INFLATION)) {
 		/* Sharing fees of older games did not scale with inflation. */
 		_settings_game.economy.sharing_fee_inflation = false;

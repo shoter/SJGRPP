@@ -137,6 +137,36 @@ int64_t ConvertMoneyByInflation(int64_t value, uint64_t from, uint64_t to)
 }
 
 /**
+ * Get the average yearly inflation rate between two cumulative inflation factors, taking compounding into account:
+ * the fixed yearly rate which turns \a base into \a current in the given time.
+ * This is for display only; it uses floating point and must not be used for the game state.
+ * @param base Cumulative inflation at the start of the period; 16 bit fractional part.
+ * @param current Cumulative inflation at the end of the period; 16 bit fractional part.
+ * @param months Length of the period in calendar months.
+ * @return Average rate in hundredths of a percent per year, e.g. 395 for 3.95%; 0 when the period is empty or the base unknown.
+ */
+int32_t AverageInflationRate(uint64_t base, uint64_t current, uint months)
+{
+	if (base == 0 || current == 0 || months == 0) return 0;
+	const double yearly = std::pow(static_cast<double>(current) / static_cast<double>(base), 12.0 / months);
+	const double rate = (yearly - 1.0) * 10000.0;
+	return static_cast<int32_t>(std::lround(std::clamp(rate, -10000.0, 9999999.0)));
+}
+
+/**
+ * Get the number of calendar months since the start of the year the average inflation is measured from.
+ * @param base_year Calendar year of the baseline.
+ * @param cur_year Current calendar year.
+ * @param cur_month Current calendar month, 0..11.
+ * @return Number of months; 0 when the baseline is not in the past.
+ */
+uint InflationBaselineMonths(int32_t base_year, int32_t cur_year, uint cur_month)
+{
+	const int64_t months = (static_cast<int64_t>(cur_year) - base_year) * 12 + cur_month;
+	return static_cast<uint>(Clamp<int64_t>(months, 0, UINT32_MAX));
+}
+
+/**
  * Convert a number of economy months to the number of calendar months which pass in the same time.
  * @param economy_months Number of economy months.
  * @param wallclock Whether the economy runs in wallclock units, where an economy month is a minute.
@@ -182,6 +212,33 @@ void RecordInflationHistory()
 		_variable_inflation.AddHistory(entry);
 	}
 	InvalidateWindowData(WindowClass::EconomyGraph, 0);
+}
+
+/** Measure the average inflation from the present: the start of a new game. */
+void SetInflationBaseline()
+{
+	_variable_inflation.base_year = CalTime::CurYear().base();
+	_variable_inflation.base_prices = _economy.inflation_prices;
+	_variable_inflation.base_payment = _economy.inflation_payment;
+}
+
+/**
+ * Make sure there is a baseline for the average inflation, after loading a game.
+ * A game saved before the baseline was kept gets the oldest year of its history, which is the start of the game
+ * when the game is younger than the history; without history the present is used.
+ */
+void EnsureInflationBaseline()
+{
+	if (_variable_inflation.base_prices != 0 && _variable_inflation.base_payment != 0) return;
+
+	if (_variable_inflation.history_count > 0 && _variable_inflation.history[0].inflation_prices != 0 && _variable_inflation.history[0].inflation_payment != 0) {
+		const InflationHistoryEntry &e = _variable_inflation.history[0];
+		_variable_inflation.base_year = e.year;
+		_variable_inflation.base_prices = e.inflation_prices;
+		_variable_inflation.base_payment = e.inflation_payment;
+	} else {
+		SetInflationBaseline();
+	}
 }
 
 /** At the start of each calendar year, possibly change the inflation rates, and record the history. */
