@@ -27,7 +27,7 @@ SM_CENTERMAP = 14
 
 # Windows whose buttons are pure views (sorting, tabs, graph toggles, scrolling): safe to click everything.
 CLICK_SAFE = {"towns", "industries", "industry_cargoes", "subsidies", "messages", "framerate", "linkgraph_legend",
-              "cargo_payment_rates", "company_value_graph", "income_graph", "operating_profit_graph", "growth_graph",
+              "cargo_payment_rates", "cargo_payment_calculator", "company_value_graph", "income_graph", "operating_profit_graph", "growth_graph",
               "delivered_cargo_graph", "performance_graph", "performance_detail", "performance_league", "league",
               "finances", "town", "station_cargo", "departures",
               "used_trains", "used_road_vehicles", "used_ships", "used_aircraft"}

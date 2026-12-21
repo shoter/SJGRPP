@@ -2,6 +2,7 @@ add_test_files(
     alternating_iterator.cpp
     bitmath_func.cpp
     car_ferry.cpp
+    cargo_payment_calc.cpp
     command.cpp
     company_growth.cpp
     custom_colour.cpp

@@ -34,6 +34,11 @@
 #include "timer/timer_window.h"
 #include "variable_inflation.h"
 #include "company_growth.h"
+#include "cargo_payment_calc.h"
+#include "querystring_gui.h"
+#include "dropdown_func.h"
+#include "vehicle_type.h"
+#include "core/string_consumer.hpp"
 #include "debug_bridge.h"
 #include "core/format.hpp"
 
@@ -2087,6 +2092,10 @@ struct PaymentRatesGraphWindow : BaseCargoGraphWindow {
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		switch (widget) {
+			case WID_CPR_CALCULATOR:
+				ShowCargoPaymentCalculator();
+				break;
+
 			case WID_CPR_DAYS:
 			case WID_CPR_SPEED:
 				_cargo_payment_x_mode = widget - WID_CPR_DAYS;
@@ -2108,6 +2117,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_cargo_payment_rates_
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_CLOSEBOX, Colours::Brown),
 		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_GRAPH_CARGO_PAYMENT_RATES_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_PUSHTXTBTN, Colours::Brown, WID_CPR_CALCULATOR), SetMinimalSize(50, 0), SetStringTip(STR_GRAPH_CARGO_CALCULATOR_BUTTON, STR_GRAPH_CARGO_CALCULATOR_TOOLTIP),
 		NWidget(WWT_SHADEBOX, Colours::Brown),
 		NWidget(WWT_DEFSIZEBOX, Colours::Brown),
 		NWidget(WWT_STICKYBOX, Colours::Brown),
@@ -2153,6 +2163,283 @@ static WindowDesc _cargo_payment_rates_desc(__FILE__, __LINE__,
 void ShowCargoPaymentRates()
 {
 	AllocateWindowDescFront<PaymentRatesGraphWindow>(_cargo_payment_rates_desc, 0);
+}
+
+/****************************/
+/* CARGO PAYMENT CALCULATOR */
+/****************************/
+
+/** What the cargo payment calculator is asked, and its answer. The choices are kept while the game runs. */
+struct CargoPaymentCalculation {
+	CargoType cargo = INVALID_CARGO;               ///< Cargo which is delivered.
+	VehicleType vehicle_type = VehicleType::Train; ///< Type of the vehicle.
+	uint amount = 100;                             ///< Amount of cargo.
+	uint distance = 100;                           ///< Distance between the stations, which is paid for.
+	uint travelled = 100;                          ///< Distance travelled by the vehicle.
+	uint speed = 100;                              ///< Speed of the vehicle, in the velocity unit of the game.
+
+	uint speed_kmhish = 0;                         ///< Result: the speed in km-ish/h.
+	uint ticks = 0;                                ///< Result: the time in transit.
+	uint16_t periods = 0;                          ///< Result: the cargo aging periods in transit.
+	Money income = 0;                              ///< Result: the income of the delivery.
+
+	/** Choose the first cargo when the chosen one does not exist (any more). */
+	void ValidateCargo()
+	{
+		if (IsValidCargoType(this->cargo) && CargoSpec::Get(this->cargo)->IsValid()) return;
+		this->cargo = _sorted_standard_cargo_specs.empty() ? INVALID_CARGO : _sorted_standard_cargo_specs.front()->Index();
+	}
+
+	/** Calculate the results. */
+	void Calculate()
+	{
+		this->ValidateCargo();
+
+		/* The speed is typed in whole units, also when the unit is shown with decimals. */
+		const uint whole = ConvertSpeedToUnitDisplaySpeed(1 << 16, this->vehicle_type);
+		const uint scale = whole == 0 ? 1 : std::max<uint>(1, (ConvertSpeedToDisplaySpeed(1 << 16, this->vehicle_type) + whole / 2) / whole);
+		const uint display = ClampTo<uint>(static_cast<uint64_t>(this->speed) * scale);
+		this->speed_kmhish = ConvertDisplaySpeedToKmhishSpeed(display, this->vehicle_type);
+		/* The conversion rounds: take the slowest vehicle which is shown with the typed speed. */
+		for (uint i = 0; i < 16 && ConvertKmhishSpeedToDisplaySpeed(this->speed_kmhish, this->vehicle_type) < display; i++) this->speed_kmhish++;
+
+		this->ticks = GetCargoCalcTransitTicks(this->vehicle_type, this->travelled, this->speed_kmhish, _settings_game.vehicle.plane_speed);
+		this->periods = GetCargoCalcTransitPeriods(this->ticks);
+		this->income = IsValidCargoType(this->cargo) ? GetCargoCalcIncome(this->amount, this->distance, [this](uint part) {
+			return GetTransportedGoodsIncome(part, this->distance, this->periods, this->cargo);
+		}) : Money(0);
+	}
+};
+
+static CargoPaymentCalculation _cargo_payment_calculation;
+
+/**
+ * State of the cargo payment calculator for the debug bridge:
+ * "cargo:vehicle_type:amount:distance:travelled:speed:speed_kmhish:ticks:periods:income".
+ */
+static std::string DumpCargoPaymentCalculation()
+{
+	CargoPaymentCalculation c = _cargo_payment_calculation;
+	c.Calculate();
+	return fmt::format("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}", to_underlying(c.cargo), to_underlying(c.vehicle_type), c.amount, c.distance, c.travelled, c.speed,
+			c.speed_kmhish, c.ticks, c.periods, static_cast<int64_t>(c.income));
+}
+
+DEBUG_BRIDGE_WATCH("cargo_payment_calculator", DumpCargoPaymentCalculation());
+
+struct CargoPaymentCalculatorWindow : Window {
+	static constexpr uint MAX_DIGITS = 6; ///< Most digits of a number of the calculator.
+
+	QueryString amount_editbox;
+	QueryString distance_editbox;
+	QueryString travelled_editbox;
+	QueryString speed_editbox;
+
+	CargoPaymentCalculatorWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc),
+			amount_editbox((MAX_DIGITS + 1) * MAX_CHAR_LENGTH, MAX_DIGITS + 1),
+			distance_editbox((MAX_DIGITS + 1) * MAX_CHAR_LENGTH, MAX_DIGITS + 1),
+			travelled_editbox((MAX_DIGITS + 1) * MAX_CHAR_LENGTH, MAX_DIGITS + 1),
+			speed_editbox((MAX_DIGITS + 1) * MAX_CHAR_LENGTH, MAX_DIGITS + 1)
+	{
+		CargoPaymentCalculation &c = _cargo_payment_calculation;
+		c.ValidateCargo();
+
+		this->InitEditbox(WID_CPC_AMOUNT, this->amount_editbox, c.amount);
+		this->InitEditbox(WID_CPC_DISTANCE, this->distance_editbox, c.distance);
+		this->InitEditbox(WID_CPC_TRAVELLED, this->travelled_editbox, c.travelled);
+		this->InitEditbox(WID_CPC_SPEED, this->speed_editbox, c.speed);
+
+		this->InitNested(window_number);
+	}
+
+	void InitEditbox(WidgetID widget, QueryString &editbox, uint value)
+	{
+		this->querystrings[widget] = &editbox;
+		editbox.text.afilter = CS_NUMERAL;
+		editbox.text.Assign(fmt::format("{}", value));
+		editbox.cancel_button = QueryString::ACTION_DESELECT;
+	}
+
+	static StringID GetVehicleTypeName(VehicleType type)
+	{
+		return STR_VEHICLE_TYPE_TRAINS + to_underlying(type);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		CargoPaymentCalculation &c = _cargo_payment_calculation;
+		switch (widget) {
+			case WID_CPC_CARGO:
+				return IsValidCargoType(c.cargo) ? GetString(CargoSpec::Get(c.cargo)->name) : std::string{};
+
+			case WID_CPC_VEHICLE_TYPE:
+				return GetString(GetVehicleTypeName(c.vehicle_type));
+
+			case WID_CPC_SPEED_LABEL:
+				return GetString(STR_CARGO_CALCULATOR_SPEED, GetVelocityUnitName(c.vehicle_type));
+
+			case WID_CPC_INCOME:
+				c.Calculate();
+				return GetString(STR_CARGO_CALCULATOR_INCOME, c.income);
+
+			default:
+				return this->Window::GetWidgetString(widget, stringid);
+		}
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_CPC_CARGO_LABEL:
+			case WID_CPC_VEHICLE_TYPE_LABEL:
+			case WID_CPC_AMOUNT_LABEL:
+			case WID_CPC_DISTANCE_LABEL:
+			case WID_CPC_TRAVELLED_LABEL:
+			case WID_CPC_SPEED_LABEL:
+				/* All labels are as wide as the widest one, so the inputs line up. */
+				for (StringID str : { STR_CARGO_CALCULATOR_CARGO, STR_CARGO_CALCULATOR_VEHICLE_TYPE, STR_CARGO_CALCULATOR_AMOUNT, STR_CARGO_CALCULATOR_DISTANCE, STR_CARGO_CALCULATOR_TRAVELLED }) {
+					size.width = std::max(size.width, GetStringBoundingBox(str).width);
+				}
+				for (VehicleType type = VehicleType::Begin; type < VehicleType::CompanyEnd; type++) {
+					size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_CARGO_CALCULATOR_SPEED, GetVelocityUnitName(type))).width);
+				}
+				break;
+
+			case WID_CPC_CARGO:
+				for (const CargoSpec *cs : _sorted_standard_cargo_specs) {
+					size.width = std::max(size.width, GetStringBoundingBox(cs->name).width + padding.width);
+				}
+				break;
+
+			case WID_CPC_VEHICLE_TYPE:
+				for (VehicleType type = VehicleType::Begin; type < VehicleType::CompanyEnd; type++) {
+					size.width = std::max(size.width, GetStringBoundingBox(GetVehicleTypeName(type)).width + padding.width);
+				}
+				break;
+
+			case WID_CPC_INCOME:
+				size.width = std::max(size.width, GetStringBoundingBox(GetString(STR_CARGO_CALCULATOR_INCOME, GetParamMaxDigits(14))).width);
+				break;
+		}
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		const CargoPaymentCalculation &c = _cargo_payment_calculation;
+		switch (widget) {
+			case WID_CPC_CARGO: {
+				DropDownList list;
+				for (const CargoSpec *cs : _sorted_standard_cargo_specs) {
+					list.push_back(MakeDropDownListStringItem(cs->name, cs->Index()));
+				}
+				ShowDropDownList(this, std::move(list), c.cargo, widget);
+				break;
+			}
+
+			case WID_CPC_VEHICLE_TYPE: {
+				DropDownList list;
+				for (VehicleType type = VehicleType::Begin; type < VehicleType::CompanyEnd; type++) {
+					list.push_back(MakeDropDownListStringItem(GetVehicleTypeName(type), to_underlying(type)));
+				}
+				ShowDropDownList(this, std::move(list), to_underlying(c.vehicle_type), widget);
+				break;
+			}
+		}
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		CargoPaymentCalculation &c = _cargo_payment_calculation;
+		switch (widget) {
+			case WID_CPC_CARGO:
+				c.cargo = static_cast<CargoType>(index);
+				break;
+
+			case WID_CPC_VEHICLE_TYPE:
+				c.vehicle_type = static_cast<VehicleType>(index);
+				break;
+
+			default:
+				return;
+		}
+		this->SetDirty();
+	}
+
+	void OnEditboxChanged(WidgetID widget) override
+	{
+		CargoPaymentCalculation &c = _cargo_payment_calculation;
+		auto read = [](const QueryString &editbox) { return ParseInteger<uint>(editbox.text.GetText(), 10, true).value_or(0); };
+		switch (widget) {
+			case WID_CPC_AMOUNT: c.amount = read(this->amount_editbox); break;
+			case WID_CPC_DISTANCE: c.distance = read(this->distance_editbox); break;
+			case WID_CPC_TRAVELLED: c.travelled = read(this->travelled_editbox); break;
+			case WID_CPC_SPEED: c.speed = read(this->speed_editbox); break;
+			default: return;
+		}
+		this->SetWidgetDirty(WID_CPC_INCOME);
+	}
+
+	/**
+	 * Some data on this window has become invalid.
+	 * @param data Information about the changed data.
+	 * @param gui_scope Whether the call is done from GUI scope. You may not do everything when not in GUI scope. See #InvalidateWindowData() for details.
+	 */
+	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
+	{
+		if (!gui_scope) return;
+		/* The velocity unit changed. */
+		this->ReInit();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_cargo_payment_calculator_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_CAPTION, Colours::Brown), SetStringTip(STR_CARGO_CALCULATOR_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_SHADEBOX, Colours::Brown),
+		NWidget(WWT_STICKYBOX, Colours::Brown),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Brown),
+		NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0), SetPadding(6),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_CARGO_LABEL), SetStringTip(STR_CARGO_CALCULATOR_CARGO, STR_CARGO_CALCULATOR_CARGO_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_DROPDOWN, Colours::Brown, WID_CPC_CARGO), SetMinimalSize(120, 12), SetFill(1, 0), SetStringTip(STR_JUST_RAW_STRING, STR_CARGO_CALCULATOR_CARGO_TOOLTIP),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_VEHICLE_TYPE_LABEL), SetStringTip(STR_CARGO_CALCULATOR_VEHICLE_TYPE, STR_CARGO_CALCULATOR_VEHICLE_TYPE_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_DROPDOWN, Colours::Brown, WID_CPC_VEHICLE_TYPE), SetMinimalSize(120, 12), SetFill(1, 0), SetStringTip(STR_JUST_RAW_STRING, STR_CARGO_CALCULATOR_VEHICLE_TYPE_TOOLTIP),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_AMOUNT_LABEL), SetStringTip(STR_CARGO_CALCULATOR_AMOUNT, STR_CARGO_CALCULATOR_AMOUNT_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_EDITBOX, Colours::Brown, WID_CPC_AMOUNT), SetMinimalSize(120, 0), SetFill(1, 0), SetStringTip(STR_CARGO_CALCULATOR_AMOUNT, STR_CARGO_CALCULATOR_AMOUNT_TOOLTIP),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_DISTANCE_LABEL), SetStringTip(STR_CARGO_CALCULATOR_DISTANCE, STR_CARGO_CALCULATOR_DISTANCE_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_EDITBOX, Colours::Brown, WID_CPC_DISTANCE), SetMinimalSize(120, 0), SetFill(1, 0), SetStringTip(STR_CARGO_CALCULATOR_DISTANCE, STR_CARGO_CALCULATOR_DISTANCE_TOOLTIP),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_TRAVELLED_LABEL), SetStringTip(STR_CARGO_CALCULATOR_TRAVELLED, STR_CARGO_CALCULATOR_TRAVELLED_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_EDITBOX, Colours::Brown, WID_CPC_TRAVELLED), SetMinimalSize(120, 0), SetFill(1, 0), SetStringTip(STR_CARGO_CALCULATOR_TRAVELLED, STR_CARGO_CALCULATOR_TRAVELLED_TOOLTIP),
+			EndContainer(),
+			NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_wide, 0),
+				NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_SPEED_LABEL), SetStringTip(STR_CARGO_CALCULATOR_SPEED, STR_CARGO_CALCULATOR_SPEED_TOOLTIP), SetFill(0, 1),
+				NWidget(WWT_EDITBOX, Colours::Brown, WID_CPC_SPEED), SetMinimalSize(120, 0), SetFill(1, 0), SetStringTip(STR_CARGO_CALCULATOR_SPEED_OSKTITLE, STR_CARGO_CALCULATOR_SPEED_TOOLTIP),
+			EndContainer(),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_CPC_INCOME), SetStringTip(STR_CARGO_CALCULATOR_INCOME, STR_CARGO_CALCULATOR_INCOME_TOOLTIP), SetFill(1, 0), SetPadding(WidgetDimensions::unscaled.vsep_normal, 0, 0, 0),
+		EndContainer(),
+	EndContainer(),
+};
+
+static WindowDesc _cargo_payment_calculator_desc(__FILE__, __LINE__,
+	WindowPosition::Automatic, "cargo_payment_calculator", 0, 0,
+	WindowClass::CargoPaymentCalculator, WindowClass::None,
+	{},
+	_nested_cargo_payment_calculator_widgets
+);
+
+void ShowCargoPaymentCalculator()
+{
+	AllocateWindowDescFront<CargoPaymentCalculatorWindow>(_cargo_payment_calculator_desc, 0);
 }
 
 /*****************************/

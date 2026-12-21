@@ -2764,6 +2764,24 @@ STR_GRAPH_GROWTH_OPERATING_PROFIT                               :{BLACK}Operatin
 STR_GRAPH_GROWTH_OPERATING_PROFIT_TOOLTIP                       :{BLACK}Show the growth of the operating profit: the last four quarters compared with the four quarters before them, in percent
 STR_GRAPH_GROWTH_INCOME                                         :{BLACK}Income %
 STR_GRAPH_GROWTH_INCOME_TOOLTIP                                 :{BLACK}Show the growth of the income: the last four quarters compared with the four quarters before them, in percent
+STR_GRAPH_CARGO_CALCULATOR_BUTTON                               :{BLACK}Calculator
+STR_GRAPH_CARGO_CALCULATOR_TOOLTIP                              :{BLACK}Open the cargo payment calculator: the income of a delivery for a cargo, a distance and a speed
+STR_CARGO_CALCULATOR_CAPTION                                    :{WHITE}Cargo Payment Calculator
+STR_CARGO_CALCULATOR_CARGO                                      :{BLACK}Cargo:
+STR_CARGO_CALCULATOR_CARGO_TOOLTIP                              :{BLACK}Cargo which is delivered
+STR_CARGO_CALCULATOR_VEHICLE_TYPE                               :{BLACK}Vehicle type:
+STR_CARGO_CALCULATOR_VEHICLE_TYPE_TOOLTIP                       :{BLACK}Type of the vehicle: aircraft fly slower than their speed says, by the plane speed factor of the game
+STR_CARGO_CALCULATOR_AMOUNT                                     :{BLACK}Amount of cargo:
+STR_CARGO_CALCULATOR_AMOUNT_TOOLTIP                             :{BLACK}Amount of cargo which is delivered, in units (1 unit is 1,000 litres of a liquid)
+STR_CARGO_CALCULATOR_DISTANCE                                   :{BLACK}Distance between stations (tiles):
+STR_CARGO_CALCULATOR_DISTANCE_TOOLTIP                           :{BLACK}Distance the delivery is paid for: the tiles in X plus the tiles in Y between the places where the vehicle loads and unloads
+STR_CARGO_CALCULATOR_TRAVELLED                                  :{BLACK}Distance travelled by vehicle (tiles):
+STR_CARGO_CALCULATOR_TRAVELLED_TOOLTIP                          :{BLACK}Length of the route of the vehicle between the stations; with the speed it gives the time the cargo is in transit
+STR_CARGO_CALCULATOR_SPEED                                      :{BLACK}Average speed ({STRING}):
+STR_CARGO_CALCULATOR_SPEED_OSKTITLE                             :{BLACK}Average speed
+STR_CARGO_CALCULATOR_SPEED_TOOLTIP                              :{BLACK}Average speed of the vehicle on its way between the stations
+STR_CARGO_CALCULATOR_INCOME                                     :{BLACK}Income: {GOLD}{CURRENCY_LONG}
+STR_CARGO_CALCULATOR_INCOME_TOOLTIP                             :{BLACK}Income of the delivery at today's payment rates, without a subsidy and without the time for loading
 STR_GRAPH_REAL_TERMS_TOOLTIP                                    :{BLACK}Toggle showing past amounts in today's money: each amount is raised by the cost inflation since its quarter
 
 STR_ERROR_ROAD_VEHICLE_IS_ABOARD_FERRY                          :{WHITE}... road vehicle is aboard a ship

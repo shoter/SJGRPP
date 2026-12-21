@@ -23,6 +23,7 @@ void ShowCompanyValueGraph();
 void ShowCargoPaymentRates();
 void ShowEconomyGraph();
 void ShowGrowthGraph();
+void ShowCargoPaymentCalculator();
 void ShowPerformanceRatingDetail();
 void ShowStationCargo(StationID);
 void ShowIndustryProductionGraph(WindowNumber window_number);
