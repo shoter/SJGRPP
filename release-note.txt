@@ -1,1 +1,1 @@
-The used vehicle window hides models you hid in the purchase window, with a 'Show hidden' button.
+Cargo payment calculator shows the income per tile and can take the distance between stations as the distance travelled.

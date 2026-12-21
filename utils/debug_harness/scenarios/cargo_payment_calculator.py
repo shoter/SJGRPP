@@ -1,7 +1,9 @@
 """
 Cargo payment calculator: the Cargo Payment Rates window has a "Calculator" button left of its shade box. It opens a
 window which takes a cargo, a vehicle type, an amount of cargo, the distance between the stations, the distance
-travelled by the vehicle and its average speed, and shows the income of the delivery.
+travelled by the vehicle and its average speed, and shows the income of the delivery: the total, the income per tile
+travelled and the share of the full payment rate. A checkbox left of the distance travelled makes it the same as the
+distance between the stations.
 
 The numbers are typed into the window and its result is read through the 'cargo_payment_calculator' watch. The time in
 transit of the calculator is also compared with a real train and a real bus: the ticks they need for a tile at a
@@ -28,6 +30,9 @@ WID_CPC_TRAVELLED = 4
 WID_CPC_SPEED = 5
 WID_CPC_INCOME = 6
 WID_CPC_SPEED_LABEL = 12
+WID_CPC_SAME_DISTANCE = 13
+WID_CPC_INCOME_PER_TILE = 14
+WID_CPC_RATE_SHARE = 15
 
 VEH_TRAIN, VEH_ROAD, VEH_SHIP, VEH_AIRCRAFT = range(4)
 
@@ -57,7 +62,8 @@ def expected_ticks(vehicle_type: int, tiles: int, kmhish: int, plane_speed: int)
 def state(b) -> dict:
     """The inputs and the result of the calculator."""
     b.wait_frames(2)
-    keys = ("cargo", "vehicle_type", "amount", "distance", "travelled", "speed", "kmhish", "ticks", "periods", "income")
+    keys = ("cargo", "vehicle_type", "amount", "distance", "travelled", "speed", "kmhish", "ticks", "periods", "income",
+            "same", "per_tile", "share")
     values = b.get("cargo_payment_calculator")["cargo_payment_calculator"].split(":")
     return dict(zip(keys, (int(v) for v in values)))
 
@@ -73,6 +79,8 @@ def type_number(b, widget_id: int, value: int) -> None:
     for _ in range(8):
         b.key("backspace")
     b.text(str(value))
+    b.wait_frames(2)
+    b.key("escape")  # Leave the edit box: a click on a focused one opens the on-screen keyboard.
     b.wait_frames(2)
 
 
@@ -145,6 +153,26 @@ def run(ctx):
     ctx.note(f"income text: {income_text!r}")
     ctx.check(f"{first['income']:,}" in income_text, "the window shows the income")
     ctx.check("km/h" in widget(b, CALC, WID_CPC_SPEED_LABEL).get("text", ""), "the speed is asked in km/h")
+
+    # The income per tile travelled and the share of the full rate.
+    ctx.check("Total income" in income_text, "the income is named the total income")
+    ctx.check_eq(first["per_tile"], first["income"] // 100, "the income per tile is the total over the 100 tiles travelled")
+    per_tile_text = widget(b, CALC, WID_CPC_INCOME_PER_TILE).get("text", "")
+    share_text = widget(b, CALC, WID_CPC_RATE_SHARE).get("text", "")
+    ctx.note(f"per tile text: {per_tile_text!r}, share text: {share_text!r}")
+    ctx.check("per tile" in per_tile_text and f"{first['per_tile']:,}" in per_tile_text, "the window shows the income per tile")
+    ctx.check(0 < first["share"] <= 100, f"the delivery is paid with a share of the full rate ({first['share']}%)")
+    ctx.check(f"{first['share']}%" in share_text, "the window shows the share of the full rate")
+    income_w, per_tile_w, share_w = (widget(b, CALC, i) for i in (WID_CPC_INCOME, WID_CPC_INCOME_PER_TILE, WID_CPC_RATE_SHARE))
+    ctx.check(income_w["y"] < per_tile_w["y"] < share_w["y"], "the income per tile and the share are below the total income")
+
+    # The checkbox, left of the distance travelled: it is on at first.
+    box, travelled_w, distance_w = (widget(b, CALC, i) for i in (WID_CPC_SAME_DISTANCE, WID_CPC_TRAVELLED, WID_CPC_DISTANCE))
+    ctx.check_eq(first["same"], 1, "the distance travelled is the distance between the stations at first")
+    ctx.check(box["x"] + box["width"] <= travelled_w["x"], "the checkbox is left of the distance travelled")
+    ctx.check(box["y"] < travelled_w["y"] + travelled_w["height"] and travelled_w["y"] < box["y"] + box["height"],
+              "the checkbox is in the row of the distance travelled")
+    ctx.check_eq(travelled_w["x"] + travelled_w["width"], distance_w["x"] + distance_w["width"], "the edit boxes end at the same place")
     b.move(700, 400)  # Away from the button, so its tooltip is not in the picture.
     b.wait_frames(2)
     ctx.screenshot(b, "calculator")
@@ -157,6 +185,44 @@ def run(ctx):
     ctx.check_eq(s["ticks"], first["ticks"], "the amount does not change the time in transit")
     ctx.check(f"{s['income']:,}" in widget(b, CALC, WID_CPC_INCOME).get("text", ""), "the shown income follows the amount")
     type_number(b, WID_CPC_AMOUNT, 100)
+
+    # With the checkbox on the distance travelled follows the distance between the stations and cannot be typed.
+    type_number(b, WID_CPC_DISTANCE, 300)
+    s = state(b)
+    ctx.check_eq((s["distance"], s["travelled"]), (300, 300), "the distance travelled follows the distance between the stations")
+    ctx.check_eq(s["ticks"], 3 * first["ticks"], "three times the distance takes three times as long")
+    ctx.check_eq(s["per_tile"], s["income"] // 300, "the income per tile is for 300 tiles")
+    ctx.check(s["share"] < first["share"], f"the longer way is paid with a smaller share ({s['share']}% < {first['share']}%)")
+    type_number(b, WID_CPC_TRAVELLED, 50)  # The disabled edit box takes no focus.
+    s = state(b)
+    ctx.check_eq((s["same"], s["distance"], s["travelled"]), (1, 300, 300), "the distance travelled cannot be typed while the checkbox is on")
+    b.move(700, 400)
+    b.wait_frames(2)
+    ctx.screenshot(b, "same_distance")
+
+    # Off: the distance travelled is the own one again, and can be typed.
+    b.click_widget(CALC, 0, WID_CPC_SAME_DISTANCE)
+    s = state(b)
+    ctx.check_eq((s["same"], s["distance"], s["travelled"]), (0, 300, 100), "without the checkbox the distance travelled is the own one")
+    ctx.check_eq(s["ticks"], first["ticks"], "the time is the one of 100 tiles again")
+    ctx.check_eq(s["per_tile"], s["income"] // 100, "the income per tile is for the 100 tiles travelled")
+    type_number(b, WID_CPC_TRAVELLED, 150)
+    s = state(b)
+    ctx.check_eq(s["travelled"], 150, "the distance travelled can be typed again")
+    ctx.check_eq(s["per_tile"], s["income"] // 150, "the income per tile follows the distance travelled")
+
+    # On again: the typed distance is kept for later.
+    b.click_widget(CALC, 0, WID_CPC_SAME_DISTANCE)
+    s = state(b)
+    ctx.check_eq((s["same"], s["travelled"]), (1, 300), "the checkbox takes the distance between the stations again")
+    b.click_widget(CALC, 0, WID_CPC_SAME_DISTANCE)
+    s = state(b)
+    ctx.check_eq((s["same"], s["travelled"]), (0, 150), "the typed distance travelled comes back")
+    type_number(b, WID_CPC_TRAVELLED, 100)
+    type_number(b, WID_CPC_DISTANCE, 100)
+    s = state(b)
+    ctx.check_eq((s["income"], s["per_tile"], s["share"]), (first["income"], first["per_tile"], first["share"]),
+                 "the first numbers give the first results again")
 
     type_number(b, WID_CPC_DISTANCE, 300)
     s = state(b)
@@ -173,6 +239,9 @@ def run(ctx):
     ctx.check_eq(s["ticks"], 20480, "ten times the way takes ten times as long")
     ctx.check_eq(s["periods"], 20480 // CARGO_AGING_TICKS, "the periods follow the distance travelled")
     ctx.check(s["income"] < first["income"], f"a detour of 900 tiles earns less ({s['income']} < {first['income']})")
+    ctx.check_eq(s["per_tile"], s["income"] // 1000, "the income per tile is for the 1000 tiles of the detour")
+    ctx.check(s["share"] < first["share"], f"the detour is paid with a smaller share ({s['share']}% < {first['share']}%)")
+    ctx.check(f"{s['share']}%" in widget(b, CALC, WID_CPC_RATE_SHARE).get("text", ""), "the shown share follows the detour")
     detour = s["income"]
 
     type_number(b, WID_CPC_SPEED, 400)
@@ -240,7 +309,7 @@ def run(ctx):
     b.click_widget(RATES, 0, WID_CPR_CALCULATOR)
     b.wait_frames(4)
     s = state(b)
-    ctx.check_eq((s["amount"], s["cargo"]), (250, cargoes[4]), "the calculator opens with the last numbers")
+    ctx.check_eq((s["amount"], s["cargo"], s["same"]), (250, cargoes[4], 0), "the calculator opens with the last numbers")
 
     # The velocity unit of the game: 62 mph is 99 km-ish/h.
     type_number(b, WID_CPC_SPEED, 62)

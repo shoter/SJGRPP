@@ -2780,7 +2780,12 @@ STR_CARGO_CALCULATOR_TRAVELLED_TOOLTIP                          :{BLACK}Length o
 STR_CARGO_CALCULATOR_SPEED                                      :{BLACK}Average speed ({STRING}):
 STR_CARGO_CALCULATOR_SPEED_OSKTITLE                             :{BLACK}Average speed
 STR_CARGO_CALCULATOR_SPEED_TOOLTIP                              :{BLACK}Average speed of the vehicle on its way between the stations
-STR_CARGO_CALCULATOR_INCOME                                     :{BLACK}Income: {GOLD}{CURRENCY_LONG}
+STR_CARGO_CALCULATOR_SAME_DISTANCE_TOOLTIP                      :{BLACK}Use the distance between the stations as the distance travelled by the vehicle
+STR_CARGO_CALCULATOR_INCOME                                     :{BLACK}Total income: {GOLD}{CURRENCY_LONG}
+STR_CARGO_CALCULATOR_INCOME_PER_TILE                            :{BLACK}Income per tile travelled: {GOLD}{CURRENCY_LONG}
+STR_CARGO_CALCULATOR_INCOME_PER_TILE_TOOLTIP                    :{BLACK}Total income divided by the distance travelled by the vehicle
+STR_CARGO_CALCULATOR_RATE_SHARE                                 :{BLACK}Share of the full rate: {GOLD}{NUM}%
+STR_CARGO_CALCULATOR_RATE_SHARE_TOOLTIP                         :{BLACK}What is left of the payment of an immediate delivery, after the time the cargo is in transit
 STR_CARGO_CALCULATOR_INCOME_TOOLTIP                             :{BLACK}Income of the delivery at today's payment rates, without a subsidy and without the time for loading
 STR_GRAPH_REAL_TERMS_TOOLTIP                                    :{BLACK}Toggle showing past amounts in today's money: each amount is raised by the cost inflation since its quarter
 
