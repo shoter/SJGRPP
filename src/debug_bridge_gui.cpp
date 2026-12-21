@@ -101,6 +101,7 @@ const std::map<std::string, Opener, std::less<>> &Openers()
 		{ "framerate", plain(ShowFramerateWindow) },
 		{ "linkgraph_legend", plain(ShowLinkGraphLegend) },
 		{ "cargo_payment_rates", plain(ShowCargoPaymentRates) },
+		{ "cargo_payment_calculator", plain(ShowCargoPaymentCalculator) },
 		{ "company_value_graph", plain(ShowCompanyValueGraph) },
 		{ "income_graph", plain(ShowIncomeGraph) },
 		{ "operating_profit_graph", plain(ShowOperatingProfitGraph) },

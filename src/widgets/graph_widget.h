@@ -52,6 +52,26 @@ enum GraphWidgets : WidgetID {
 
 	WID_GG_OPERATING_PROFIT, ///< Growth of the operating profit button.
 	WID_GG_INCOME,           ///< Growth of the income button.
+
+	WID_CPR_CALCULATOR,      ///< Open the cargo payment calculator.
+};
+
+/** Widget of the #CargoPaymentCalculatorWindow class. */
+enum CargoPaymentCalculatorWidgets : WidgetID {
+	WID_CPC_CARGO,              ///< Dropdown of the cargo.
+	WID_CPC_VEHICLE_TYPE,       ///< Dropdown of the vehicle type.
+	WID_CPC_AMOUNT,             ///< Edit box of the amount of cargo.
+	WID_CPC_DISTANCE,           ///< Edit box of the distance between the stations.
+	WID_CPC_TRAVELLED,          ///< Edit box of the distance travelled by the vehicle.
+	WID_CPC_SPEED,              ///< Edit box of the speed of the vehicle.
+	WID_CPC_INCOME,             ///< The income of the delivery.
+
+	WID_CPC_CARGO_LABEL,        ///< Label of the cargo.
+	WID_CPC_VEHICLE_TYPE_LABEL, ///< Label of the vehicle type.
+	WID_CPC_AMOUNT_LABEL,       ///< Label of the amount of cargo.
+	WID_CPC_DISTANCE_LABEL,     ///< Label of the distance between the stations.
+	WID_CPC_TRAVELLED_LABEL,    ///< Label of the distance travelled by the vehicle.
+	WID_CPC_SPEED_LABEL,        ///< Label of the speed, with its unit.
 };
 
 /** Widget of the #PerformanceRatingDetailWindow class. */

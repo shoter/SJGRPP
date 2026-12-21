@@ -897,6 +897,7 @@ static void ClimateThresholdModeChanged(int32_t new_value)
 static void VelocityUnitsChanged(int32_t new_value)
 {
 	InvalidateWindowClassesData(WindowClass::CargoPaymentRatesGraph);
+	InvalidateWindowClassesData(WindowClass::CargoPaymentCalculator);
 	InvalidateWindowClassesData(WindowClass::TraceRestrict);
 	MarkWholeScreenDirty();
 }

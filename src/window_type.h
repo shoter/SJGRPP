@@ -905,6 +905,12 @@ enum class WindowClass : uint16_t {
 	GrowthGraph,
 
 	/**
+	 * Cargo payment calculator; %Window numbers:
+	 *   - 0 = #CargoPaymentCalculatorWidgets
+	 */
+	CargoPaymentCalculator,
+
+	/**
 	 * Library of rail blueprints; %Window numbers:
 	 *   - 0 = #RailBlueprintLibraryWidgets
 	 */
