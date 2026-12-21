@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import used_market as um  # noqa: E402
 import vehicle_list as vl  # noqa: E402
+from ottd import BridgeError  # noqa: E402
 from transport import Builder  # noqa: E402
 from used_vehicles import FULL_MARKET, listings, refill_market_until  # noqa: E402
 
@@ -116,8 +117,11 @@ def run(ctx):
     ctx.check(um.schedule_of(server, bus)["count"] > 0, "the bus of the route kept its orders")
 
     # The packet of builds which do have the options is not understood, as by an older server.
-    res = um.buy(c1, depot, buses()[0]["id"], cargo=PASSENGERS, source=bus, test=True)
-    ctx.check(not res.get("success"), "the packet with the options is refused while the old packet is used")
+    try:
+        refused = not um.buy(c1, depot, buses()[0]["id"], cargo=PASSENGERS, source=bus, test=True).get("success")
+    except BridgeError as e:
+        refused = "deserialise" in str(e)
+    ctx.check(refused, "the packet with the options is refused while the old packet is used")
 
     for name, b in everyone:
         ctx.check_eq(len(listings(b)), count - 2, f"{name}: two vehicles left the market")
