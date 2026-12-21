@@ -18,6 +18,10 @@
 static const NamedSaveLoad _variable_inflation_desc[] = {
 	NSL("cost_rate",   SLE_VAR(VariableInflation, cost_rate,   SLE_UINT16)),
 	NSL("income_rate", SLE_VAR(VariableInflation, income_rate, SLE_UINT16)),
+	/* Baseline of the average inflation. Older builds skip these fields; a game without them gets a baseline after loading. */
+	NSL("base_year",    SLE_VAR(VariableInflation, base_year,    SLE_INT32)),
+	NSL("base_prices",  SLE_VAR(VariableInflation, base_prices,  SLE_UINT64)),
+	NSL("base_payment", SLE_VAR(VariableInflation, base_payment, SLE_UINT64)),
 };
 
 /** Description of one year of inflation history. */
@@ -29,13 +33,21 @@ static const NamedSaveLoad _inflation_history_desc[] = {
 	NSL("inflation_payment", SLE_VAR(InflationHistoryEntry, inflation_payment, SLE_UINT64)),
 };
 
+/** Tests: save without the baseline of the average inflation, as builds from before it was kept. */
+bool _variable_inflation_old_save = false;
+
 static void Save_INFL()
 {
-	SlSaveTableObjectChunk(_variable_inflation_desc, &_variable_inflation);
+	NamedSaveLoadTable desc = _variable_inflation_desc;
+	if (_variable_inflation_old_save) desc = desc.first(2);
+	SlSaveTableObjectChunk(desc, &_variable_inflation);
 }
 
 static void Load_INFL()
 {
+	/* Fields missing from the chunk keep their value, so clear the baseline of the previous game. */
+	_variable_inflation.base_year = 0;
+	_variable_inflation.base_prices = _variable_inflation.base_payment = 0;
 	SlLoadTableObjectChunk(_variable_inflation_desc, &_variable_inflation);
 }
 

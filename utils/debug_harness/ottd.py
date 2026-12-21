@@ -247,6 +247,13 @@ class Bridge:
         """
         self.call("old_used_vehicle_packet", int(enabled))
 
+    def old_inflation_save(self, enabled: bool = True) -> None:
+        """
+        Save games, and send the map to joining clients, without the baseline of the average inflation, as builds from
+        before the average was shown do. Loading such a game takes the oldest year of the inflation history as baseline.
+        """
+        self.call("old_inflation_save", int(enabled))
+
     def update_offer(self, releases_file: str | Path, version: str, build: str, build_time: str, platform: str = "win64") -> dict:
         """
         Do what the game does with the list of releases it downloads when the main menu opens (GitHub API JSON, here

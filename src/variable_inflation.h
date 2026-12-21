@@ -34,20 +34,29 @@ struct VariableInflation {
 	std::array<InflationHistoryEntry, INFLATION_HISTORY_YEARS> history{}; ///< History, oldest first.
 	uint8_t history_count = 0; ///< Number of valid entries in #history.
 
+	int32_t base_year = 0;     ///< Calendar year the average inflation is measured from: the start of the game, or the oldest known year of a game from before the baseline was kept.
+	uint64_t base_prices = 0;  ///< Cumulative cost inflation at the start of #base_year; 16 bit fractional part. 0 when unknown.
+	uint64_t base_payment = 0; ///< Cumulative income inflation at the start of #base_year; 16 bit fractional part. 0 when unknown.
+
 	void AddHistory(const InflationHistoryEntry &entry);
 };
 
 extern VariableInflation _variable_inflation;
+extern bool _variable_inflation_old_save;
 
 uint16_t ChangeInflationRate(uint16_t rate, uint16_t min_rate, uint16_t max_rate, uint chance, uint32_t random);
 uint64_t ApplyMonthlyInflation(uint64_t inflation, uint16_t rate);
 int64_t CumulativeInflationPercentTenths(uint64_t inflation);
 uint64_t InflationPricesAt(const VariableInflation &vi, uint64_t current, int32_t cur_year, uint cur_month, uint months_ago);
 int64_t ConvertMoneyByInflation(int64_t value, uint64_t from, uint64_t to);
+int32_t AverageInflationRate(uint64_t base, uint64_t current, uint months);
+uint InflationBaselineMonths(int32_t base_year, int32_t cur_year, uint cur_month);
 uint EconomyToCalendarMonths(uint economy_months, bool wallclock, uint minutes_per_calendar_year);
 
 void InitVariableInflation();
 void RecordInflationHistory();
+void SetInflationBaseline();
+void EnsureInflationBaseline();
 void VariableInflationYearlyLoop();
 
 #endif /* VARIABLE_INFLATION_H */

@@ -1,1 +1,1 @@
-Used vehicles can be bought on servers of an older build again, also with a schedule and a refit.
+The Economy graph shows the average yearly inflation since the start of the game.

@@ -13,6 +13,7 @@
 
 #include "../core/bitmath_func.hpp"
 #include "../variable_inflation.h"
+#include "../economy_type.h"
 
 #include "../safeguards.h"
 
@@ -219,4 +220,113 @@ TEST_CASE("EconomyToCalendarMonths")
 	CHECK(EconomyToCalendarMonths(1, true, 25) == 0);
 	/* Frozen calendar: no calendar time passes. */
 	CHECK(EconomyToCalendarMonths(72, true, 0) == 0);
+}
+
+TEST_CASE("AverageInflationRate - compounding")
+{
+	const uint64_t one = 1 << 16;
+	/* Nothing changed: 0%. */
+	CHECK(AverageInflationRate(one, one, 12) == 0);
+	CHECK(AverageInflationRate(one, one, 500) == 0);
+	/* One year: the rise of that year. */
+	CHECK(AverageInflationRate(one, one * 105 / 100, 12) == 500);
+	/* Doubling in 10 years is 7.18% a year, not 10%. */
+	CHECK(AverageInflationRate(one, 2 * one, 120) == 718);
+	/* 3.2 times the start after 30 years: 3.95% a year. */
+	CHECK(AverageInflationRate(one, one * 32 / 10, 360) == 395);
+	/* Only the ratio counts, not the base itself. */
+	CHECK(AverageInflationRate(5 * one, 10 * one, 120) == 718);
+	CHECK(AverageInflationRate(one * 7 / 2, one * 7 / 2 * 32 / 10, 360) == 395);
+	/* Part of a year is scaled up to a year: 1% in 3 months is 4.06% a year. */
+	CHECK(AverageInflationRate(one, one * 101 / 100, 3) == 406);
+	/* Inflation lowered by a cheat or script: negative. */
+	CHECK(AverageInflationRate(2 * one, one, 120) == -670);
+}
+
+TEST_CASE("AverageInflationRate - matches the monthly inflation")
+{
+	/* A fixed rate applied every month gives about that rate as the average, however long the game. */
+	for (uint16_t rate : {20, 40, 55, 80}) {
+		for (uint months : {1u, 12u, 60u, 240u, 600u}) {
+			uint64_t infl = uint64_t{1} << 16;
+			for (uint i = 0; i < months; i++) infl = ApplyMonthlyInflation(infl, rate);
+			const int32_t average = AverageInflationRate(uint64_t{1} << 16, infl, months);
+			CAPTURE(rate, months, average);
+			/* The monthly formula is an approximation, which is a little above the nominal rate: 8% a year gives 8.2%. */
+			CHECK(average >= rate * 10 - 3);
+			CHECK(average <= rate * 10 + 22);
+		}
+	}
+
+	/* Ten years at 3% and ten at 7% average to about 5%. */
+	uint64_t infl = uint64_t{1} << 16;
+	for (uint i = 0; i < 120; i++) infl = ApplyMonthlyInflation(infl, 30);
+	for (uint i = 0; i < 120; i++) infl = ApplyMonthlyInflation(infl, 70);
+	const int32_t average = AverageInflationRate(uint64_t{1} << 16, infl, 240);
+	CHECK(average >= 495);
+	CHECK(average <= 512);
+}
+
+TEST_CASE("AverageInflationRate - nothing to measure")
+{
+	const uint64_t one = 1 << 16;
+	/* No time passed. */
+	CHECK(AverageInflationRate(one, 2 * one, 0) == 0);
+	/* Unknown baseline or inflation. */
+	CHECK(AverageInflationRate(0, 2 * one, 120) == 0);
+	CHECK(AverageInflationRate(one, 0, 120) == 0);
+	/* A jump of the inflation in one month stays within the limits. */
+	CHECK(AverageInflationRate(one, MAX_INFLATION, 1) == 9999999);
+	CHECK(AverageInflationRate(MAX_INFLATION, one, 1) == -10000);
+}
+
+TEST_CASE("InflationBaselineMonths")
+{
+	CHECK(InflationBaselineMonths(1990, 1990, 0) == 0);
+	CHECK(InflationBaselineMonths(1990, 1990, 7) == 7);
+	CHECK(InflationBaselineMonths(1990, 1991, 0) == 12);
+	CHECK(InflationBaselineMonths(1990, 2020, 5) == 365);
+	/* A baseline in the future (the date was changed by a cheat). */
+	CHECK(InflationBaselineMonths(1990, 1989, 11) == 0);
+	CHECK(InflationBaselineMonths(1990, 1950, 0) == 0);
+}
+
+TEST_CASE("EnsureInflationBaseline - games without a saved baseline")
+{
+	const VariableInflation backup = _variable_inflation;
+
+	/* A saved baseline is kept, also when the history starts later. */
+	_variable_inflation = RealTermsHistory();
+	_variable_inflation.history[0].inflation_payment = 1 << 16;
+	_variable_inflation.base_year = 1950;
+	_variable_inflation.base_prices = 3 << 15;
+	_variable_inflation.base_payment = 5 << 14;
+	EnsureInflationBaseline();
+	CHECK(_variable_inflation.base_year == 1950);
+	CHECK(_variable_inflation.base_prices == 3 << 15);
+	CHECK(_variable_inflation.base_payment == 5 << 14);
+
+	/* No baseline, as in a game saved by an older build: the oldest year of the history. */
+	_variable_inflation = RealTermsHistory();
+	for (uint i = 0; i < _variable_inflation.history_count; i++) _variable_inflation.history[i].inflation_payment = (1 << 16) + i * 1000;
+	EnsureInflationBaseline();
+	CHECK(_variable_inflation.base_year == 2000);
+	CHECK(_variable_inflation.base_prices == _variable_inflation.history[0].inflation_prices);
+	CHECK(_variable_inflation.base_payment == _variable_inflation.history[0].inflation_payment);
+
+	/* A second call changes nothing, also after the history moved on. */
+	const VariableInflation first = _variable_inflation;
+	for (int32_t year = 2003; year < 2030; year++) {
+		InflationHistoryEntry e;
+		e.year = year;
+		e.inflation_prices = e.inflation_payment = 9 << 16;
+		_variable_inflation.AddHistory(e);
+	}
+	EnsureInflationBaseline();
+	CHECK(_variable_inflation.history[0].year != 2000);
+	CHECK(_variable_inflation.base_year == first.base_year);
+	CHECK(_variable_inflation.base_prices == first.base_prices);
+	CHECK(_variable_inflation.base_payment == first.base_payment);
+
+	_variable_inflation = backup;
 }

@@ -3516,6 +3516,19 @@ struct EconomyGraphWindow : BaseGraphWindow {
 
 	void OnGameTick() override {}
 
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_GRAPH_FOOTER_CUSTOM) {
+			const VariableInflation &vi = _variable_inflation;
+			const uint months = InflationBaselineMonths(vi.base_year, CalTime::CurYear().base(), CalTime::CurMonth());
+			return GetString(STR_GRAPH_ECONOMY_AVERAGE, vi.base_year,
+					AverageInflationRate(vi.base_prices, _economy.inflation_prices, months), 2,
+					AverageInflationRate(vi.base_payment, _economy.inflation_payment, months), 2);
+		}
+
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
 	std::optional<uint8_t> GetDatasetIndex(int y) override
 	{
 		int row = this->GetRowFromWidget(y, WID_GRAPH_MATRIX, 0, this->line_height);
@@ -3606,7 +3619,8 @@ static constexpr std::initializer_list<NWidgetPart> _nested_economy_graph_widget
 			NWidget(NWID_SPACER), SetMinimalSize(5, 0), SetFill(0, 1), SetResize(0, 1),
 		EndContainer(),
 		NWidget(NWID_HORIZONTAL),
-			NWidget(NWID_SPACER), SetFill(1, 0), SetResize(1, 0),
+			NWidget(NWID_SPACER), SetMinimalSize(12, 0), SetFill(0, 0), SetResize(0, 0),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_GRAPH_FOOTER_CUSTOM), SetFill(1, 0), SetResize(1, 0), SetPadding(2, 0, 2, 0), SetTextStyle(TextColour::Black), SetAlignment({AlignmentH::Centre, AlignmentV::Middle}), SetStringTip(STR_GRAPH_ECONOMY_AVERAGE, STR_GRAPH_ECONOMY_AVERAGE_TOOLTIP),
 			NWidget(WWT_RESIZEBOX, Colours::Brown, WID_GRAPH_RESIZE),
 		EndContainer(),
 	EndContainer(),

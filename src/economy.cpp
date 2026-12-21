@@ -1055,6 +1055,7 @@ void StartupEconomy()
 	/* Set up prices */
 	RecomputePrices();
 	RecordInflationHistory();
+	SetInflationBaseline();
 
 	StartupIndustryDailyChanges(true); // As we are starting a new game, initialize the counter too
 
@@ -2515,6 +2516,8 @@ void CompaniesCalendarMonthlyLoop()
 	if (_settings_game.economy.inflation) {
 		AddInflation();
 		RecomputePrices();
+		/* The average inflation shown in the economy graph changes each month. */
+		SetWindowClassesDirty(WindowClass::EconomyGraph);
 	}
 }
 

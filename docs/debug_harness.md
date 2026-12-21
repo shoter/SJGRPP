@@ -98,6 +98,8 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
 - `old_used_vehicle_packet <0|1>` – send and expect the purchase of a used vehicle without the refit and the schedule,
   as older builds do, which is what builds with the version name `sjgrpp-0.73.5` do. Set it on the server and every
   client. `used_market.buy(..., old_packet=True)` sends that packet.
+- `old_inflation_save <0|1>` - save games, and send the map to joining clients, without the baseline of the average
+  inflation, as builds from before the average was shown do (`b.old_inflation_save()`).
 - `update_offer <file> <version> <build> <build_time> <platform>` â€“ do what the game does with the list of releases
   it downloads when the main menu opens (GitHub API JSON, here read from `<file>`), as if it were the given build:
   open the update window for the newest build of `<version>`, unless that build is skipped. Returns
