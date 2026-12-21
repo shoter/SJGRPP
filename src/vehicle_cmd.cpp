@@ -271,25 +271,69 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
  * @param flags for command
  * @param tile tile of depot where the vehicle is placed
  * @param listing_id identifier of the listing being bought
+ * @param cargo cargo type to refit the vehicle to, or #INVALID_CARGO to leave it as it is
+ * @param schedule_source vehicle to take the orders and the timetable of, or #VehicleID::Invalid() for none
+ * @param share_schedule share the orders with \a schedule_source instead of copying them
  * @param client_id User
  * @return the cost of this operation or an error
  */
-CommandCost CmdBuyUsedVehicle(DoCommandFlags flags, TileIndex tile, uint32_t listing_id, ClientID client_id)
+CommandCost CmdBuyUsedVehicle(DoCommandFlags flags, TileIndex tile, uint32_t listing_id, CargoType cargo, VehicleID schedule_source, bool share_schedule, ClientID client_id)
 {
 	if (!IsUsedVehicleMarketEnabled()) return CMD_ERROR;
 	if (!IsDepotTile(tile)) return CMD_ERROR;
+
+	if (schedule_source != VehicleID::Invalid()) {
+		const Vehicle *src = Vehicle::GetIfValid(schedule_source);
+		if (src == nullptr || !src->IsPrimaryVehicle() || src->type != GetDepotVehicleType(tile)) return CMD_ERROR;
+		if (share_schedule || !IsInfrastructureSharingEnabled(src->type)) {
+			CommandCost ret = CheckOwnership(src->owner);
+			if (ret.Failed()) return ret;
+		}
+	}
 
 	const UsedVehicleListing *listing = GetUsedVehicleListing(listing_id);
 	if (listing == nullptr) return CommandCost(STR_ERROR_USED_VEHICLE_NO_LONGER_AVAILABLE);
 	const EngineID eid = listing->engine;
 	const Money price = listing->GetPrice();
 
-	CommandCost ret = BuildVehicle(flags, tile, eid, false, INVALID_CARGO, client_id, true);
+	const CloneOptions schedule_action = share_schedule ? CO_SHARE : CO_COPY;
+	if (schedule_source != VehicleID::Invalid() && !flags.Test(DoCommandFlag::Execute)) {
+		/* Whether the vehicle can take the schedule depends on the vehicle itself (the stations it can use, its range),
+		 * so buy it temporarily to test that. Building a vehicle needs random bits: restore them to prevent desyncs. */
+		SavedRandomSeeds saved_seeds;
+		SaveRandomSeeds(&saved_seeds);
+		DoCommandFlags build_flags = flags;
+		build_flags.Set({DoCommandFlag::Execute, DoCommandFlag::AutoReplace});
+		CommandCost built = BuildVehicle(build_flags, tile, eid, false, cargo, client_id, true);
+		CommandCost result;
+		if (built.Succeeded()) {
+			const Vehicle *v = Vehicle::Get(built.GetResultData<VehicleID>().value());
+			result = Command<Commands::CloneOrder>::Do(flags, schedule_action, v->index, schedule_source);
+			Command<Commands::SellVehicle>::Do(DoCommandFlag::Execute, v->tile, v->index, SellVehicleFlags::None, ClientID::Invalid);
+		}
+		RestoreRandomSeeds(saved_seeds);
+		if (built.Failed()) return built;
+		if (result.Failed()) return result;
+	}
+
+	CommandCost ret = BuildVehicle(flags, tile, eid, false, cargo, client_id, true);
 	if (ret.Failed()) return ret;
 
-	CommandCost cost(ExpensesType::NewVehicles, price);
+	/* The used price replaces the price of a new vehicle, a refit is paid on top of it. */
+	CommandCost cost(ExpensesType::NewVehicles, price + ret.GetCost() - Engine::Get(eid)->GetCost());
 	if (flags.Test(DoCommandFlag::Execute)) {
 		Vehicle *v = Vehicle::Get(ret.GetResultData<VehicleID>().value());
+
+		if (schedule_source != VehicleID::Invalid()) {
+			/* The orders are set after the refit, as the stations a vehicle can use depend on its cargo. */
+			CommandCost result = Command<Commands::CloneOrder>::Do(flags, schedule_action, v->index, schedule_source);
+			if (result.Failed()) {
+				/* The vehicle has already been built, so it must be sold again. The listing stays on the market. */
+				Command<Commands::SellVehicle>::Do(flags, v->tile, v->index, SellVehicleFlags::SellChain, ClientID::Invalid);
+				return result;
+			}
+		}
+
 		const uint16_t reliability = listing->GetReliability();
 		for (Vehicle *u = v; u != nullptr; u = u->Next()) {
 			u->age = listing->age;

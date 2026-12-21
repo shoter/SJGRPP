@@ -23,6 +23,10 @@ enum BuyUsedVehicleWidgets : WidgetID {
 	WID_UV_BUY_SEL,                   ///< Selection to hide the buy button when not in a depot.
 	WID_UV_BUY,                       ///< Buy button.
 	WID_UV_SHOW_HIDDEN,               ///< Toggle whether to display the used vehicles of hidden models.
+	WID_UV_SCHEDULE_SEL,              ///< Selection to hide the schedule row when not in a depot.
+	WID_UV_SHARE_SCHEDULE,            ///< Checkbox: share the schedule with the chosen vehicle instead of copying it.
+	WID_UV_COPY_SCHEDULE,             ///< Choose the vehicle whose schedule the bought vehicles get.
+	WID_UV_CLEAR_SCHEDULE,            ///< Forget the chosen vehicle.
 };
 
 #endif /* WIDGETS_USED_VEHICLE_WIDGET_H */

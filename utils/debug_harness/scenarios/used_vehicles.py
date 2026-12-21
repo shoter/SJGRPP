@@ -10,6 +10,10 @@ SELL_TO_USED_MARKET = 8   # SellVehicleFlags::ToUsedMarket
 DAYS_IN_YEAR = 365
 TICKS_PER_DAY = 74
 NO_COMPANY = 255
+INVALID_CARGO = 255
+INVALID_VEHICLE = 0xFFFFF
+# BuyUsedVehicle fields after the listing: cargo to refit to, vehicle to take the schedule of, share that schedule.
+BUY_PLAIN = (INVALID_CARGO, INVALID_VEHICLE, False)
 
 # Enough used vehicles at the start of the game that tests can rely on finding ones of the type they need.
 FULL_MARKET = {f"used_vehicle_initial_max_{kind}": 100 for kind in ("road", "train", "ship", "aircraft")}
@@ -49,7 +53,7 @@ def refill_market_until(b, condition, attempts: int = 10, clients=()) -> bool:
 
 def buyable_listings(b, depot: int) -> list[dict]:
     """Listings that the local company can buy into the depot."""
-    return [lst for lst in listings(b) if b.docmd("BuyUsedVehicle", depot, lst["id"], 0, test=True)["success"]]
+    return [lst for lst in listings(b) if b.docmd("BuyUsedVehicle", depot, lst["id"], *BUY_PLAIN, 0, test=True)["success"]]
 
 
 def run(ctx):
@@ -80,14 +84,14 @@ def run(ctx):
     new_cost = b.docmd("BuildVehicle", depot, listing["engine"], False, 255, 0, test=True)["cost"]
 
     count_before = len(listings(b))
-    res = b.docmd("BuyUsedVehicle", depot, listing["id"], 0)
+    res = b.docmd("BuyUsedVehicle", depot, listing["id"], *BUY_PLAIN, 0)
     ctx.check(res["success"], f"bought used vehicle: {res}")
     vid = int(res["result_data"])
     ctx.check(0 < res["cost"] <= new_cost, f"used price {res['cost']} <= new price {new_cost}")
     age = b.obj("vehicle", vid, "age")["age"]
     ctx.check_eq(age, listing["age"], "bought vehicle keeps the listing's age")
     ctx.check_eq(len(listings(b)), count_before - 1, "listing removed after buying")
-    res2 = b.docmd("BuyUsedVehicle", depot, listing["id"], 0)
+    res2 = b.docmd("BuyUsedVehicle", depot, listing["id"], *BUY_PLAIN, 0)
     ctx.check(not res2["success"], f"same listing can't be bought twice ({res2.get('error')})")
 
     # Look at the bought vehicle.
@@ -105,7 +109,7 @@ def run(ctx):
     ctx.check_eq(sold[0]["age"], age, "sold listing keeps the vehicle's age")
 
     # Buy it back and sell without the flag (e.g. an internal undo): nothing listed.
-    res = b.docmd("BuyUsedVehicle", depot, sold[0]["id"], 0)
+    res = b.docmd("BuyUsedVehicle", depot, sold[0]["id"], *BUY_PLAIN, 0)
     vid = int(res["result_data"])
     before = len(listings(b))
     b.docmd("SellVehicle", depot, vid, 0, 0)

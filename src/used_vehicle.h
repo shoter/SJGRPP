@@ -10,6 +10,7 @@
 #ifndef USED_VEHICLE_H
 #define USED_VEHICLE_H
 
+#include "cargo_type.h"
 #include "company_type.h"
 #include "date_type.h"
 #include "economy_type.h"
@@ -71,6 +72,7 @@ void RemoveUsedVehicleListing(uint32_t id);
 
 uint GetUsedVehicleDiscountPercent(Money used_price, Money new_price);
 int GetUsedVehicleMaxAgeYears(CalTime::DateDelta life_length, CalTime::DateDelta since_intro);
+CargoType GetUsedVehicleRefitCargo(CargoType cargo_filter);
 
 void InitializeUsedVehicleMarket();
 void UsedVehicleMarketDailyLoop();

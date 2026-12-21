@@ -29,7 +29,10 @@
 #include "road.h"
 #include "road_map.h"
 #include "strings_func.h"
+#include "sound_func.h"
 #include "tile_map.h"
+#include "tilehighlight_func.h"
+#include "vehicle_base.h"
 #include "vehicle_cmd.h"
 #include "vehicle_func.h"
 #include "vehicle_gui.h"
@@ -70,6 +73,18 @@ static constexpr std::initializer_list<NWidgetPart> _nested_buy_used_vehicle_wid
 		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_UV_SCROLLBAR),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, WID_UV_PANEL), SetMinimalSize(300, 0), SetResize(1, 0), EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_UV_SCHEDULE_SEL),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_PANEL, Colours::Grey),
+				NWidget(NWID_HORIZONTAL), SetPIP(0, WidgetDimensions::unscaled.hsep_normal, 0), SetPadding(0, WidgetDimensions::unscaled.hsep_normal, 0, WidgetDimensions::unscaled.hsep_normal),
+					NWidget(WWT_BOOLBTN, Colours::Grey, WID_UV_SHARE_SCHEDULE), SetFill(0, 1), SetToolTip(STR_USED_VEHICLE_SHARE_SCHEDULE_TOOLTIP),
+					NWidget(WWT_TEXT, Colours::Invalid), SetFill(0, 1), SetStringTip(STR_USED_VEHICLE_SHARE_SCHEDULE, STR_USED_VEHICLE_SHARE_SCHEDULE_TOOLTIP),
+				EndContainer(),
+			EndContainer(),
+			NWidget(WWT_TEXTBTN, Colours::Grey, WID_UV_COPY_SCHEDULE), SetResize(1, 0), SetFill(1, 1), SetStringTip(STR_USED_VEHICLE_COPY_SCHEDULE_BUTTON, STR_USED_VEHICLE_COPY_SCHEDULE_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_UV_CLEAR_SCHEDULE), SetFill(0, 1), SetStringTip(STR_USED_VEHICLE_CLEAR_SCHEDULE_BUTTON, STR_USED_VEHICLE_CLEAR_SCHEDULE_TOOLTIP),
+		EndContainer(),
+	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(NWID_SELECTION, Colours::Invalid, WID_UV_BUY_SEL),
 			NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_UV_BUY), SetResize(1, 0), SetFill(1, 0), SetStringTip(STR_USED_VEHICLE_BUY_BUTTON, STR_USED_VEHICLE_BUY_TOOLTIP),
@@ -105,6 +120,7 @@ static VehicleTypeIndexArray<UsedVehicleSort> _used_vehicle_last_sort = {UsedVeh
 static VehicleTypeIndexArray<bool> _used_vehicle_last_descending = {}; ///< Last sort direction, for each vehicle type.
 static VehicleTypeIndexArray<CargoType> _used_vehicle_last_cargo = {CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY, CargoFilterCriteria::CF_ANY}; ///< Last cargo filter, for each vehicle type.
 static VehicleTypeIndexArray<bool> _used_vehicle_last_show_hidden = {}; ///< Last 'show hidden' state, for each vehicle type.
+static VehicleTypeIndexArray<bool> _used_vehicle_last_share_schedule = {}; ///< Last 'shared schedule' state, for each vehicle type.
 
 /** Window listing the used vehicles of one vehicle type. */
 struct BuyUsedVehicleWindow : Window {
@@ -119,6 +135,8 @@ struct BuyUsedVehicleWindow : Window {
 	bool descending;                       ///< Sort in descending order.
 	CargoType cargo_filter;                ///< Cargo filter criteria.
 	bool show_hidden;                      ///< Also show the used vehicles of the models the company has hidden in the purchase window.
+	VehicleID schedule_source = VehicleID::Invalid(); ///< Vehicle whose schedule the bought vehicles get, if any.
+	bool share_schedule;                   ///< Share the schedule with #schedule_source instead of copying it.
 	uint details_height = USED_VEHICLE_DETAILS_LINES; ///< Height of the details panel in lines, it grows to fit the text.
 	uint details_lines = 0;                ///< Number of lines the details of the selected listing took when last drawn.
 	StringFilter string_filter{};          ///< Filter for vehicle names.
@@ -131,6 +149,7 @@ struct BuyUsedVehicleWindow : Window {
 		this->cargo_filter = _used_vehicle_last_cargo[type];
 		if (this->cargo_filter < NUM_CARGO && !_standard_cargo_mask.Test(this->cargo_filter)) this->cargo_filter = CargoFilterCriteria::CF_ANY;
 		this->show_hidden = _used_vehicle_last_show_hidden[type];
+		this->share_schedule = _used_vehicle_last_share_schedule[type];
 
 		if (tile != INVALID_TILE) {
 			if (type == VehicleType::Train) this->railtype = GetRailType(tile);
@@ -142,7 +161,11 @@ struct BuyUsedVehicleWindow : Window {
 
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_UV_SCROLLBAR);
-		if (tile == INVALID_TILE) this->GetWidget<NWidgetStacked>(WID_UV_BUY_SEL)->SetDisplayedPlane(SZSP_NONE);
+		if (tile == INVALID_TILE) {
+			this->GetWidget<NWidgetStacked>(WID_UV_BUY_SEL)->SetDisplayedPlane(SZSP_NONE);
+			this->GetWidget<NWidgetStacked>(WID_UV_SCHEDULE_SEL)->SetDisplayedPlane(SZSP_NONE);
+		}
+		this->SetWidgetLoweredState(WID_UV_SHARE_SCHEDULE, this->share_schedule);
 		NWidgetCore *show_hidden_widget = this->GetWidget<NWidgetCore>(WID_UV_SHOW_HIDDEN);
 		show_hidden_widget->SetStringTip(STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN + to_underlying(type), STR_SHOW_HIDDEN_ENGINES_VEHICLE_TRAIN_TOOLTIP + to_underlying(type));
 		show_hidden_widget->SetLowered(this->show_hidden);
@@ -163,6 +186,20 @@ struct BuyUsedVehicleWindow : Window {
 		if (this->railtype != INVALID_RAILTYPE && !HasPowerOnRail(e->VehInfo<RailVehicleInfo>().railtypes, this->railtype)) return false;
 		if (this->roadtype != INVALID_ROADTYPE && !HasPowerOnRoad(e->VehInfo<RoadVehicleInfo>().roadtype, this->roadtype)) return false;
 		return true;
+	}
+
+	/** The vehicle whose schedule the bought vehicles get, or nullptr when none is chosen or it no longer exists. */
+	const Vehicle *GetScheduleSource() const
+	{
+		const Vehicle *v = Vehicle::GetIfValid(this->schedule_source);
+		if (v == nullptr || v->type != this->vehicle_type || !v->IsPrimaryVehicle()) return nullptr;
+		return v;
+	}
+
+	/** The cargo the bought vehicle is refitted to: the one the list is filtered by, if any. */
+	CargoType GetRefitCargo() const
+	{
+		return GetUsedVehicleRefitCargo(this->cargo_filter);
 	}
 
 	/** Whether a listing passes the cargo filter. */
@@ -260,6 +297,9 @@ struct BuyUsedVehicleWindow : Window {
 			case WID_UV_CAPTION: return GetString(STR_USED_VEHICLE_CAPTION_TRAIN + to_underlying(this->vehicle_type));
 			case WID_UV_SORT_DROPDOWN: return GetString(std::data(_used_vehicle_sort_names)[to_underlying(this->sort_criteria)]);
 			case WID_UV_CARGO_FILTER_DROPDOWN: return GetString(this->GetCargoFilterLabel(this->cargo_filter));
+			case WID_UV_COPY_SCHEDULE:
+				if (const Vehicle *v = this->GetScheduleSource(); v != nullptr) return GetString(STR_USED_VEHICLE_COPY_SCHEDULE_BUTTON_VEHICLE, v->index);
+				return this->Window::GetWidgetString(widget, stringid);
 			default: return this->Window::GetWidgetString(widget, stringid);
 		}
 	}
@@ -399,7 +439,11 @@ struct BuyUsedVehicleWindow : Window {
 	void OnPaint() override
 	{
 		const UsedVehicleListing *l = this->GetSelected();
-		this->SetWidgetDisabledState(WID_UV_BUY, l == nullptr || !this->CanBuyHere(*l) || !Company::IsValidID(_local_company) || this->owner != _local_company);
+		const bool can_use_depot = Company::IsValidID(_local_company) && this->owner == _local_company;
+		this->SetWidgetDisabledState(WID_UV_BUY, l == nullptr || !this->CanBuyHere(*l) || !can_use_depot);
+		if (this->GetScheduleSource() == nullptr) this->schedule_source = VehicleID::Invalid();
+		this->SetWidgetsDisabledState(!can_use_depot, WID_UV_SHARE_SCHEDULE, WID_UV_COPY_SCHEDULE);
+		this->SetWidgetDisabledState(WID_UV_CLEAR_SCHEDULE, this->schedule_source == VehicleID::Invalid());
 		this->DrawWidgets();
 
 		if (this->IsShaded()) return;
@@ -424,7 +468,36 @@ struct BuyUsedVehicleWindow : Window {
 	{
 		const UsedVehicleListing *l = this->GetSelected();
 		if (l == nullptr || this->tile == INVALID_TILE) return;
-		Command<Commands::BuyUsedVehicle>::Post(STR_ERROR_CAN_T_BUY_USED_VEHICLE, CommandCallback::BuildPrimaryVehicle, this->tile, l->id, ClientID::Invalid);
+		const Vehicle *source = this->GetScheduleSource();
+		Command<Commands::BuyUsedVehicle>::Post(STR_ERROR_CAN_T_BUY_USED_VEHICLE, CommandCallback::BuildPrimaryVehicle, this->tile, l->id,
+				this->GetRefitCargo(), source != nullptr ? source->index : VehicleID::Invalid(), this->share_schedule, ClientID::Invalid);
+	}
+
+	/**
+	 * A vehicle was clicked while choosing the vehicle to take the schedule of.
+	 * @param v The clicked vehicle.
+	 * @return Whether the click was handled.
+	 */
+	bool OnVehicleSelect(const Vehicle *v) override
+	{
+		v = v->First();
+		if (v->type != this->vehicle_type || !v->IsPrimaryVehicle()) return false;
+		this->schedule_source = v->index;
+		ResetObjectToPlace();
+		this->SetDirty();
+		return true;
+	}
+
+	bool OnVehicleSelect(VehicleList::const_iterator begin, [[maybe_unused]] VehicleList::const_iterator end) override
+	{
+		/* A group of vehicles sharing their orders: any of them will do. */
+		return this->OnVehicleSelect(*begin);
+	}
+
+	void OnPlaceObjectAbort() override
+	{
+		this->RaiseWidget(WID_UV_COPY_SCHEDULE);
+		this->SetWidgetDirty(WID_UV_COPY_SCHEDULE);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, int click_count) override
@@ -440,6 +513,33 @@ struct BuyUsedVehicleWindow : Window {
 
 			case WID_UV_BUY:
 				this->Buy();
+				break;
+
+			case WID_UV_SHARE_SCHEDULE:
+				this->share_schedule = !this->share_schedule;
+				_used_vehicle_last_share_schedule[this->vehicle_type] = this->share_schedule;
+				this->SetWidgetLoweredState(widget, this->share_schedule);
+				this->SetWidgetDirty(widget);
+				break;
+
+			case WID_UV_COPY_SCHEDULE:
+				this->ToggleWidgetLoweredState(widget);
+				this->SetWidgetDirty(widget);
+				if (this->IsWidgetLowered(widget)) {
+					static constexpr VehicleTypeIndexArray<const CursorID> clone_icons = {
+						SPR_CURSOR_CLONE_TRAIN, SPR_CURSOR_CLONE_ROADVEH,
+						SPR_CURSOR_CLONE_SHIP, SPR_CURSOR_CLONE_AIRPLANE
+					};
+					SetObjectToPlaceWnd(clone_icons[this->vehicle_type], PAL_NONE, HT_VEHICLE, this);
+				} else {
+					ResetObjectToPlace();
+				}
+				SndClickBeep();
+				break;
+
+			case WID_UV_CLEAR_SCHEDULE:
+				this->schedule_source = VehicleID::Invalid();
+				this->SetDirty();
 				break;
 
 			case WID_UV_SORT_ASCENDING_DESCENDING:
@@ -536,6 +636,26 @@ static std::string DumpUsedVehicleWindowsShowHidden()
 }
 
 DEBUG_BRIDGE_WATCH("used_vehicles.show_hidden", DumpUsedVehicleWindowsShowHidden());
+
+/**
+ * The schedule choice of the open used vehicle windows as "window number:vehicle to take the schedule of, or -1:shared 0 or 1:
+ * choosing a vehicle 0 or 1:cargo the bought vehicle is refitted to, or -1" separated by ';', for the debug bridge.
+ */
+static std::string DumpUsedVehicleWindowsSchedule()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		if (w->window_class != WindowClass::BuyUsedVehicle) continue;
+		const BuyUsedVehicleWindow *uw = static_cast<const BuyUsedVehicleWindow *>(w);
+		const Vehicle *source = uw->GetScheduleSource();
+		const CargoType cargo = uw->GetRefitCargo();
+		buf.format("{}:{}:{}:{}:{};", uw->window_number, source != nullptr ? static_cast<int>(source->index.base()) : -1, uw->share_schedule ? 1 : 0,
+				uw->IsWidgetLowered(WID_UV_COPY_SCHEDULE) ? 1 : 0, cargo != INVALID_CARGO ? static_cast<int>(cargo) : -1);
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("used_vehicles.schedule", DumpUsedVehicleWindowsSchedule());
 
 static WindowDesc _buy_used_vehicle_desc(__FILE__, __LINE__,
 	WindowPosition::Automatic, "buy_used_vehicle", 340, 300,

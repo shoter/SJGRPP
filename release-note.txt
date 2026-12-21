@@ -1,1 +1,1 @@
-Cargo payment calculator shows the income per tile and can take the distance between stations as the distance travelled.
+Used vehicles can be bought with the schedule of another vehicle, and are refitted to the filtered cargo.
