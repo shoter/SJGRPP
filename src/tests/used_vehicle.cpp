@@ -70,3 +70,18 @@ TEST_CASE("GetUsedVehicleDiscountPercent - stays between 0 and 100")
 	/* Large prices do not overflow. */
 	CHECK(GetUsedVehicleDiscountPercent(Money{INT64_C(30000000000000000)}, Money{INT64_C(40000000000000000)}) == 25);
 }
+
+TEST_CASE("GetUsedVehicleRefitCargo - the cargo the list is filtered by")
+{
+	CHECK(GetUsedVehicleRefitCargo(CargoType{0}) == CargoType{0});
+	CHECK(GetUsedVehicleRefitCargo(CargoType{5}) == CargoType{5});
+	CHECK(GetUsedVehicleRefitCargo(CargoType{NUM_CARGO - 1}) == CargoType{NUM_CARGO - 1});
+}
+
+TEST_CASE("GetUsedVehicleRefitCargo - no refit without a cargo")
+{
+	/* 'All cargo types' and 'None' leave the vehicle as it is. */
+	CHECK(GetUsedVehicleRefitCargo(CargoFilterCriteria::CF_ANY) == INVALID_CARGO);
+	CHECK(GetUsedVehicleRefitCargo(CargoFilterCriteria::CF_NONE) == INVALID_CARGO);
+	CHECK(GetUsedVehicleRefitCargo(INVALID_CARGO) == INVALID_CARGO);
+}

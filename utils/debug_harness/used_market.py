@@ -14,6 +14,8 @@ VEHICLE_TYPES = {"train": 0, "road": 1, "ship": 2, "aircraft": 3}   # VehicleTyp
 SORT_CRITERIA = ["name", "age", "price", "reliability", "max_speed", "running_cost", "discount"]   # UsedVehicleSort
 MAX_DISCOUNT = 75          # a used vehicle costs at least 25% of a new one
 MIN_DETAILS_LINES = 9      # what the purchase window shows for any model (5+) and for this used vehicle (4+)
+INVALID_CARGO = 255
+INVALID_VEHICLE = 0xFFFFF
 
 
 def uv_widget(name: str) -> int:
@@ -42,6 +44,38 @@ def discount_problems(listed: dict[int, dict]) -> list[str]:
     """Listings whose discount is not what their prices give, or is outside 0..MAX_DISCOUNT."""
     return [f"listing {lid}: {p}" for lid, p in listed.items()
             if p["discount"] != expected_discount(p["price"], p["new_price"]) or not 0 <= p["discount"] <= MAX_DISCOUNT]
+
+
+def buy(b: Bridge, depot: int, listing: int, cargo: int = INVALID_CARGO, source: int = INVALID_VEHICLE, share: bool = False,
+        test: bool = False) -> dict:
+    """
+    Buy a listing into a depot with the BuyUsedVehicle command: refitted to cargo, with the schedule of the vehicle
+    source (shared with it, or a copy).
+    """
+    return b.docmd("BuyUsedVehicle", depot, listing, cargo, source, share, 0, test=test)
+
+
+def schedule(b: Bridge) -> dict[int, dict]:
+    """
+    The schedule choice of the open used vehicle windows by window number (the depot's tile): the vehicle to take the
+    schedule of (None without one), whether it is shared, whether a vehicle is being chosen, and the cargo a bought
+    vehicle is refitted to (None for no refit).
+    """
+    out = {}
+    for item in filter(None, b.get("used_vehicles.schedule")["used_vehicles.schedule"].split(";")):
+        number, source, share, picking, cargo = (int(x) for x in item.split(":"))
+        out[number] = {"source": None if source < 0 else source, "share": share == 1, "picking": picking == 1,
+                       "cargo": None if cargo < 0 else cargo}
+    return out
+
+
+def schedule_of(b: Bridge, vehicle: int) -> dict:
+    """The order list of a vehicle (None without orders), the number of orders and of vehicles sharing them."""
+    for item in filter(None, b.get("used_vehicles.schedules")["used_vehicles.schedules"].split(";")):
+        vid, order_list, count, sharing = (int(x) for x in item.split(":"))
+        if vid == vehicle:
+            return {"list": None if order_list < 0 else order_list, "count": count, "sharing": sharing}
+    raise KeyError(f"vehicle {vehicle} is not a primary vehicle")
 
 
 def windows(b: Bridge) -> dict[int, dict]:

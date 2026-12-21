@@ -6193,7 +6193,14 @@ STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS                           :{BLACK}Previous
 STR_USED_VEHICLE_INFO_PREVIOUS_OWNERS_UNKNOWN                   :{BLACK}Previous owners: {GOLD}unknown
 STR_USED_VEHICLE_SORT_BY_DISCOUNT                               :Discount
 STR_USED_VEHICLE_BUY_BUTTON                                     :{BLACK}Buy Used Vehicle
-STR_USED_VEHICLE_BUY_TOOLTIP                                    :{BLACK}Buy the selected used vehicle. Shift+Click shows estimated cost without purchase
+STR_USED_VEHICLE_BUY_TOOLTIP                                    :{BLACK}Buy the selected used vehicle. It is refitted to the cargo the list is filtered by, and gets the schedule of the vehicle chosen with 'Copy schedule from'. Shift+Click shows estimated cost without purchase
+STR_USED_VEHICLE_SHARE_SCHEDULE                                 :{BLACK}Shared
+STR_USED_VEHICLE_SHARE_SCHEDULE_TOOLTIP                         :{BLACK}Share the schedule with the chosen vehicle instead of giving the bought vehicle its own copy
+STR_USED_VEHICLE_COPY_SCHEDULE_BUTTON                           :{BLACK}Copy schedule from
+STR_USED_VEHICLE_COPY_SCHEDULE_BUTTON_VEHICLE                   :{BLACK}Schedule of {VEHICLE}
+STR_USED_VEHICLE_COPY_SCHEDULE_TOOLTIP                          :{BLACK}Click this button and then a vehicle: the used vehicles bought here get the orders and timetable of that vehicle
+STR_USED_VEHICLE_CLEAR_SCHEDULE_BUTTON                          :{BLACK}Clear
+STR_USED_VEHICLE_CLEAR_SCHEDULE_TOOLTIP                         :{BLACK}Forget the chosen vehicle: the used vehicles bought here get no schedule
 
 STR_VEHICLE_INFO_OWNER_HISTORY                                  :{BLACK}Owner history:
 STR_VEHICLE_INFO_OWNER_HISTORY_ENTRY                            :{BLACK}{RAW_STRING}: {GOLD}{DATE_SHORT} - {DATE_SHORT}

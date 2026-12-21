@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ottd import Instance  # noqa: E402
 from transport import Builder  # noqa: E402
-from used_vehicles import FULL_MARKET, SELL_TO_USED_MARKET, buyable_listings, listings, refill_market_until  # noqa: E402
+from used_vehicles import BUY_PLAIN, FULL_MARKET, SELL_TO_USED_MARKET, buyable_listings, listings, refill_market_until  # noqa: E402
 
 CONFIG = {
     "difficulty": {"max_no_competitors": 0, "vehicle_breakdowns": 0, "money_cheat_in_multiplayer": "true"},
@@ -52,7 +52,7 @@ def run(ctx):
     if not ctx.check(len(cands) > 0, "client1 can buy a generated road listing"):
         return
     listing = cands[0]
-    res = c1.docmd("BuyUsedVehicle", depot1, listing["id"], 0)
+    res = c1.docmd("BuyUsedVehicle", depot1, listing["id"], *BUY_PLAIN, 0)
     ctx.check(res["success"], f"client1 bought generated listing {listing['id']}: {res.get('error')}")
     res = c1.docmd("SellVehicle", depot1, int(res["result_data"]), SELL_TO_USED_MARKET, 0)
     ctx.check(res["success"], f"client1 sold it to the market: {res.get('error')}")
@@ -65,7 +65,7 @@ def run(ctx):
     ctx.check(sold in listings(c2), "client2 sees client1's listing")
 
     # client2 buys it into its own depot.
-    res = c2.docmd("BuyUsedVehicle", depot2, sold["id"], 0)
+    res = c2.docmd("BuyUsedVehicle", depot2, sold["id"], *BUY_PLAIN, 0)
     if not ctx.check(res["success"], f"client2 bought client1's vehicle: {res.get('error')}"):
         return
     vid = int(res["result_data"])
@@ -77,7 +77,7 @@ def run(ctx):
     ctx.check(all(lst["id"] != sold["id"] for lst in listings(server)), "listing gone from the market")
     ctx.check(listings(c1) == listings(server) and listings(c2) == listings(server), "clients see the same market")
 
-    res = c1.docmd("BuyUsedVehicle", depot1, sold["id"], 0)
+    res = c1.docmd("BuyUsedVehicle", depot1, sold["id"], *BUY_PLAIN, 0)
     ctx.check(not res["success"], f"client1 can't buy the sold listing: {res.get('error')}")
     res = c1.docmd("SellVehicle", v["tile"], vid, SELL_TO_USED_MARKET, 0)
     ctx.check(not res["success"], f"client1 can't sell client2's vehicle: {res.get('error')}")

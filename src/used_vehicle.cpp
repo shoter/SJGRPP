@@ -15,6 +15,7 @@
 #include "debug_bridge.h"
 #include "engine_base.h"
 #include "openttd.h"
+#include "order_base.h"
 #include "rail.h"
 #include "road.h"
 #include "settings_type.h"
@@ -55,6 +56,19 @@ static std::string DumpUsedVehiclePrices()
 DEBUG_BRIDGE_WATCH("used_vehicles.prices", DumpUsedVehiclePrices());
 DEBUG_BRIDGE_WATCH("used_vehicles.count", _used_vehicle_market.listings.size());
 DEBUG_BRIDGE_WATCH("used_vehicles.listings", DumpUsedVehicleListings());
+
+/** Schedules of the primary vehicles as "vehicle:order list, or -1:number of orders:number of vehicles sharing the orders" separated by ';', for the debug bridge. */
+static std::string DumpVehicleSchedules()
+{
+	format_buffer buf;
+	for (const Vehicle *v : Vehicle::Iterate()) {
+		if (!v->IsPrimaryVehicle()) continue;
+		buf.format("{}:{}:{}:{};", v->index, v->orders != nullptr ? static_cast<int>(v->orders->index.base()) : -1, v->GetNumOrders(), v->orders != nullptr ? v->orders->GetNumVehicles() : 0);
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("used_vehicles.schedules", DumpVehicleSchedules());
 
 static constexpr int32_t USED_VEHICLE_SLOW_DEPRECIATION_DAYS = 3 * DAYS_IN_YEAR; ///< Period in which the price drops only slightly.
 
@@ -224,6 +238,16 @@ static void GenerateUsedVehicleListing(const Engine *e)
 int GetUsedVehicleMaxAgeYears(CalTime::DateDelta life_length, CalTime::DateDelta since_intro)
 {
 	return std::max<int32_t>(0, std::min(life_length.base(), since_intro.base()) / DAYS_IN_YEAR);
+}
+
+/**
+ * Get the cargo a bought used vehicle is refitted to: the cargo the list of used vehicles is filtered by.
+ * @param cargo_filter Cargo filter of the list, a cargo or one of the #CargoFilterCriteria.
+ * @return The cargo to refit to, or #INVALID_CARGO when the list is not filtered by one cargo.
+ */
+CargoType GetUsedVehicleRefitCargo(CargoType cargo_filter)
+{
+	return cargo_filter < NUM_CARGO ? cargo_filter : INVALID_CARGO;
 }
 
 /** Get the setting with the maximum number of used vehicles of a vehicle type at the start of the game. */
