@@ -17,6 +17,7 @@
 #include "debug.h"
 #include "gfx_func.h"
 #include "vehiclelist.h"
+#include "used_vehicle.h"
 #include "update_check.h"
 #include "landscape.h"
 #include "openttd.h"
@@ -497,6 +498,7 @@ static const char HELP_TEXT[] =
 	"rail_blueprints_reload            read the file with the rail blueprints again\n"
 	"updater_args <arguments>          add arguments to the command line of the updater program (tests: --quiet --base-url <url>)\n"
 	"old_cargo_filter_packet <0|1>     send and expect vehicle list cargo filters in commands as the single byte of older builds\n"
+	"old_used_vehicle_packet <0|1>     send and expect the purchase of a used vehicle without a refit and a schedule, as older builds do\n"
 	"console <command line>            run a console command, returns its output lines\n"
 	"log [since_seq] [max]             console + debug output ring buffer (returns lines with seq numbers)\n"
 	"wait_log <substring> [timeout_ms] [since_seq]   wait until a log line containing substring appears\n"
@@ -606,6 +608,13 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 	if (cmd == "old_cargo_filter_packet") {
 		/* The packet follows the version name of the build; this tests the other one. Server and clients have to agree. */
 		_vehicle_list_cargo_filter_old_packet = ParseInt(Arg(args, 1, "enabled"), "enabled") != 0;
+		MarkWholeScreenDirty();
+		return "ok";
+	}
+
+	if (cmd == "old_used_vehicle_packet") {
+		/* The packet follows the version name of the build; this tests the other one. Server and clients have to agree. */
+		_used_vehicle_purchase_old_packet = ParseInt(Arg(args, 1, "enabled"), "enabled") != 0;
 		MarkWholeScreenDirty();
 		return "ok";
 	}

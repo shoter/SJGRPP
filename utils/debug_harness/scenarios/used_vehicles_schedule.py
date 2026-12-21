@@ -59,7 +59,7 @@ def run(ctx):
     def market():
         """Listings that can be bought into the depot, split in buses and lorries."""
         cands = [lst for lst in listings(b) if lst["engine"] in engines and engines[lst["engine"]]["type"] == "road"]
-        results = builder.test_many([("BuyUsedVehicle", depot, lst["id"], um.INVALID_CARGO, um.INVALID_VEHICLE, 0, 0) for lst in cands])
+        results = [um.buy(b, depot, lst["id"], test=True) for lst in cands]
         ok = [lst for lst, res in zip(cands, results) if res.get("success")]
         buses = [lst for lst in ok if engines[lst["engine"]]["cargo"] == PASSENGERS]
         lorries = [lst for lst in ok if engines[lst["engine"]]["cargo"] != PASSENGERS]
@@ -107,7 +107,7 @@ def run(ctx):
             if lst["engine"] not in engines or engines[lst["engine"]]["type"] != "ship":
                 continue
             default = engines[lst["engine"]]["cargo"]
-            tests = builder.test_many([("BuyUsedVehicle", ship_depot, lst["id"], c, um.INVALID_VEHICLE, 0, 0) for c in cargoes])
+            tests = [um.buy(b, ship_depot, lst["id"], cargo=c, test=True) for c in cargoes]
             out += [(lst, default, c, r["cost"]) for c, r in zip(cargoes, tests)
                     if r.get("success") and c != default and r["cost"] > prices[lst["id"]]["price"]]
         return out

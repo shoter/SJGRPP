@@ -38,7 +38,7 @@ def run(ctx):
 
     def market():
         cands = [lst for lst in listings(c1) if lst["engine"] in engines and engines[lst["engine"]]["type"] == "road"]
-        results = builder.test_many([("BuyUsedVehicle", depot, lst["id"], um.INVALID_CARGO, um.INVALID_VEHICLE, 0, 0) for lst in cands])
+        results = [um.buy(c1, depot, lst["id"], test=True) for lst in cands]
         ok = [lst for lst, res in zip(cands, results) if res.get("success")]
         return ([lst for lst in ok if engines[lst["engine"]]["cargo"] == PASSENGERS],
                 [lst for lst in ok if engines[lst["engine"]]["cargo"] != PASSENGERS])

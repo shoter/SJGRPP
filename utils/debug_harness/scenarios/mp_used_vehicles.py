@@ -5,8 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import used_market as um  # noqa: E402
 from transport import Builder  # noqa: E402
-from used_vehicles import BUY_PLAIN, FULL_MARKET, SELL_TO_USED_MARKET, buyable_listings, listings, refill_market_until  # noqa: E402
+from used_vehicles import FULL_MARKET, SELL_TO_USED_MARKET, buyable_listings, listings, refill_market_until  # noqa: E402
 
 
 def run(ctx):
@@ -34,7 +35,7 @@ def run(ctx):
         if not ctx.check(len(cands) > 0, "client1 can buy a road listing"):
             return
         listing = cands[0]
-        res = c1.docmd("BuyUsedVehicle", depot, listing["id"], *BUY_PLAIN, 0)
+        res = um.buy(c1, depot, listing["id"])
         ctx.check(res["success"], f"client1 bought listing {listing['id']}")
         res = c1.docmd("SellVehicle", depot, int(res["result_data"]), SELL_TO_USED_MARKET, 0)
         ctx.check(res["success"], "client1 sold it back to the market")

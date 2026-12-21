@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import used_market as um  # noqa: E402
 from transport import Builder  # noqa: E402
-from used_vehicles import BUY_PLAIN, FULL_MARKET, SELL_TO_USED_MARKET, TICKS_PER_DAY, buyable_listings, listings, refill_market_until  # noqa: E402
+from used_vehicles import FULL_MARKET, SELL_TO_USED_MARKET, TICKS_PER_DAY, buyable_listings, listings, refill_market_until  # noqa: E402
 
 CONFIG = {
     "game_creation": {"map_x": 8, "map_y": 8, "starting_year": 1990, "landscape": "temperate"},
@@ -92,7 +92,7 @@ def run(ctx):
     txy.sort(key=lambda p: (p[0] - ox) ** 2 + (p[1] - oy) ** 2)
     depot = builder.build_road_route(txy[0], txy[1], vehicles=1).depot_tile
     listing = max(buyable_listings(b, depot), key=lambda lst: lst["age"])
-    res = b.docmd("BuyUsedVehicle", depot, listing["id"], *BUY_PLAIN, 0)
+    res = um.buy(b, depot, listing["id"])
     ctx.check(res["success"], f"bought a used road vehicle ({res.get('error')})")
     vid = int(res["result_data"])
     ctx.check(b.docmd("RenameVehicle", 0, vid, "Harness bus")["success"], "named the bought vehicle")

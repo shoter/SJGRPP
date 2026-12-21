@@ -12,6 +12,7 @@
 
 #include "command_type.h"
 #include "engine_type.h"
+#include "used_vehicle.h"
 #include "vehicle_type.h"
 #include "vehiclelist.h"
 
@@ -25,7 +26,7 @@ enum class SellVehicleFlags : uint8_t {
 DECLARE_ENUM_AS_BIT_SET(SellVehicleFlags)
 
 DEF_CMD_TUPLE    (Commands::BuildVehicle,             CmdBuildVehicle,              CMD_CLIENT_ID, CommandType::VehicleConstruction, CmdDataT<EngineID, bool, CargoType, ClientID>)
-DEF_CMD_TUPLE    (Commands::BuyUsedVehicle,           CmdBuyUsedVehicle,            CMD_CLIENT_ID, CommandType::VehicleConstruction, CmdDataT<uint32_t, CargoType, VehicleID, bool, ClientID>)
+DEF_CMD_TUPLE    (Commands::BuyUsedVehicle,           CmdBuyUsedVehicle,            CMD_CLIENT_ID, CommandType::VehicleConstruction, CmdDataT<uint32_t, UsedVehiclePurchaseOptions, ClientID>)
 DEF_CMD_TUPLE    (Commands::SellVehicle,              CmdSellVehicle,               CMD_CLIENT_ID, CommandType::VehicleConstruction, CmdDataT<VehicleID, SellVehicleFlags, ClientID>)
 DEF_CMD_TUPLE_LT (Commands::RefitVehicle,             CmdRefitVehicle,                         {}, CommandType::VehicleConstruction, CmdDataT<VehicleID, CargoType, uint8_t, bool, bool, uint8_t>)
 DEF_CMD_TUPLE_LT (Commands::SetCarFerry,              CmdSetCarFerry,                          {}, CommandType::VehicleConstruction, CmdDataT<VehicleID, bool>)

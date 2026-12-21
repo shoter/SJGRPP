@@ -469,8 +469,16 @@ struct BuyUsedVehicleWindow : Window {
 		const UsedVehicleListing *l = this->GetSelected();
 		if (l == nullptr || this->tile == INVALID_TILE) return;
 		const Vehicle *source = this->GetScheduleSource();
-		Command<Commands::BuyUsedVehicle>::Post(STR_ERROR_CAN_T_BUY_USED_VEHICLE, CommandCallback::BuildPrimaryVehicle, this->tile, l->id,
-				this->GetRefitCargo(), source != nullptr ? source->index : VehicleID::Invalid(), this->share_schedule, ClientID::Invalid);
+		UsedVehiclePurchaseOptions options{this->GetRefitCargo(), source != nullptr ? source->index : VehicleID::Invalid(), this->share_schedule};
+		CallbackParameter follow_up = 0;
+		if (!options.CanBeSent()) {
+			/* Servers and clients which share the version name of older builds cannot be sent the options with the purchase:
+			 * buy the vehicle as it is, and send the refit and the schedule when it has been bought. */
+			follow_up = EncodeUsedVehicleFollowUp(options);
+			options = {};
+		}
+		DoCommandP<Commands::BuyUsedVehicle>(this->tile, CmdPayload<Commands::BuyUsedVehicle>::Make(l->id, options, ClientID::Invalid),
+				STR_ERROR_CAN_T_BUY_USED_VEHICLE, CommandCallback::BuildPrimaryVehicle, follow_up);
 	}
 
 	/**

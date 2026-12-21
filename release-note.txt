@@ -1,1 +1,1 @@
-Used vehicles can be bought with the schedule of another vehicle, and are refitted to the filtered cargo.
+Used vehicles can be bought on servers of an older build again, also with a schedule and a refit.

@@ -8,8 +8,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import used_market as um  # noqa: E402
 from transport import BuildError, Builder  # noqa: E402
-from used_vehicles import BUY_PLAIN, FULL_MARKET, SELL_TO_USED_MARKET, TICKS_PER_DAY, listings, refill_market_until  # noqa: E402
+from used_vehicles import FULL_MARKET, SELL_TO_USED_MARKET, TICKS_PER_DAY, listings, refill_market_until  # noqa: E402
 
 CONFIG = {
     "game_creation": {"map_x": 8, "map_y": 8, "starting_year": 1990, "landscape": "temperate", "variety": 0},
@@ -67,7 +68,7 @@ def run(ctx):
         depot = depots[kind]
         cands = [lst for lst in listings(b) if engine_type.get(lst["engine"]) == kind]
         ctx.check(len(cands) > 0, f"{kind}: market has listings of this type ({len(cands)})")
-        results = builder.test_many([("BuyUsedVehicle", depot, lst["id"], *BUY_PLAIN, 0) for lst in cands])
+        results = [um.buy(b, depot, lst["id"], test=True) for lst in cands]
         buyable = [lst for lst, r in zip(cands, results) if r["success"]]
         if not ctx.check(len(buyable) > 0, f"{kind}: a listing can be bought into the depot "
                                            f"({len(buyable)} of {len(cands)}; {results[0].get('error') if results else ''})"):
@@ -75,7 +76,7 @@ def run(ctx):
 
         listing = max(buyable, key=lambda lst: lst["age"])
         count_before = len(listings(b))
-        res = b.docmd("BuyUsedVehicle", depot, listing["id"], *BUY_PLAIN, 0)
+        res = um.buy(b, depot, listing["id"])
         if not ctx.check(res["success"], f"{kind}: bought listing {listing['id']}: {res.get('error')}"):
             continue
         vid = int(res["result_data"])
@@ -95,7 +96,7 @@ def run(ctx):
         foreign = next((lst for lst in listings(b) if engine_type.get(lst["engine"]) not in (kind, None)), None)
         if foreign is None:
             continue
-        res = b.docmd("BuyUsedVehicle", depot, foreign["id"], *BUY_PLAIN, 0, test=True)
+        res = um.buy(b, depot, foreign["id"], test=True)
         ctx.check(not res["success"],
                   f"{kind} depot rejects a {engine_type[foreign['engine']]} listing: {res.get('error')}")
 
@@ -103,5 +104,5 @@ def run(ctx):
     if depots:
         kind, depot = next(iter(depots.items()))
         missing = max(lst["id"] for lst in listings(b)) + 1000
-        res = b.docmd("BuyUsedVehicle", depot, missing, *BUY_PLAIN, 0, test=True)
+        res = um.buy(b, depot, missing, test=True)
         ctx.check(not res["success"], f"buying a missing listing fails: {res.get('error')}")
