@@ -80,4 +80,28 @@ Money GetCargoCalcIncome(uint amount, uint dist, F income)
 	return total;
 }
 
+/**
+ * Get the income of a delivery for each tile the vehicle travelled.
+ * @param income Income of the delivery.
+ * @param travelled Distance travelled by the vehicle, in tiles.
+ * @return The income per tile; the whole income when the vehicle did not travel.
+ */
+inline int64_t GetCargoCalcIncomePerTile(int64_t income, uint travelled)
+{
+	return income / std::max<uint>(1, travelled);
+}
+
+/**
+ * Get the share of the full payment rate a delivery is paid with.
+ * @param income Income of the delivery.
+ * @param full_income Income of the same delivery without any time in transit.
+ * @return The share in percent, rounded, 0 to 100.
+ */
+inline uint GetCargoCalcRateShare(int64_t income, int64_t full_income)
+{
+	if (income <= 0 || full_income <= 0) return 0;
+	if (income >= full_income) return 100;
+	return static_cast<uint>((static_cast<uint64_t>(income) * 100 + static_cast<uint64_t>(full_income) / 2) / static_cast<uint64_t>(full_income));
+}
+
 #endif /* CARGO_PAYMENT_CALC_H */

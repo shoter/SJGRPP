@@ -72,6 +72,10 @@ enum CargoPaymentCalculatorWidgets : WidgetID {
 	WID_CPC_DISTANCE_LABEL,     ///< Label of the distance between the stations.
 	WID_CPC_TRAVELLED_LABEL,    ///< Label of the distance travelled by the vehicle.
 	WID_CPC_SPEED_LABEL,        ///< Label of the speed, with its unit.
+
+	WID_CPC_SAME_DISTANCE,      ///< Checkbox: the distance travelled is the distance between the stations.
+	WID_CPC_INCOME_PER_TILE,    ///< The income of the delivery per tile travelled.
+	WID_CPC_RATE_SHARE,         ///< The share of the full payment rate the delivery is paid with.
 };
 
 /** Widget of the #PerformanceRatingDetailWindow class. */

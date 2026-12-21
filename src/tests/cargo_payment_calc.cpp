@@ -64,6 +64,34 @@ TEST_CASE("GetCargoCalcTransitPeriods - whole cargo aging periods of 185 ticks")
 	CHECK(GetCargoCalcTransitPeriods(UINT32_MAX) == UINT16_MAX);
 }
 
+TEST_CASE("GetCargoCalcIncomePerTile")
+{
+	CHECK(GetCargoCalcIncomePerTile(3705, 100) == 37);
+	CHECK(GetCargoCalcIncomePerTile(3705, 1) == 3705);
+	CHECK(GetCargoCalcIncomePerTile(3705, 1000) == 3);
+	CHECK(GetCargoCalcIncomePerTile(0, 100) == 0);
+	/* A vehicle which did not travel. */
+	CHECK(GetCargoCalcIncomePerTile(3705, 0) == 3705);
+	CHECK(GetCargoCalcIncomePerTile(INT64_C(5000000000000), 999999) == INT64_C(5000005));
+}
+
+TEST_CASE("GetCargoCalcRateShare")
+{
+	CHECK(GetCargoCalcRateShare(1000, 1000) == 100);
+	CHECK(GetCargoCalcRateShare(870, 1000) == 87);
+	CHECK(GetCargoCalcRateShare(875, 1000) == 88);
+	CHECK(GetCargoCalcRateShare(874, 1000) == 87);
+	CHECK(GetCargoCalcRateShare(1, 1000) == 0);
+	CHECK(GetCargoCalcRateShare(5, 1000) == 1);
+	/* Rounding of the parts never gives more than everything. */
+	CHECK(GetCargoCalcRateShare(1001, 1000) == 100);
+	CHECK(GetCargoCalcRateShare(0, 1000) == 0);
+	CHECK(GetCargoCalcRateShare(0, 0) == 0);
+	CHECK(GetCargoCalcRateShare(100, 0) == 0);
+	CHECK(GetCargoCalcRateShare(-5, 1000) == 0);
+	CHECK(GetCargoCalcRateShare(INT64_C(4000000000000), INT64_C(8000000000000)) == 50);
+}
+
 TEST_CASE("GetCargoCalcIncome - an amount which fits is paid at once")
 {
 	std::vector<uint> parts;
