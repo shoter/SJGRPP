@@ -128,7 +128,7 @@ template <> struct CommandCallbackTraits<CommandCallback::cb_> { \
 	}; \
 };
 
-DEF_CB_RES(BuildPrimaryVehicle)
+DEF_CB_GENERAL(BuildPrimaryVehicle)
 DEF_CB_RES_TILE(BuildAirport)
 DEF_CB_RES_TILE_TUPLE(BuildBridge, Commands::BuildBridge)
 DEF_CB_RES_TILE(PlaySound_CONSTRUCTION_WATER)

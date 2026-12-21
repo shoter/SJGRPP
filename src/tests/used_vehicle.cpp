@@ -173,7 +173,7 @@ TEST_CASE("UsedVehiclePurchaseOptions - new packet carries the refit and the sch
 	CHECK(received.GetValue<2>() == static_cast<ClientID>(5));
 }
 
-TEST_CASE("UsedVehiclePurchaseOptions - a refit and a schedule need the new packet in a network game")
+TEST_CASE("UsedVehiclePurchaseOptions - a refit and a schedule are part of the purchase only with the new packet in a network game")
 {
 	const bool networking = _networking;
 	const UsedVehiclePurchaseOptions plain{};
@@ -195,4 +195,24 @@ TEST_CASE("UsedVehiclePurchaseOptions - a refit and a schedule need the new pack
 		}
 	}
 	_networking = networking;
+}
+
+TEST_CASE("UsedVehiclePurchaseOptions - options the old packet cannot carry go through the callback parameter")
+{
+	/* Nothing to do after a plain purchase. */
+	CHECK(EncodeUsedVehicleFollowUp(UsedVehiclePurchaseOptions{}) == 0);
+	CHECK(EncodeUsedVehicleFollowUp(UsedVehiclePurchaseOptions{INVALID_CARGO, VehicleID::Invalid(), true}) == 0);
+	CHECK(DecodeUsedVehicleFollowUp(0) == UsedVehiclePurchaseOptions{});
+
+	for (CargoType cargo : {CargoType{0}, CargoType{3}, CargoType{NUM_CARGO - 1}, INVALID_CARGO}) {
+		for (VehicleID source : {VehicleID{0}, VehicleID{1234}, VehicleID{VehicleID::Invalid().base() - 1}, VehicleID::Invalid()}) {
+			for (bool share : {false, true}) {
+				const UsedVehiclePurchaseOptions options{cargo, source, share};
+				if (options.IsPlain()) continue;
+				const uint32_t follow_up = EncodeUsedVehicleFollowUp(options);
+				CHECK(follow_up != 0);
+				CHECK(DecodeUsedVehicleFollowUp(follow_up) == options);
+			}
+		}
+	}
 }

@@ -5044,13 +5044,17 @@ void StopGlobalFollowVehicle(const Vehicle *v)
 /**
  * This is the Callback method after the construction attempt of a primary vehicle
  * @param result indicates completion (or not) of the operation
+ * @param cmd the command which built the vehicle
+ * @param param for a used vehicle: what is left to do with it, see #PostUsedVehicleFollowUp
  */
-void CcBuildPrimaryVehicle(const CommandCost &result)
+void CcBuildPrimaryVehicle(const CommandCost &result, Commands cmd, TileIndex, const CommandPayloadBase &, CallbackParameter param)
 {
 	if (result.Failed()) return;
 
 	auto veh_id = result.GetResultData<VehicleID>();
 	if (!veh_id.has_value()) return;
+
+	if (cmd == Commands::BuyUsedVehicle && param != 0) PostUsedVehicleFollowUp(*veh_id, param);
 
 	ShowVehicleViewWindow(Vehicle::Get(*veh_id));
 }

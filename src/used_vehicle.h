@@ -96,7 +96,7 @@ struct UsedVehiclePurchaseOptions {
 
 	/**
 	 * Whether the command can carry these options.
-	 * The old packet holds none; in a network game a purchase with any is not offered.
+	 * The old packet holds none; in a network game they are sent as commands of their own once the vehicle is bought.
 	 */
 	bool CanBeSent() const { return this->IsPlain() || CanSendUsedVehiclePurchaseOptions(); }
 
@@ -126,6 +126,10 @@ struct UsedVehiclePurchaseOptions {
 
 	void fmt_format_value(struct format_target &output) const;
 };
+
+uint32_t EncodeUsedVehicleFollowUp(const UsedVehiclePurchaseOptions &options);
+UsedVehiclePurchaseOptions DecodeUsedVehicleFollowUp(uint32_t follow_up);
+void PostUsedVehicleFollowUp(VehicleID veh, uint32_t follow_up);
 
 void InitializeUsedVehicleMarket();
 void UsedVehicleMarketDailyLoop();

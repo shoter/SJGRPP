@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "used_vehicle.h"
+#include "command_func.h"
 #include "company_base.h"
 #include "core/random_func.hpp"
 #include "date_func.h"
@@ -17,6 +18,7 @@
 #include "network/network.h"
 #include "openttd.h"
 #include "order_base.h"
+#include "order_cmd.h"
 #include "rail.h"
 #include "rev.h"
 #include "road.h"
@@ -24,7 +26,11 @@
 #include "strings_func.h"
 #include "train.h"
 #include "vehicle_base.h"
+#include "vehicle_cmd.h"
+#include "vehicle_func.h"
 #include "window_func.h"
+
+#include "table/strings.h"
 
 #include <map>
 
@@ -268,13 +274,59 @@ bool IsOldUsedVehiclePurchasePacketRevision(std::string_view revision)
 bool _used_vehicle_purchase_old_packet = IsOldUsedVehiclePurchasePacketRevision(_openttd_revision);
 
 /**
- * Whether a used vehicle can be bought with a refit or a schedule.
+ * Whether the command to buy a used vehicle can carry a refit and a schedule.
  * The old packet cannot carry them to the other players of a network game; a game of one's own does not need the packet.
- * @return true iff the purchase options can be used.
+ * @return true iff the purchase options can be part of the purchase.
  */
 bool CanSendUsedVehiclePurchaseOptions()
 {
 	return !_used_vehicle_purchase_old_packet || !_networking;
+}
+
+/**
+ * Pack purchase options which the command cannot carry into the parameter of its callback.
+ * The callback of the purchase then sends them as commands of their own, see #PostUsedVehicleFollowUp.
+ * @param options The options.
+ * @return The callback parameter, 0 when there is nothing to do after the purchase.
+ */
+uint32_t EncodeUsedVehicleFollowUp(const UsedVehiclePurchaseOptions &options)
+{
+	if (options.IsPlain()) return 0;
+	static_assert(VehicleID::Invalid().base() < (1U << 20));
+	return (1U << 31) | (static_cast<uint32_t>(options.cargo) << 21) | (options.share_schedule ? 1U << 20 : 0) | options.schedule_source.base();
+}
+
+/**
+ * Unpack the purchase options from the parameter of the callback of a purchase.
+ * @param follow_up The callback parameter, from #EncodeUsedVehicleFollowUp.
+ * @return The options.
+ */
+UsedVehiclePurchaseOptions DecodeUsedVehicleFollowUp(uint32_t follow_up)
+{
+	if (!HasBit(follow_up, 31)) return {};
+	return {static_cast<CargoType>(GB(follow_up, 21, 8)), VehicleID{GB(follow_up, 0, 20)}, HasBit(follow_up, 20)};
+}
+
+/**
+ * Send the refit and the schedule of a used vehicle that was bought without them, as the old packet has no place for them.
+ * Servers of older builds know these commands. Unlike a purchase with the options the vehicle stays bought when one fails.
+ * @param veh The bought vehicle.
+ * @param follow_up The parameter of the callback of the purchase, from #EncodeUsedVehicleFollowUp.
+ */
+void PostUsedVehicleFollowUp(VehicleID veh, uint32_t follow_up)
+{
+	const UsedVehiclePurchaseOptions options = DecodeUsedVehicleFollowUp(follow_up);
+	const Vehicle *v = Vehicle::GetIfValid(veh);
+	if (v == nullptr || options.IsPlain()) return;
+
+	/* The refit comes first, as the stations a vehicle can use depend on its cargo. */
+	if (options.cargo != INVALID_CARGO && options.cargo != Engine::Get(v->engine_type)->GetDefaultCargoType()) {
+		Command<Commands::RefitVehicle>::Post(GetCmdRefitVehMsg(v), v->tile, v->index, options.cargo, 0, false, false, (v->type == VehicleType::Ship) ? 0 : 1);
+	}
+	if (options.schedule_source != VehicleID::Invalid()) {
+		Command<Commands::CloneOrder>::Post(options.share_schedule ? STR_ERROR_CAN_T_SHARE_ORDER_LIST : STR_ERROR_CAN_T_COPY_ORDER_LIST,
+				v->tile, options.share_schedule ? CO_SHARE : CO_COPY, v->index, options.schedule_source);
+	}
 }
 
 void UsedVehiclePurchaseOptions::fmt_format_value(format_target &output) const
