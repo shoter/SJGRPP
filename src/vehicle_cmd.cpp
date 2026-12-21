@@ -271,14 +271,16 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
  * @param flags for command
  * @param tile tile of depot where the vehicle is placed
  * @param listing_id identifier of the listing being bought
- * @param cargo cargo type to refit the vehicle to, or #INVALID_CARGO to leave it as it is
- * @param schedule_source vehicle to take the orders and the timetable of, or #VehicleID::Invalid() for none
- * @param share_schedule share the orders with \a schedule_source instead of copying them
+ * @param options the cargo to refit the vehicle to and the vehicle to take the schedule of, if any
  * @param client_id User
  * @return the cost of this operation or an error
  */
-CommandCost CmdBuyUsedVehicle(DoCommandFlags flags, TileIndex tile, uint32_t listing_id, CargoType cargo, VehicleID schedule_source, bool share_schedule, ClientID client_id)
+CommandCost CmdBuyUsedVehicle(DoCommandFlags flags, TileIndex tile, uint32_t listing_id, UsedVehiclePurchaseOptions options, ClientID client_id)
 {
+	const CargoType cargo = options.cargo;
+	const VehicleID schedule_source = options.schedule_source;
+	const bool share_schedule = options.share_schedule;
+
 	if (!IsUsedVehicleMarketEnabled()) return CMD_ERROR;
 	if (!IsDepotTile(tile)) return CMD_ERROR;
 

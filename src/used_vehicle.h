@@ -20,6 +20,7 @@
 #include "vehicle_type.h"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 /** One (former) owner of a vehicle. */
@@ -73,6 +74,58 @@ void RemoveUsedVehicleListing(uint32_t id);
 uint GetUsedVehicleDiscountPercent(Money used_price, Money new_price);
 int GetUsedVehicleMaxAgeYears(CalTime::DateDelta life_length, CalTime::DateDelta since_intro);
 CargoType GetUsedVehicleRefitCargo(CargoType cargo_filter);
+
+bool IsOldUsedVehiclePurchasePacketRevision(std::string_view revision);
+
+/**
+ * Whether the command to buy a used vehicle is sent as before a refit and a schedule could be bought with it: without them.
+ * Set for the one version name which builds with either packet share, so that all of them understand each other.
+ */
+extern bool _used_vehicle_purchase_old_packet;
+
+bool CanSendUsedVehiclePurchaseOptions();
+
+/** What a used vehicle is bought with, besides the vehicle itself. */
+struct UsedVehiclePurchaseOptions {
+	CargoType cargo = INVALID_CARGO;                  ///< Cargo to refit the vehicle to, or #INVALID_CARGO to leave it as it is.
+	VehicleID schedule_source = VehicleID::Invalid(); ///< Vehicle to take the orders and the timetable of, or #VehicleID::Invalid() for none.
+	bool share_schedule = false;                      ///< Share the orders with #schedule_source instead of copying them.
+
+	/** Whether the vehicle is bought as it is: without a refit and without a schedule. */
+	bool IsPlain() const { return this->cargo == INVALID_CARGO && this->schedule_source == VehicleID::Invalid(); }
+
+	/**
+	 * Whether the command can carry these options.
+	 * The old packet holds none; in a network game a purchase with any is not offered.
+	 */
+	bool CanBeSent() const { return this->IsPlain() || CanSendUsedVehiclePurchaseOptions(); }
+
+	bool operator==(const UsedVehiclePurchaseOptions &) const = default;
+
+	template <typename T>
+	void Serialise(T &&buffer) const
+	{
+		if (_used_vehicle_purchase_old_packet) return;
+		buffer.Send_generic(this->cargo);
+		buffer.Send_generic(this->schedule_source);
+		buffer.Send_generic(this->share_schedule);
+	}
+
+	template <typename T, typename V>
+	bool Deserialise(T &buffer, V &&default_string_validation)
+	{
+		if (_used_vehicle_purchase_old_packet) {
+			*this = UsedVehiclePurchaseOptions{};
+			return true;
+		}
+		buffer.Recv_generic(this->cargo, default_string_validation);
+		buffer.Recv_generic(this->schedule_source, default_string_validation);
+		buffer.Recv_generic(this->share_schedule, default_string_validation);
+		return true;
+	}
+
+	void fmt_format_value(struct format_target &output) const;
+};
 
 void InitializeUsedVehicleMarket();
 void UsedVehicleMarketDailyLoop();

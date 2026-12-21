@@ -240,6 +240,13 @@ class Bridge:
         """
         self.call("old_cargo_filter_packet", int(enabled))
 
+    def old_used_vehicle_packet(self, enabled: bool = True) -> None:
+        """
+        Send and expect the purchase of a used vehicle without a refit and a schedule, as builds from before a used
+        vehicle could be bought with them (what builds named sjgrpp-0.73.5 do). Set it on the server and on every client.
+        """
+        self.call("old_used_vehicle_packet", int(enabled))
+
     def update_offer(self, releases_file: str | Path, version: str, build: str, build_time: str, platform: str = "win64") -> dict:
         """
         Do what the game does with the list of releases it downloads when the main menu opens (GitHub API JSON, here

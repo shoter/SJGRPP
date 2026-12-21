@@ -46,13 +46,31 @@ def discount_problems(listed: dict[int, dict]) -> list[str]:
             if p["discount"] != expected_discount(p["price"], p["new_price"]) or not 0 <= p["discount"] <= MAX_DISCOUNT]
 
 
+def varuint(value: int) -> bytes:
+    """An unsigned integer of more than 16 bits as commands carry it (BufferSend_varuint)."""
+    extra = min(62, max(value.bit_length() - 1, 0)) // 7
+    first = (0xFF << (8 - extra)) & 0xFF
+    return bytes([first | (value >> (8 * extra))]) + (value & ((1 << (8 * extra)) - 1)).to_bytes(extra, "big")
+
+
+def buy_payload(listing: int, cargo: int = INVALID_CARGO, source: int = INVALID_VEHICLE, share: bool = False,
+                old_packet: bool = False) -> bytes:
+    """
+    The payload of the BuyUsedVehicle command: the listing, the purchase options (the cargo to refit to, the vehicle
+    to take the schedule of, whether to share it) and the client. The old packet, of builds named sjgrpp-0.73.5, has
+    no options.
+    """
+    options = b"" if old_packet else bytes([cargo]) + varuint(source) + bytes([int(share)])
+    return varuint(listing) + options + varuint(0)
+
+
 def buy(b: Bridge, depot: int, listing: int, cargo: int = INVALID_CARGO, source: int = INVALID_VEHICLE, share: bool = False,
-        test: bool = False) -> dict:
+        test: bool = False, old_packet: bool = False) -> dict:
     """
     Buy a listing into a depot with the BuyUsedVehicle command: refitted to cargo, with the schedule of the vehicle
-    source (shared with it, or a copy).
+    source (shared with it, or a copy). old_packet: the game was told to use the old packet (old_used_vehicle_packet).
     """
-    return b.docmd("BuyUsedVehicle", depot, listing, cargo, source, share, 0, test=test)
+    return b.docmd_hex("BuyUsedVehicle", depot, buy_payload(listing, cargo, source, share, old_packet), test=test)
 
 
 def schedule(b: Bridge) -> dict[int, dict]:

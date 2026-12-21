@@ -14,9 +14,11 @@
 #include "date_func.h"
 #include "debug_bridge.h"
 #include "engine_base.h"
+#include "network/network.h"
 #include "openttd.h"
 #include "order_base.h"
 #include "rail.h"
+#include "rev.h"
 #include "road.h"
 #include "settings_type.h"
 #include "strings_func.h"
@@ -248,6 +250,36 @@ int GetUsedVehicleMaxAgeYears(CalTime::DateDelta life_length, CalTime::DateDelta
 CargoType GetUsedVehicleRefitCargo(CargoType cargo_filter)
 {
 	return cargo_filter < NUM_CARGO ? cargo_filter : INVALID_CARGO;
+}
+
+/**
+ * Test whether builds with this version name send the purchase of a used vehicle as the old packet.
+ * Release builds from before and after a used vehicle could be bought with a refit and a schedule share the name
+ * "sjgrpp-0.73.5", so servers and clients of that name cannot refuse each other and all have to use the packet of the oldest.
+ * Any other version name is only shared by builds which know the new packet.
+ * @param revision Version name of a build.
+ * @return true iff builds of that name use the old packet.
+ */
+bool IsOldUsedVehiclePurchasePacketRevision(std::string_view revision)
+{
+	return revision == "sjgrpp-0.73.5";
+}
+
+bool _used_vehicle_purchase_old_packet = IsOldUsedVehiclePurchasePacketRevision(_openttd_revision);
+
+/**
+ * Whether a used vehicle can be bought with a refit or a schedule.
+ * The old packet cannot carry them to the other players of a network game; a game of one's own does not need the packet.
+ * @return true iff the purchase options can be used.
+ */
+bool CanSendUsedVehiclePurchaseOptions()
+{
+	return !_used_vehicle_purchase_old_packet || !_networking;
+}
+
+void UsedVehiclePurchaseOptions::fmt_format_value(format_target &output) const
+{
+	output.format("purchase_options({}, {}, {})", this->cargo, this->schedule_source, this->share_schedule);
 }
 
 /** Get the setting with the maximum number of used vehicles of a vehicle type at the start of the game. */
