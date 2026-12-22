@@ -1,1 +1,1 @@
-Internal: two rare failures of the game tests no longer fail a run.
+Internal: macOS builds no longer block pull requests when GitHub has no macOS runner.
