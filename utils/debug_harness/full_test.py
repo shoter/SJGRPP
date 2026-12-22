@@ -54,6 +54,9 @@ from ottd import Bridge, BridgeError, DEFAULT_RUN_ROOT, Instance  # noqa: E402
 import used_market  # noqa: E402
 from transport import FERRY_BOARD, FERRY_LEAVE, INVALID_CARGO, MOF_FERRY_ACTION, ROADTYPE_ROAD, BuildError, Builder, Route  # noqa: E402
 
+# A client joins in seconds; one that is not in the game after this long is reported and started again.
+REJOIN_STALL_SECONDS = 90
+
 PROFILES = {
     # months of game time after the build phase, seconds between checks, state comparison every n checks
     "quick": {"months": 3, "check_interval": 20, "sync_every": 2, "churn": ["failed_save", "rejoin", "spectator"]},
@@ -964,6 +967,55 @@ class FullTest:
         self.check(failed <= max(3, cmds * 0.02), "build commands executed", f"{cmds} commands, {failed} failed after passing their test run",
                    severity="warn")
 
+    def join_stall_report(self, client: Instance) -> str:
+        """What a client that does not get into the game is doing; its screen and log are kept in the output folder."""
+        parts = []
+        try:
+            info = client.bridge.info()
+            parts.append(f"game_mode {info['game_mode']}, networking {info['networking']}")
+            parts.append("windows: " + (", ".join(w["class_name"] for w in client.bridge.windows()) or "none"))
+            client.bridge.screenshot(self.out / f"join_stalled_{client.name}.png")
+        except Exception as e:  # noqa: BLE001
+            parts.append(f"bridge: {type(e).__name__}: {e}")
+        # A thread "ottd:resolve" that is still there means the address lookup never came back.
+        tasks = Path(f"/proc/{client.proc.pid}/task") if client.proc is not None else None
+        if tasks is not None and tasks.is_dir():
+            names = []
+            for comm in tasks.glob("*/comm"):
+                try:
+                    names.append(comm.read_text().strip())
+                except OSError:
+                    pass
+            parts.append("threads: " + ", ".join(sorted(names)))
+        try:
+            # Starting the client again truncates its log.
+            log = (client.dir / "stderr.log").read_text(encoding="utf-8", errors="replace")
+            (self.out / f"join_stalled_{client.name}_stderr.log").write_text(log, encoding="utf-8")
+            parts.append("log: " + " | ".join(log.splitlines()[-8:]))
+        except OSError as e:
+            parts.append(f"log: {e}")
+        return "; ".join(parts)
+
+    def start_and_join(self, client: Instance, *join_args: str) -> None:
+        """Start a stopped client and wait until it is in the game; a join that stalls is reported and tried once more."""
+        def joined(b: Bridge) -> bool:
+            i = b.info()
+            return i["networking"] and i["game_mode"] == "normal" and i["client_id"] != 0
+
+        # net=3 logs whether the connection to the server was made, should the join stall.
+        client.debug = "net=3"
+        client.start(*join_args, wait=300)
+        try:
+            client.bridge.wait_until(joined, timeout=REJOIN_STALL_SECONDS, what=f"{client.name} to rejoin")
+        except TimeoutError:
+            # Seen once in CI: the restarted client sat in the main menu and never reached the server. Keep what
+            # tells why, then start it again: one stalled join must not fail every later check of the run.
+            self.check(False, f"{client.name} rejoined at the first attempt", self.join_stall_report(client),
+                       severity="warn")
+            client.stop()
+            client.start(*join_args, wait=300)
+            client.bridge.wait_until(joined, timeout=300, what=f"{client.name} to rejoin")
+
     def churn(self, event: str, index: int) -> None:
         assert self.cluster is not None
         c = self.cluster
@@ -978,9 +1030,7 @@ class FullTest:
             time.sleep(3)
             client.clean = False
             t0 = time.monotonic()
-            client.start("-n", f"127.0.0.1:{c.server_port}#{company + 1}", wait=300)
-            client.bridge.wait_until(lambda b: (i := b.info())["networking"] and i["game_mode"] == "normal"
-                                     and i["client_id"] != 0, timeout=300, what=f"{client.name} to rejoin")
+            self.start_and_join(client, "-n", f"127.0.0.1:{c.server_port}#{company + 1}")
             client._expected_down = False  # type: ignore[attr-defined]
             c.log_marks[client.name] = 0
             self.join_seconds[f"{client.name}_rejoin{index}"] = round(time.monotonic() - t0, 1)

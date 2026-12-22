@@ -1,1 +1,1 @@
-Internal: the Linux build works again.
+Internal: a client rejoin that stalls in the game tests is reported and tried again.
