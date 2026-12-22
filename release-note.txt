@@ -1,1 +1,1 @@
-Internal: a client rejoin that stalls in the game tests is reported and tried again.
+Internal: two rare failures of the game tests no longer fail a run.
