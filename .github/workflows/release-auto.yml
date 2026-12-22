@@ -24,6 +24,10 @@ concurrency:
 
 permissions:
   contents: write
+  # The vcpkg binary cache (setup-vcpkg) stores the built dependencies as NuGet packages of the repository owner.
+  # Without this the token cannot push or restore them, and every release builds all dependencies from sources
+  # downloaded from their upstream hosts, which fails when one of those refuses the download (HTTP 429).
+  packages: write
 
 jobs:
   source:

@@ -1,1 +1,1 @@
-The subsidies window can show only the subsidies in the sectors your company owns.
+Internal: release builds reuse cached dependencies instead of downloading their sources every time.
