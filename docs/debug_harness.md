@@ -161,7 +161,9 @@ client2's rail route, the server doubles the price inflation halfway; at each st
 setting x inflation on every instance and fees paid must equal fees received). The server tops up company money monthly.
 Checks: crashes/desyncs/disconnects, paused server/client state comparison, game speed and tick times (`fps`),
 memory, command latency, join times, vehicles moving and earning, rejoin/spectator/save churn, a save the disk refuses
-(reported by a client and the server, both play on), save reload. Results in
+(reported by a client and the server, both play on), save reload. A rejoining client that is not in the game after
+90 seconds is a warning (`join_stalled_<client>.png` and `_stderr.log` in the results show what it was doing) and is
+started once more; only a second stall fails the run. Results in
 `build/harness_runs/full/<run>/` (summary.txt, report.json, perf.csv); `--save-baseline` / `--baseline` compare
 performance between runs. `--setting NAME=VALUE` (repeatable) changes a game setting on the server before the clients
 join, e.g. `--setting debug.chicken_bits=512` to check every realistic braking lookahead cutoff against all items (a
