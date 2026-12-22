@@ -240,8 +240,10 @@ def run(ctx):
     ctx.check(len(new) >= 1 and int(res.get("result_data", -1)) == new[0], "the command bought a vehicle everywhere")
 
     # The packet of builds which carry the options in the purchase is not understood, as by an older server.
+    # Any listing still on the market will do: with exactly four buses offered, the purchases above took them all.
+    other = [x["id"] for x in left[1:]] or [lst["id"] for lst in listings(c1)]
     try:
-        refused = not um.buy(c1, depot, left[1]["id"], cargo=PASSENGERS, source=bus, test=True).get("success")
+        refused = not um.buy(c1, depot, other[0], cargo=PASSENGERS, source=bus, test=True).get("success")
     except BridgeError as e:
         refused = "deserialise" in str(e)
     ctx.check(refused, "the packet with the options is refused while the old packet is used")
