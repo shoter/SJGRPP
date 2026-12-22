@@ -15,6 +15,8 @@ enum SubsidyListWidgets : WidgetID {
 	/* Name starts with SU instead of S, because of collision with SaveLoadWidgets. */
 	WID_SUL_PANEL,     ///< Main panel of window.
 	WID_SUL_SCROLLBAR, ///< Scrollbar of panel.
+	WID_SUL_SEL_OWN_SECTORS, ///< Selection that hides the row of the sector filter in games without sectors.
+	WID_SUL_OWN_SECTORS, ///< Show only the subsidies in the sectors of the company.
 };
 
 #endif /* WIDGETS_SUBSIDY_WIDGET_H */

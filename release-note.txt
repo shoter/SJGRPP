@@ -1,1 +1,1 @@
-Internal: macOS builds no longer block pull requests when GitHub has no macOS runner.
+The subsidies window can show only the subsidies in the sectors your company owns.

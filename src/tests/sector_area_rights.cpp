@@ -112,3 +112,39 @@ TEST_CASE("Sector rights in an area - rights given up")
 
 	ClearSectors();
 }
+
+TEST_CASE("Sector rights in two areas - both ends of a subsidised service")
+{
+	MakeSectors();
+
+	const TileArea in_first(TileXY(4, 4), 3, 3);    // Sector 0: the first company.
+	const TileArea in_shared(TileXY(20, 4), 1, 1);  // Sector 1: both companies.
+	const TileArea in_unowned(TileXY(36, 4), 3, 3); // Sector 2: nobody.
+	const TileArea no_sector(TileXY(52, 4), 1, 1);
+
+	/* Both ends in one owned sector, and in two different owned sectors. */
+	CHECK(CompanyHasSectorRightsInAreas(in_first, in_first, FIRST));
+	CHECK(CompanyHasSectorRightsInAreas(in_first, in_shared, FIRST));
+	CHECK(CompanyHasSectorRightsInAreas(in_shared, in_first, FIRST));
+	CHECK(CompanyHasSectorRightsInAreas(in_shared, in_shared, SECOND));
+
+	/* One end outside the sectors of the company, whichever end it is. */
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_first, in_shared, SECOND));
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_shared, in_first, SECOND));
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_first, in_unowned, FIRST));
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_unowned, in_first, FIRST));
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_shared, no_sector, FIRST));
+
+	/* Both ends outside. */
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_unowned, no_sector, FIRST));
+	CHECK_FALSE(CompanyHasSectorRightsInAreas(in_first, in_first, SECOND));
+
+	/* An end on a border counts when one of its corners is in an owned sector. */
+	CHECK(CompanyHasSectorRightsInAreas(TileArea(TileXY(14, 4), 4, 4), in_shared, SECOND));
+
+	/* Rights bought later make the service count. */
+	Sector::Get(SectorID(2))->rights.Set(FIRST);
+	CHECK(CompanyHasSectorRightsInAreas(in_first, in_unowned, FIRST));
+
+	ClearSectors();
+}

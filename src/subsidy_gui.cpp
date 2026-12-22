@@ -8,6 +8,9 @@
 /** @file subsidy_gui.cpp GUI for subsidies. */
 
 #include "stdafx.h"
+#include "company_base.h"
+#include "company_func.h"
+#include "debug_bridge.h"
 #include "industry.h"
 #include "town.h"
 #include "window_gui.h"
@@ -17,6 +20,13 @@
 #include "gui.h"
 #include "subsidy_func.h"
 #include "subsidy_base.h"
+#include "sector_func.h"
+#include "sound_func.h"
+#include "tilearea_type.h"
+#include "timer/timer.h"
+#include "timer/timer_window.h"
+#include "window_func.h"
+#include "core/format.hpp"
 #include "core/geometry_func.hpp"
 
 #include "widgets/subsidy_widget.h"
@@ -25,14 +35,71 @@
 
 #include "safeguards.h"
 
+/**
+ * Can the list of subsidies be limited to the sectors of the local company?
+ * @return True when the game has sectors and the local client plays in a company; spectators own no sectors.
+ */
+static bool CanFilterSubsidiesBySector()
+{
+	return AreSectorsEnabled() && Company::IsValidID(_local_company);
+}
+
+/**
+ * Get the area of the source or destination of a subsidy.
+ * @param source The town or industry.
+ * @return The centre tile of the town, or the location of the industry.
+ */
+static TileArea GetSubsidyEndArea(const Source &source)
+{
+	switch (source.type) {
+		case SourceType::Industry: return Industry::Get(source.ToIndustryID())->location;
+		case SourceType::Town:     return TileArea(Town::Get(source.ToTownID())->xy, 1, 1);
+		default: NOT_REACHED();
+	}
+}
+
 struct SubsidyListWindow : Window {
+	static inline bool only_own_sectors = false; ///< Leave out the subsidies outside the sectors of the local company.
+
 	Scrollbar *vscroll = nullptr;
 	Dimension cargo_icon_size{};
+
+	/** The sectors, their owners and the company of the client change without notice. */
+	const IntervalTimer<TimerWindow> refresh_interval = {TimeType::Milliseconds(3000), [this](auto) {
+		this->OnInvalidateData();
+	}};
+
+	/**
+	 * Is the sector filter on and usable?
+	 * @return True when only the subsidies in the sectors of the local company are listed.
+	 */
+	bool IsFiltering() const
+	{
+		return SubsidyListWindow::only_own_sectors && CanFilterSubsidiesBySector();
+	}
+
+	/**
+	 * Is a subsidy listed?
+	 * @param s The subsidy.
+	 * @return False when the sector filter is on and the source or the destination is outside the sectors of the local company.
+	 */
+	bool IsListed(const Subsidy *s) const
+	{
+		if (!this->IsFiltering()) return true;
+		return CompanyHasSectorRightsInAreas(GetSubsidyEndArea(s->src), GetSubsidyEndArea(s->dst), _local_company);
+	}
+
+	/** Show the row of the sector filter only in games with sectors. */
+	void UpdateSectorFilterRow()
+	{
+		this->GetWidget<NWidgetStacked>(WID_SUL_SEL_OWN_SECTORS)->SetDisplayedPlane(AreSectorsEnabled() ? 0 : SZSP_NONE);
+	}
 
 	SubsidyListWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
 	{
 		this->CreateNestedTree();
 		this->vscroll = this->GetScrollbar(WID_SUL_SCROLLBAR);
+		this->UpdateSectorFilterRow();
 		this->FinishInitNested(window_number);
 		this->OnInvalidateData(0);
 	}
@@ -44,11 +111,18 @@ struct SubsidyListWindow : Window {
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
+		if (widget == WID_SUL_OWN_SECTORS) {
+			SubsidyListWindow::only_own_sectors = !SubsidyListWindow::only_own_sectors;
+			SndClickBeep();
+			this->InvalidateData();
+			return;
+		}
 		if (widget != WID_SUL_PANEL) return;
 
 		int y = this->vscroll->GetScrolledRowFromWidget(pt.y, this, WID_SUL_PANEL, WidgetDimensions::scaled.framerect.top);
 		int num = 0;
 		for (const Subsidy *s : Subsidy::Iterate()) {
+			if (!this->IsListed(s)) continue;
 			if (!s->IsAwarded()) {
 				y--;
 				if (y == 0) {
@@ -68,7 +142,7 @@ struct SubsidyListWindow : Window {
 		if (y < 0) return;
 
 		for (const Subsidy *s : Subsidy::Iterate()) {
-			if (s->IsAwarded()) {
+			if (s->IsAwarded() && this->IsListed(s)) {
 				y--;
 				if (y == 0) {
 					this->HandleClick(s);
@@ -110,12 +184,13 @@ struct SubsidyListWindow : Window {
 	 * Count the number of lines in this window.
 	 * @return the number of lines
 	 */
-	uint CountLines()
+	uint CountLines() const
 	{
 		/* Count number of (non) awarded subsidies */
 		uint num_awarded = 0;
 		uint num_not_awarded = 0;
 		for (const Subsidy *s : Subsidy::Iterate()) {
+			if (!this->IsListed(s)) continue;
 			if (!s->IsAwarded()) {
 				num_not_awarded++;
 			} else {
@@ -169,6 +244,7 @@ struct SubsidyListWindow : Window {
 
 		uint num = 0;
 		for (const Subsidy *s : Subsidy::Iterate()) {
+			if (!this->IsListed(s)) continue;
 			if (!s->IsAwarded()) {
 				if (IsInsideMM(pos, 0, cap)) {
 					/* Displays the two offered towns */
@@ -208,7 +284,7 @@ struct SubsidyListWindow : Window {
 		num = 0;
 
 		for (const Subsidy *s : Subsidy::Iterate()) {
-			if (s->IsAwarded()) {
+			if (s->IsAwarded() && this->IsListed(s)) {
 				if (IsInsideMM(pos, 0, cap)) {
 					const CargoSpec *cs = CargoSpec::Get(s->cargo_type);
 					std::string text;
@@ -256,9 +332,41 @@ struct SubsidyListWindow : Window {
 	void OnInvalidateData([[maybe_unused]] int data = 0, [[maybe_unused]] bool gui_scope = true) override
 	{
 		if (!gui_scope) return;
+
+		const bool shown = this->GetWidget<NWidgetStacked>(WID_SUL_SEL_OWN_SECTORS)->shown_plane == 0;
+		if (shown != AreSectorsEnabled()) {
+			this->UpdateSectorFilterRow();
+			this->ReInit();
+		}
+		this->SetWidgetDisabledState(WID_SUL_OWN_SECTORS, !CanFilterSubsidiesBySector());
+		this->SetWidgetLoweredState(WID_SUL_OWN_SECTORS, SubsidyListWindow::only_own_sectors);
 		this->vscroll->SetCount(this->CountLines());
+		this->SetDirty();
+	}
+
+	/** State of the window for the debug bridge: 'filter on|filter usable|button shown|offered subsidies|awarded subsidies'. */
+	void Dump(format_target &buf) const
+	{
+		buf.format("{}|{}|{}|", SubsidyListWindow::only_own_sectors ? 1 : 0, this->IsWidgetDisabled(WID_SUL_OWN_SECTORS) ? 0 : 1,
+				this->GetWidget<NWidgetStacked>(WID_SUL_SEL_OWN_SECTORS)->shown_plane == 0 ? 1 : 0);
+		for (bool awarded : {false, true}) {
+			bool first = true;
+			for (const Subsidy *s : Subsidy::Iterate()) {
+				if (s->IsAwarded() != awarded || !this->IsListed(s)) continue;
+				buf.format("{}{}", first ? "" : ",", s->index.base());
+				first = false;
+			}
+			if (!awarded) buf.push_back('|');
+		}
 	}
 };
+
+DEBUG_BRIDGE_WATCH("subsidy_list.window", []() {
+	format_buffer buf;
+	const SubsidyListWindow *w = dynamic_cast<const SubsidyListWindow *>(FindWindowById(WindowClass::SubsidyList, 0));
+	if (w != nullptr) w->Dump(buf);
+	return buf.to_string();
+}());
 
 static constexpr std::initializer_list<NWidgetPart> _nested_subsidies_list_widgets = {
 	NWidget(NWID_HORIZONTAL),
@@ -267,6 +375,12 @@ static constexpr std::initializer_list<NWidgetPart> _nested_subsidies_list_widge
 		NWidget(WWT_SHADEBOX, Colours::Brown),
 		NWidget(WWT_DEFSIZEBOX, Colours::Brown),
 		NWidget(WWT_STICKYBOX, Colours::Brown),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_SUL_SEL_OWN_SECTORS),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_TEXTBTN, Colours::Brown, WID_SUL_OWN_SECTORS), SetStringTip(STR_SUBSIDIES_ONLY_OWN_SECTORS, STR_SUBSIDIES_TOOLTIP_ONLY_OWN_SECTORS),
+			NWidget(WWT_PANEL, Colours::Brown), SetFill(1, 1), SetResize(1, 0), EndContainer(),
+		EndContainer(),
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Brown, WID_SUL_PANEL), SetToolTip(STR_SUBSIDIES_TOOLTIP_CLICK_ON_SERVICE_TO_CENTER), SetResize(1, 1), SetScrollbar(WID_SUL_SCROLLBAR), EndContainer(),
