@@ -48,6 +48,7 @@ CommandCost CmdBuySectorRights(DoCommandFlags flags, SectorID sector)
 		InvalidateWindowData(WindowClass::Sectors, 0);
 		SetWindowClassesDirty(WindowClass::SmallMap); // The smallmap can hide the industries outside the sectors of the company.
 		InvalidateWindowClassesData(WindowClass::IndustryChainLinks); // And so can the nearby chain of an industry.
+		InvalidateWindowData(WindowClass::SubsidyList, 0); // The list of subsidies can be limited to the sectors of the company.
 		MarkSectorOverlayDirty();
 	}
 

@@ -170,6 +170,19 @@ bool CompanyHasSectorRightsInArea(const TileArea &area, CompanyID company)
 }
 
 /**
+ * Does a company own building rights in sectors of both of two areas, like the two ends of a subsidised service?
+ * The rights can be in different sectors; of each area one corner in an owned sector is enough.
+ * @param first The first area.
+ * @param second The second area.
+ * @param company The company.
+ * @return True when the company owns building rights in a sector of the first area and in a sector of the second area.
+ */
+bool CompanyHasSectorRightsInAreas(const TileArea &first, const TileArea &second, CompanyID company)
+{
+	return CompanyHasSectorRightsInArea(first, company) && CompanyHasSectorRightsInArea(second, company);
+}
+
+/**
  * Does a company own building rights in any sector?
  * @param company The company.
  * @return True if it owns at least one sector.
@@ -284,6 +297,7 @@ void ClearSectorRightsOfCompany(CompanyID company)
 		InvalidateWindowData(WindowClass::Sectors, 0);
 		SetWindowClassesDirty(WindowClass::SmallMap); // The smallmap can hide the industries outside the sectors of the company.
 		InvalidateWindowClassesData(WindowClass::IndustryChainLinks); // And so can the nearby chain of an industry.
+		InvalidateWindowData(WindowClass::SubsidyList, 0); // The list of subsidies can be limited to the sectors of the company.
 		MarkSectorOverlayDirty();
 	}
 }

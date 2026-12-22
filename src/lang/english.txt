@@ -3941,6 +3941,8 @@ STR_SUBSIDIES_NONE                                              :{ORANGE}- None 
 STR_SUBSIDIES_SUBSIDISED_TITLE                                  :{BLACK}Services already subsidised:
 STR_SUBSIDIES_SUBSIDISED_FROM_TO                                :{ORANGE}{STRING} from {STRING1} to {STRING1}{YELLOW} ({COMPANY}{YELLOW}, {STRING1})
 STR_SUBSIDIES_TOOLTIP_CLICK_ON_SERVICE_TO_CENTER                :{BLACK}Click on service to centre main view on industry/town. Ctrl+Click to open a new viewport on industry/town location
+STR_SUBSIDIES_ONLY_OWN_SECTORS                                  :{BLACK}Only my sectors
+STR_SUBSIDIES_TOOLTIP_ONLY_OWN_SECTORS                          :{BLACK}Show only the subsidies with both the source and the destination in sectors your company owns building rights in
 STR_SUBSIDIES_OFFERED_EXPIRY_DATE                               :by {DATE_SHORT}
 STR_SUBSIDIES_OFFERED_EXPIRY_TIME                               :within {UNITS_MONTHS_OR_MINUTES}
 STR_SUBSIDIES_SUBSIDISED_EXPIRY_DATE                            :until {DATE_SHORT}
