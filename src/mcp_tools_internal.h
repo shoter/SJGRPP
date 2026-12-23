@@ -10,6 +10,7 @@
 #ifndef MCP_TOOLS_INTERNAL_H
 #define MCP_TOOLS_INTERNAL_H
 
+#include "mcp_action.h"
 #include "mcp_tools.h"
 #include "cargo_type.h"
 #include "company_type.h"
@@ -34,6 +35,7 @@ enum class McpParamType : uint8_t {
 	Integer,
 	Boolean,
 	String,
+	Object, ///< Any JSON object; the tool checks what is in it.
 };
 
 /** A parameter of a tool. */
@@ -58,6 +60,7 @@ public:
 	int64_t Int(const char *name, int64_t def) const { return this->json.value(name, def); }
 	bool Bool(const char *name, bool def) const { return this->json.value(name, def); }
 	std::string Str(const char *name, const std::string &def = {}) const { return this->json.value(name, def); }
+	const nlohmann::json &Object(const char *name) const { return this->json.at(name); }
 	std::optional<int64_t> OptInt(const char *name) const { return this->Has(name) ? std::optional<int64_t>{this->Int(name, 0)} : std::nullopt; }
 };
 
@@ -69,6 +72,8 @@ struct McpToolDef {
 	std::vector<McpParam> params;                       ///< Parameters.
 	std::function<McpToolResult(const McpArgs &)> run;  ///< Implementation.
 	bool needs_game = true;                             ///< The tool can only be used while a game is running.
+	std::function<McpGameAction(const McpArgs &)> act{};    ///< Instead of #run: makes the commands with which the tool changes the game.
+	bool destructive = false;                           ///< The tool can destroy things.
 };
 
 /* The tools, by file. */
@@ -83,6 +88,7 @@ void McpAddInfoTools(std::vector<McpToolDef> &tools);
 void McpAddRouteTools(std::vector<McpToolDef> &tools);
 void McpAddTrainTools(std::vector<McpToolDef> &tools);
 void McpAddWorldTools(std::vector<McpToolDef> &tools);
+void McpAddBuildTools(std::vector<McpToolDef> &tools);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
