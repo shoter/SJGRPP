@@ -13,6 +13,7 @@
 
 #include "../mcp_protocol.h"
 #include "../mcp_tools.h"
+#include "../mcp_tools_internal.h"
 
 #include <map>
 #include <set>
@@ -268,4 +269,42 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 	}
 	CHECK(names.contains("get_game_info"));
 	CHECK_FALSE(McpHasTool("no_such_tool"));
+}
+
+TEST_CASE("McpSort - stable, both directions, each value read once")
+{
+	std::vector<std::string> names{"ccc", "a", "bb", "dd", "e"};
+	int calls = 0;
+	auto length = [&calls](const std::string &name) {
+		calls++;
+		return name.size();
+	};
+	McpSort(names, false, length);
+	CHECK(names == std::vector<std::string>{"a", "e", "bb", "dd", "ccc"});
+	CHECK(calls == 5);
+	McpSort(names, true, length);
+	CHECK(names == std::vector<std::string>{"ccc", "bb", "dd", "a", "e"});
+
+	std::vector<std::string> nothing;
+	McpSort(nothing, false, length);
+	CHECK(nothing.empty());
+}
+
+TEST_CASE("McpPage - parts of a list")
+{
+	const std::vector<int> items{10, 11, 12, 13, 14};
+	auto page = [&items](const nlohmann::json &args) { return McpPage(McpArgs(args), "items", items, 2, [](int i) { return McpJson(i); }); };
+
+	McpJson first = page(nlohmann::json::object());
+	CHECK(first["total"] == 5);
+	CHECK(first["items"] == McpJson::array({10, 11}));
+	CHECK(first["next_offset"] == 2);
+
+	McpJson last = page({{"offset", 3}, {"limit", 10}});
+	CHECK(last["items"] == McpJson::array({13, 14}));
+	CHECK_FALSE(last.contains("next_offset"));
+
+	McpJson beyond = page({{"offset", 9}});
+	CHECK(beyond["count"] == 0);
+	CHECK_FALSE(beyond.contains("next_offset"));
 }

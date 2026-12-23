@@ -129,6 +129,7 @@ add_files(
     company_cmd.cpp
     company_cmd.h
     company_func.h
+    cargo_payment_calc.cpp
     cargo_payment_calc.h
     company_growth.h
     company_gui.cpp
@@ -319,6 +320,7 @@ add_files(
     mcp_server.h
     mcp_tools.cpp
     mcp_tools.h
+    mcp_tools_economy.cpp
     mcp_tools_graph.cpp
     mcp_tools_internal.h
     mcp_tools_place.cpp
