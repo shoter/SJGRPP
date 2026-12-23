@@ -79,6 +79,8 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddPlaceTools(list);
 		McpAddTileTools(list);
 		McpAddEconomyTools(list);
+		McpAddGroupTools(list);
+		McpAddInfoTools(list);
 		return list;
 	}();
 	return tools;
@@ -790,6 +792,11 @@ static McpToolResult ListSectors(const McpArgs &)
 }
 
 /* ---- Engines ---- */
+
+std::string McpEngineName(EngineID engine)
+{
+	return McpCleanText(GetString(STR_ENGINE_NAME, PackEngineNameDParam(engine, EngineNameContext::Generic)));
+}
 
 /** Get how much of a cargo a model can carry, after a refit if it needs one. */
 uint McpEngineCapacity(const Engine *e, CargoType cargo)
