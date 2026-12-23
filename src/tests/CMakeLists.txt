@@ -14,6 +14,7 @@ add_test_files(
     landscape_partial_pixel_z.cpp
     math_func.cpp
     network_join_last.cpp
+    mcp_protocol.cpp
     mock_environment.h
     mock_fontcache.h
     mock_spritecache.cpp

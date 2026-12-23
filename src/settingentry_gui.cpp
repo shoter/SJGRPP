@@ -1310,6 +1310,8 @@ SettingsContainer &GetSettingsTree()
 		SettingsPage *network = main->Add(new SettingsPage(STR_CONFIG_SETTING_NETWORK));
 		{
 			network->Add(new SettingEntry("network.use_relay_service"));
+			network->Add(new SettingEntry("gui.mcp_server"));
+			network->Add(new SettingEntry("gui.mcp_server_port"));
 		}
 
 		main->Init();

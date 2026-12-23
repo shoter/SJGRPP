@@ -1,0 +1,755 @@
+/*
+ * This file is part of OpenTTD.
+ * OpenTTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenTTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file mcp_tools.cpp Tools of the MCP server: the list of tools and the tools about the game, companies, cargoes and engines. */
+
+#include "stdafx.h"
+#include "mcp_tools_internal.h"
+#include "cargotype.h"
+#include "company_base.h"
+#include "company_func.h"
+#include "currency_func.h"
+#include "date_func.h"
+#include "economy_func.h"
+#include "engine_base.h"
+#include "engine_func.h"
+#include "group.h"
+#include "industry.h"
+#include "landscape.h"
+#include "map_func.h"
+#include "openttd.h"
+#include "progress.h"
+#include "rail.h"
+#include "rev.h"
+#include "road.h"
+#include "sector_base.h"
+#include "sector_func.h"
+#include "settings_type.h"
+#include "station_base.h"
+#include "string_func.h"
+#include "strings_func.h"
+#include "subsidy_base.h"
+#include "town.h"
+#include "unit_conversion.h"
+#include "vehicle_base.h"
+#include "network/network.h"
+#include "network/network_internal.h"
+
+#include "table/strings.h"
+
+#include <algorithm>
+
+#include "safeguards.h"
+
+const std::vector<std::string_view> MCP_VEHICLE_TYPES{"train", "road", "ship", "aircraft"};
+
+/** Write names after each other, separated by commas. */
+template <typename T>
+static std::string JoinNames(const std::vector<T> &names)
+{
+	std::string result;
+	for (const T &name : names) {
+		if (!result.empty()) result += ", ";
+		result += name;
+	}
+	return result;
+}
+
+/* ---- List of tools ---- */
+
+static const std::vector<McpToolDef> &GetTools()
+{
+	static const std::vector<McpToolDef> tools = []() {
+		std::vector<McpToolDef> list;
+		McpAddGameTools(list);
+		McpAddGraphTools(list);
+		McpAddVehicleTools(list);
+		McpAddPlaceTools(list);
+		McpAddTileTools(list);
+		return list;
+	}();
+	return tools;
+}
+
+static const McpToolDef *FindTool(std::string_view name)
+{
+	auto it = std::ranges::find(GetTools(), name, &McpToolDef::name);
+	return it == GetTools().end() ? nullptr : &*it;
+}
+
+/** Describe the parameters of a tool as JSON schema. */
+static McpJson MakeInputSchema(const McpToolDef &tool)
+{
+	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string"};
+
+	McpJson properties = McpJson::object();
+	McpJson required = McpJson::array();
+	for (const McpParam &param : tool.params) {
+		McpJson property = {{"type", TYPE_NAMES[to_underlying(param.type)]}, {"description", param.description}};
+		if (param.type == McpParamType::Integer) {
+			property["minimum"] = param.min;
+			property["maximum"] = param.max;
+		}
+		if (!param.values.empty()) property["enum"] = param.values;
+		properties[std::string{param.name}] = std::move(property);
+		if (param.required) required.push_back(param.name);
+	}
+
+	McpJson schema = {{"type", "object"}, {"properties", std::move(properties)}, {"additionalProperties", false}};
+	if (!required.empty()) schema["required"] = std::move(required);
+	return schema;
+}
+
+/**
+ * Get the list of tools in the form in which it is sent to clients.
+ * @return JSON array.
+ */
+const McpJson &McpGetToolList()
+{
+	static const McpJson list = []() {
+		McpJson result = McpJson::array();
+		for (const McpToolDef &tool : GetTools()) {
+			result.push_back({
+				{"name", tool.name},
+				{"title", tool.title},
+				{"description", tool.description},
+				{"inputSchema", MakeInputSchema(tool)},
+				{"annotations", {{"readOnlyHint", true}, {"destructiveHint", false}, {"idempotentHint", true}, {"openWorldHint", false}}},
+			});
+		}
+		return result;
+	}();
+	return list;
+}
+
+bool McpHasTool(std::string_view name)
+{
+	return FindTool(name) != nullptr;
+}
+
+/** Whether there is a game whose state can be read now. */
+bool McpIsGameReadable()
+{
+	return !HasModalProgress() && (_game_mode == GameMode::Normal || _game_mode == GameMode::Editor);
+}
+
+/** Check the arguments of a call against the parameters of the tool. */
+static void CheckArguments(const McpToolDef &tool, const nlohmann::json &arguments)
+{
+	for (const auto &[key, value] : arguments.items()) {
+		auto it = std::ranges::find(tool.params, key, &McpParam::name);
+		if (it == tool.params.end()) {
+			std::string names;
+			for (const McpParam &param : tool.params) names += fmt::format("{}{}", names.empty() ? "" : ", ", param.name);
+			throw McpToolError{fmt::format("Unknown argument '{}', this tool has: {}", key, names.empty() ? "no arguments" : names)};
+		}
+
+		switch (it->type) {
+			case McpParamType::Integer:
+				if (!value.is_number_integer()) throw McpToolError{fmt::format("Argument '{}' must be an integer", key)};
+				if ((value.is_number_unsigned() && value.get<uint64_t>() > static_cast<uint64_t>(it->max)) || value.get<int64_t>() < it->min || value.get<int64_t>() > it->max) {
+					throw McpToolError{fmt::format("Argument '{}' must be from {} to {}", key, it->min, it->max)};
+				}
+				break;
+
+			case McpParamType::Boolean:
+				if (!value.is_boolean()) throw McpToolError{fmt::format("Argument '{}' must be true or false", key)};
+				break;
+
+			case McpParamType::String:
+				if (!value.is_string()) throw McpToolError{fmt::format("Argument '{}' must be a string", key)};
+				if (!it->values.empty() && std::ranges::find(it->values, value.get_ref<const std::string &>()) == it->values.end()) {
+					throw McpToolError{fmt::format("Argument '{}' must be one of: {}", key, JoinNames(it->values))};
+				}
+				break;
+		}
+	}
+
+	for (const McpParam &param : tool.params) {
+		if (param.required && !arguments.contains(param.name)) throw McpToolError{fmt::format("Argument '{}' is missing", param.name)};
+	}
+}
+
+/**
+ * Run a tool.
+ * @param name Name of an existing tool.
+ * @param arguments The arguments, a JSON object.
+ * @return The result, or the work to do in the next frames.
+ * @throws McpToolError when the tool cannot give a result.
+ */
+McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments)
+{
+	const McpToolDef *tool = FindTool(name);
+	assert(tool != nullptr);
+
+	CheckArguments(*tool, arguments);
+	if (tool->needs_game && !McpIsGameReadable()) {
+		throw McpToolError{HasModalProgress() ? "The game is busy generating or loading a map, try again later" : "No game is running, only the main menu is open"};
+	}
+
+	try {
+		return tool->run(McpArgs{arguments});
+	} catch (const nlohmann::json::exception &e) {
+		throw McpToolError{e.what()};
+	}
+}
+
+/* ---- Conversion of values ---- */
+
+/** Get a text of the game without control codes. */
+std::string McpText(StringID str)
+{
+	return McpCleanText(GetString(str));
+}
+
+/** Format a date as year-month-day. */
+std::string McpDate(CalTime::Date date)
+{
+	const CalTime::YearMonthDay ymd = CalTime::ConvertDateToYMD(date);
+	return fmt::format("{:04}-{:02}-{:02}", ymd.year.base(), ymd.month + 1, ymd.day);
+}
+
+/** Convert an amount of money to the currency the player sees. */
+int64_t McpMoney(Money money)
+{
+	return (money * static_cast<int64_t>(GetCurrency().rate)).base();
+}
+
+/** Describe an owner: the id of a company, or a word for other owners. */
+McpJson McpOwner(Owner owner)
+{
+	if (owner < MAX_COMPANIES) return owner.base();
+	if (owner == OWNER_TOWN) return "town";
+	if (owner == OWNER_WATER) return "water";
+	if (owner == OWNER_DEITY) return "game script";
+	return nullptr;
+}
+
+McpJson McpCompanyName(CompanyID company)
+{
+	if (!Company::IsValidID(company)) return nullptr;
+	return McpCleanText(GetString(STR_COMPANY_NAME, company));
+}
+
+/** Get the ids of the existing companies of a set. */
+McpJson McpCompanies(CompanyMask companies)
+{
+	McpJson list = McpJson::array();
+	for (const Company *c : Company::Iterate()) {
+		if (companies.Test(c->index)) list.push_back(c->index.base());
+	}
+	return list;
+}
+
+std::string McpCargoName(CargoType cargo)
+{
+	if (!IsValidCargoType(cargo) || !CargoSpec::Get(cargo)->IsValid()) return "none";
+	return McpText(CargoSpec::Get(cargo)->name);
+}
+
+McpJson McpCargoNames(CargoTypes cargoes)
+{
+	McpJson list = McpJson::array();
+	for (const CargoSpec *cs : CargoSpec::Iterate()) {
+		if (cargoes.Test(cs->Index())) list.push_back(McpText(cs->name));
+	}
+	return list;
+}
+
+/** Find a cargo by its name, label or id. */
+CargoType McpFindCargo(const std::string &name)
+{
+	for (const CargoSpec *cs : CargoSpec::Iterate()) {
+		if (StrEqualsIgnoreCase(McpText(cs->name), name) || StrEqualsIgnoreCase(cs->label.AsString(), name) || fmt::format("{}", to_underlying(cs->Index())) == name) return cs->Index();
+	}
+	throw McpToolError{fmt::format("There is no cargo '{}', the cargoes are: {}", name, JoinNames(McpCargoNames(CargoTypes{UINT64_MAX}).get<std::vector<std::string>>()))};
+}
+
+std::optional<CargoType> McpCargoArg(const McpArgs &args)
+{
+	if (!args.Has("cargo")) return std::nullopt;
+	return McpFindCargo(args.Str("cargo"));
+}
+
+/** Get the company argument, checking that the company exists. */
+std::optional<CompanyID> McpCompanyArg(const McpArgs &args)
+{
+	const std::optional<int64_t> id = args.OptInt("company");
+	if (!id.has_value()) return std::nullopt;
+	const CompanyID company{static_cast<uint8_t>(*id)};
+	if (!Company::IsValidID(company)) throw McpToolError{fmt::format("There is no company with id {}, use list_companies", *id)};
+	return company;
+}
+
+std::string_view McpVehicleTypeName(VehicleType type)
+{
+	return type < VehicleType::CompanyEnd ? MCP_VEHICLE_TYPES[to_underlying(type)] : "other";
+}
+
+std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args)
+{
+	if (!args.Has("type")) return std::nullopt;
+	return static_cast<VehicleType>(std::ranges::find(MCP_VEHICLE_TYPES, args.Str("type")) - MCP_VEHICLE_TYPES.begin());
+}
+
+/** Convert a speed in km-ish/h to the unit the player sees. */
+uint McpSpeed(uint speed, VehicleType type)
+{
+	/* The same as ConvertKmhishSpeedToDisplaySpeed, but in whole units also when the unit is shown with decimals. */
+	return ConvertSpeedToUnitDisplaySpeed(speed * 10, type) / 16;
+}
+
+/** Add the coordinates of a tile to a description. */
+void McpSetTile(McpJson &json, TileIndex tile)
+{
+	if (tile == INVALID_TILE || tile >= Map::Size()) return;
+	json["x"] = TileX(tile);
+	json["y"] = TileY(tile);
+}
+
+/** Whether a name contains the text the client searches for. */
+bool McpNameMatches(const McpArgs &args, std::string_view name)
+{
+	return !args.Has("name") || StrContainsIgnoreCase(name, args.Str("name"));
+}
+
+/* ---- Common parameters ---- */
+
+McpParam McpCompanyParam(std::string description)
+{
+	return {"company", McpParamType::Integer, std::move(description), false, {}, 0, MAX_COMPANIES - 1};
+}
+
+McpParam McpCargoParam(std::string description)
+{
+	return {"cargo", McpParamType::String, std::move(description) + " (name or label of the cargo, see list_cargoes)"};
+}
+
+McpParam McpNameParam()
+{
+	return {"name", McpParamType::String, "Only those whose name contains this text"};
+}
+
+McpParam McpIdParam(std::string description)
+{
+	return {"id", McpParamType::Integer, std::move(description), true};
+}
+
+void McpAddPageParams(std::vector<McpParam> &params, int def, int max)
+{
+	params.push_back({"offset", McpParamType::Integer, "Number of results to skip, for reading long lists in parts"});
+	params.push_back({"limit", McpParamType::Integer, fmt::format("Maximum number of results, {} by default", def), false, {}, 1, max});
+}
+
+/* ---- Game ---- */
+
+static McpToolResult GetGameInfo(const McpArgs &)
+{
+	McpJson json;
+	json["version"] = std::string{_openttd_revision};
+	if (!McpIsGameReadable()) {
+		json["state"] = HasModalProgress() ? "generating or loading a map" : "main menu";
+		return json;
+	}
+
+	static constexpr std::string_view LANDSCAPES[] = {"temperate", "sub-arctic", "sub-tropical", "toyland"};
+
+	json["state"] = _game_mode == GameMode::Editor ? "scenario editor" : (_pause_mode.Any() ? "paused" : "running");
+	json["multiplayer"] = _networking ? (_network_server ? "server" : "client") : "no";
+	if (_networking) json["server_name"] = McpCleanText(_network_server ? _settings_client.network.server_name : _network_server_name);
+
+	json["date"] = McpDate(CalTime::CurDate());
+	const EconTime::YearMonthDay &economy_date = EconTime::CurYMD();
+	json["economy_date"] = fmt::format("{:04}-{:02}-{:02}", economy_date.year.base(), economy_date.month + 1, economy_date.day);
+	json["time"] = {
+		{"economy_uses_real_time", EconTime::UsingWallclockUnits()},
+		{"ticks_per_economy_day", DAY_TICKS * DayLengthFactor()},
+	};
+	json["map"] = {{"size_x", Map::SizeX()}, {"size_y", Map::SizeY()}, {"landscape", LANDSCAPES[to_underlying(_settings_game.game_creation.landscape)]}};
+	if (_settings_game.game_creation.landscape == LandscapeType::Arctic) json["map"]["snow_line_height"] = GetSnowLine();
+
+	const Company *own = Company::GetIfValid(_local_company);
+	json["own_company"] = own == nullptr ? McpJson(nullptr) : McpJson{{"id", own->index.base()}, {"name", McpCompanyName(own->index)}};
+
+	const CurrencySpec &currency = GetCurrency();
+	json["units"] = {
+		{"currency", {{"code", currency.code}, {"prefix", McpCleanText(currency.prefix)}, {"suffix", McpCleanText(currency.suffix)}, {"note", "all amounts of money in the results are in this currency"}}},
+		{"speed_of_trains_and_road_vehicles", McpText(GetVelocityUnitName(VehicleType::Train))},
+		{"speed_of_ships_and_aircraft", McpText(GetVelocityUnitName(VehicleType::Aircraft))},
+		{"power", "hp"},
+		{"weight", "t"},
+	};
+
+	uint vehicles[to_underlying(VehicleType::CompanyEnd)] = {};
+	for (const Company *c : Company::Iterate()) {
+		for (VehicleType vt = VehicleType::Begin; vt != VehicleType::CompanyEnd; vt++) vehicles[to_underlying(vt)] += c->group_all[vt].num_vehicle;
+	}
+	json["counts"] = {
+		{"companies", Company::GetNumItems()},
+		{"towns", Town::GetNumItems()},
+		{"industries", Industry::GetNumItems()},
+		{"stations_and_waypoints", BaseStation::GetNumItems()},
+		{"trains", vehicles[to_underlying(VehicleType::Train)]},
+		{"road_vehicles", vehicles[to_underlying(VehicleType::Road)]},
+		{"ships", vehicles[to_underlying(VehicleType::Ship)]},
+		{"aircraft", vehicles[to_underlying(VehicleType::Aircraft)]},
+	};
+
+	std::string_view breakdowns = "normal";
+	switch (_settings_game.difficulty.vehicle_breakdowns) {
+		case VehicleBreakdowns::None: breakdowns = "none"; break;
+		case VehicleBreakdowns::Reduced: breakdowns = "reduced"; break;
+		case VehicleBreakdowns::VeryReduced: breakdowns = "very reduced"; break;
+		default: break;
+	}
+	json["economy"] = {
+		{"recession", EconomyIsInRecession()},
+		{"inflation", _settings_game.economy.inflation},
+		{"interest_rate_percent", _economy.interest_rate},
+		{"infrastructure_maintenance", _settings_game.economy.infrastructure_maintenance},
+		{"sectors", AreSectorsEnabled()},
+		{"breakdowns", breakdowns},
+		{"vehicle_limits_per_company", {
+			{"trains", _settings_game.vehicle.max_trains},
+			{"road_vehicles", _settings_game.vehicle.max_roadveh},
+			{"ships", _settings_game.vehicle.max_ships},
+			{"aircraft", _settings_game.vehicle.max_aircraft},
+		}},
+	};
+	return json;
+}
+
+/* ---- Companies ---- */
+
+static McpJson CompanyBrief(const Company *c)
+{
+	McpJson json = {
+		{"id", c->index.base()},
+		{"number_shown_in_game", c->index.base() + 1},
+		{"name", McpCompanyName(c->index)},
+		{"president", McpCleanText(GetString(STR_PRESIDENT_NAME, c->index))},
+		{"own", c->index == _local_company},
+		{"computer_player", c->is_ai},
+		{"founded", c->InauguratedDisplayYear()},
+		{"money", McpMoney(c->money)},
+		{"loan", McpMoney(c->current_loan)},
+		{"company_value", McpMoney(CalculateCompanyValue(c))},
+	};
+	if (c->num_valid_stat_ent > 0) {
+		const CompanyEconomyEntry &last = c->old_economy[0];
+		json["last_quarter"] = {
+			{"income", McpMoney(last.income)},
+			{"expenses", McpMoney(last.expenses)},
+			{"operating_profit", McpMoney(last.income + last.expenses)},
+			{"delivered_cargo", last.delivered_cargo.GetSum<OverflowSafeInt64>().base()},
+			{"performance_rating", last.performance_history},
+		};
+	}
+	json["vehicles"] = {
+		{"trains", c->group_all[VehicleType::Train].num_vehicle},
+		{"road_vehicles", c->group_all[VehicleType::Road].num_vehicle},
+		{"ships", c->group_all[VehicleType::Ship].num_vehicle},
+		{"aircraft", c->group_all[VehicleType::Aircraft].num_vehicle},
+	};
+	return json;
+}
+
+static McpToolResult ListCompanies(const McpArgs &)
+{
+	McpJson list = McpJson::array();
+	for (const Company *c : Company::Iterate()) list.push_back(CompanyBrief(c));
+	return McpJson{{"companies", std::move(list)}};
+}
+
+static McpToolResult GetCompany(const McpArgs &args)
+{
+	std::optional<CompanyID> id = McpCompanyArg(args);
+	if (!id.has_value()) {
+		if (!Company::IsValidID(_local_company)) throw McpToolError{"The player has no company, give the argument 'company'"};
+		id = _local_company;
+	}
+	Company *c = Company::Get(*id);
+
+	McpJson json = CompanyBrief(c);
+	json["max_loan"] = McpMoney(c->GetMaxLoan());
+	json["months_unable_to_pay"] = c->months_of_bankruptcy;
+	if (c->location_of_HQ != INVALID_TILE) {
+		McpJson hq;
+		McpSetTile(hq, c->location_of_HQ);
+		json["headquarters"] = std::move(hq);
+	}
+
+	json["current_quarter"] = {
+		{"income", McpMoney(c->cur_economy.income)},
+		{"expenses", McpMoney(c->cur_economy.expenses)},
+		{"operating_profit", McpMoney(c->cur_economy.income + c->cur_economy.expenses)},
+	};
+	McpJson delivered = McpJson::object();
+	for (const CargoSpec *cs : CargoSpec::Iterate()) {
+		if (c->cur_economy.delivered_cargo[cs->Index()] != 0) delivered[McpText(cs->name)] = c->cur_economy.delivered_cargo[cs->Index()];
+	}
+	json["current_quarter"]["delivered_cargo"] = std::move(delivered);
+
+	/* Costs are positive in the game, incomes negative; show them the way the finances window does. */
+	static constexpr std::string_view EXPENSES[] = {
+		"construction", "new_vehicles", "train_running_costs", "road_vehicle_running_costs", "aircraft_running_costs", "ship_running_costs", "property_maintenance",
+		"train_income", "road_vehicle_income", "aircraft_income", "ship_income", "loan_interest", "other", "infrastructure_sharing_costs", "infrastructure_sharing_income",
+	};
+	static_assert(lengthof(EXPENSES) == to_underlying(ExpensesType::End));
+	static constexpr std::string_view YEARS[] = {"this_year", "last_year", "year_before_last"};
+	McpJson finances;
+	for (size_t year = 0; year < c->yearly_expenses.size(); year++) {
+		McpJson entries = McpJson::object();
+		Money total = 0;
+		for (size_t i = 0; i < lengthof(EXPENSES); i++) {
+			const Money amount = -c->yearly_expenses[year][static_cast<ExpensesType>(i)];
+			total += amount;
+			if (amount != 0) entries[std::string{EXPENSES[i]}] = McpMoney(amount);
+		}
+		entries["total"] = McpMoney(total);
+		finances[std::string{YEARS[year]}] = std::move(entries);
+	}
+	json["finances"] = std::move(finances);
+
+	/* The same as the performance details window: this updates only the numbers that window shows. */
+	static constexpr std::string_view SCORES[] = {
+		"profitable_vehicles", "stations_with_recent_service", "lowest_vehicle_profit", "lowest_quarterly_income", "highest_quarterly_income", "cargo_delivered_last_year", "cargo_types_delivered", "money", "loan",
+	};
+	static_assert(lengthof(SCORES) == to_underlying(ScoreID::Total));
+	UpdateCompanyRatingAndValue(c, false);
+	McpJson rating;
+	for (size_t i = 0; i < lengthof(SCORES); i++) {
+		const ScoreID score = static_cast<ScoreID>(i);
+		const ScoreInfo &info = _score_info[score];
+		const int64_t value = _score_part[c->index][score];
+		const bool money = score == ScoreID::MinProfit || score == ScoreID::MinIncome || score == ScoreID::MaxIncome || score == ScoreID::Money || score == ScoreID::Loan;
+		auto show = [money](int64_t v) { return money ? McpMoney(v) : v; };
+		McpJson part = {{"value", show(score == ScoreID::Loan ? info.needed - value : value)}};
+		if (score == ScoreID::Loan) {
+			part["best_at"] = 0;
+		} else {
+			part["needed_for_all_points"] = show(info.needed);
+		}
+		part["points"] = Clamp<int64_t>(value, 0, info.needed) * info.score / info.needed;
+		part["max_points"] = info.score;
+		rating[std::string{SCORES[i]}] = std::move(part);
+	}
+	json["performance_details"] = std::move(rating);
+
+	McpJson rail = McpJson::object();
+	for (RailType rt : EnumRange(RAILTYPE_END)) {
+		if (c->infrastructure.rail[rt] != 0) rail[McpText(GetRailTypeInfo(rt)->strings.name)] = c->infrastructure.rail[rt];
+	}
+	McpJson road = McpJson::object();
+	for (RoadType rt : EnumRange(ROADTYPE_END)) {
+		if (c->infrastructure.road[rt] != 0) road[McpText(GetRoadTypeInfo(rt)->strings.name)] = c->infrastructure.road[rt];
+	}
+	json["infrastructure"] = {
+		{"rail_pieces", std::move(rail)}, {"road_and_tram_pieces", std::move(road)}, {"signals", c->infrastructure.signal}, {"canal_tiles", c->infrastructure.water},
+		{"station_tiles", c->infrastructure.station}, {"airports", c->infrastructure.airport},
+	};
+
+	if (AreSectorsEnabled()) {
+		McpJson sectors = McpJson::array();
+		for (const Sector *s : Sector::Iterate()) {
+			if (s->HasRights(c->index)) sectors.push_back({{"id", s->index.base()}, {"name", McpCleanText(GetSectorName(s->index))}});
+		}
+		json["sectors_with_building_rights"] = std::move(sectors);
+	}
+	return json;
+}
+
+/* ---- Cargoes, subsidies, sectors ---- */
+
+static McpToolResult ListCargoes(const McpArgs &)
+{
+	McpJson list = McpJson::array();
+	for (const CargoSpec *cs : _sorted_cargo_specs) {
+		list.push_back({
+			{"id", to_underlying(cs->Index())},
+			{"label", cs->label.AsString()},
+			{"name", McpText(cs->name)},
+			{"freight", cs->is_freight},
+			{"weight_of_16_units_t", cs->weight},
+			{"payment_for_100_units_over_100_tiles", {
+				{"immediately", McpMoney(GetTransportedGoodsIncome(100, 100, 0, cs->Index()))},
+				{"after_20_days", McpMoney(GetTransportedGoodsIncome(100, 100, 8, cs->Index()))},
+				{"after_50_days", McpMoney(GetTransportedGoodsIncome(100, 100, 20, cs->Index()))},
+				{"after_100_days", McpMoney(GetTransportedGoodsIncome(100, 100, 40, cs->Index()))},
+			}},
+		});
+	}
+	return McpJson{{"cargoes", std::move(list)}, {"note", "get_graph with graph=cargo_payment_rates gives the whole payment curve for any amount and distance"}};
+}
+
+/** Describe an end of a subsidy. */
+static McpJson SubsidyEnd(const Source &source, TileIndex &tile)
+{
+	McpJson json;
+	if (source.type == SourceType::Industry) {
+		const Industry *i = Industry::GetIfValid(IndustryID(source.id));
+		if (i == nullptr) return nullptr;
+		tile = i->location.tile;
+		json = {{"type", "industry"}, {"id", source.id}, {"name", McpCleanText(i->GetCachedName())}};
+	} else {
+		const Town *t = Town::GetIfValid(TownID(source.id));
+		if (t == nullptr) return nullptr;
+		tile = t->xy;
+		json = {{"type", "town"}, {"id", source.id}, {"name", McpCleanText(GetString(STR_TOWN_NAME, t->index))}};
+	}
+	McpSetTile(json, tile);
+	return json;
+}
+
+static McpToolResult ListSubsidies(const McpArgs &)
+{
+	McpJson list = McpJson::array();
+	for (const Subsidy *s : Subsidy::Iterate()) {
+		TileIndex from = INVALID_TILE;
+		TileIndex to = INVALID_TILE;
+		McpJson json = {
+			{"id", s->index.base()},
+			{"cargo", McpCargoName(s->cargo_type)},
+			{"from", SubsidyEnd(s->src, from)},
+			{"to", SubsidyEnd(s->dst, to)},
+			{"status", s->IsAwarded() ? "awarded" : "offered"},
+			{"months_left", s->remaining},
+		};
+		if (from != INVALID_TILE && to != INVALID_TILE) json["distance"] = DistanceManhattan(from, to);
+		if (s->IsAwarded()) json["company"] = McpOwner(s->awarded);
+		list.push_back(std::move(json));
+	}
+	static constexpr int MULTIPLIERS[] = {150, 200, 300, 400};
+	return McpJson{{"payment_percent_of_awarded_subsidies", MULTIPLIERS[std::min<uint>(_settings_game.difficulty.subsidy_multiplier, lengthof(MULTIPLIERS) - 1)]}, {"subsidies", std::move(list)}};
+}
+
+static McpToolResult ListSectors(const McpArgs &)
+{
+	McpJson list = McpJson::array();
+	for (const Sector *s : Sector::Iterate()) {
+		McpJson json = {{"id", s->index.base()}, {"name", McpCleanText(GetSectorName(s->index))}, {"tiles", s->tile_count}};
+		if (s->centre != INVALID_TILE) {
+			json["centre"] = McpJson::object();
+			McpSetTile(json["centre"], s->centre);
+		}
+		json["companies_with_building_rights"] = McpCompanies(s->rights);
+		json["price"] = McpMoney(s->GetPrice());
+		if (Company::IsValidID(_local_company) && !s->HasRights(_local_company)) json["price_for_own_company"] = McpMoney(s->GetPriceFor(_local_company));
+		if (s->no_first_pick) json["not_available_as_free_first_sector"] = true;
+		list.push_back(std::move(json));
+	}
+	return McpJson{{"sectors_enabled", AreSectorsEnabled()}, {"sectors", std::move(list)}};
+}
+
+/* ---- Engines ---- */
+
+static McpJson EngineToJson(const Engine *e)
+{
+	const CargoType cargo = e->GetDefaultCargoType();
+	uint16_t mail = 0;
+
+	McpJson json = {
+		{"id", e->index.base()},
+		{"name", McpCleanText(GetString(STR_ENGINE_NAME, PackEngineNameDParam(e->index, EngineNameContext::Generic)))},
+		{"type", McpVehicleTypeName(e->type)},
+	};
+
+	switch (e->type) {
+		case VehicleType::Train: {
+			const RailVehicleInfo &info = e->VehInfo<RailVehicleInfo>();
+			json["wagon"] = info.railveh_type == RailVehicleType::Wagon;
+			McpJson types = McpJson::array();
+			for (RailType rt : EnumRange(RAILTYPE_END)) {
+				if (info.railtypes.Test(rt)) types.push_back(McpText(GetRailTypeInfo(rt)->strings.name));
+			}
+			json["rail_types"] = std::move(types);
+			break;
+		}
+
+		case VehicleType::Road:
+			json["road_type"] = McpText(GetRoadTypeInfo(e->VehInfo<RoadVehicleInfo>().roadtype)->strings.name);
+			break;
+
+		case VehicleType::Aircraft:
+			json["aircraft_type"] = McpText(e->GetAircraftTypeText());
+			if (e->GetRange() > 0) json["range_tiles"] = e->GetRange();
+			break;
+
+		default:
+			break;
+	}
+
+	json["introduced"] = McpDate(e->intro_date);
+	json["price"] = McpMoney(e->GetCost());
+	json["running_cost_per_year"] = McpMoney(e->GetDisplayRunningCost());
+	json["max_speed"] = McpSpeed(e->GetDisplayMaxSpeed(), e->type);
+	if (e->IsGroundVehicle()) {
+		json["power_hp"] = e->GetPower();
+		json["weight_t"] = e->GetDisplayWeight();
+		json["tractive_effort_kn"] = e->GetDisplayMaxTractiveEffort() / 1000;
+	}
+	json["reliability_percent"] = ToPercent16(e->reliability);
+	json["lifetime_years"] = DateDeltaToYearDelta(e->GetLifeLengthInDays()).base();
+	json["cargo"] = McpCargoName(cargo);
+	json["capacity"] = e->IsArticulatedCallbackVehicleType() ? GetTotalCapacityOfArticulatedParts(e->index) : e->GetDisplayDefaultCapacity(&mail);
+	if (mail != 0) json["mail_capacity"] = mail;
+	json["refittable_to"] = McpCargoNames(e->info.refit_mask);
+	json["available_to_companies"] = McpCompanies(e->company_avail);
+	return json;
+}
+
+static McpToolResult ListEngines(const McpArgs &args)
+{
+	const std::optional<VehicleType> type = McpVehicleTypeArg(args);
+	const std::optional<CargoType> cargo = McpCargoArg(args);
+	const std::optional<CompanyID> company = McpCompanyArg(args);
+	const bool all = args.Bool("include_unavailable", false);
+	const CompanyID buyer = company.has_value() ? *company : (Company::IsValidID(_local_company) ? _local_company : OWNER_DEITY);
+
+	std::vector<const Engine *> engines;
+	for (const Engine *e : Engine::Iterate()) {
+		if (e->type >= VehicleType::CompanyEnd || !e->IsEnabled()) continue;
+		if (type.has_value() && e->type != *type) continue;
+		if (cargo.has_value() && e->GetDefaultCargoType() != *cargo && !e->info.refit_mask.Test(*cargo)) continue;
+		if (!all && !IsEngineBuildable(e->index, e->type, buyer)) continue;
+		if (!McpNameMatches(args, McpCleanText(GetString(STR_ENGINE_NAME, PackEngineNameDParam(e->index, EngineNameContext::Generic))))) continue;
+		engines.push_back(e);
+	}
+	return McpPage(args, "engines", engines, 50, EngineToJson);
+}
+
+void McpAddGameTools(std::vector<McpToolDef> &tools)
+{
+	tools.push_back({"get_game_info", "Game overview",
+			"Get the state of the game: date, map size, currency and units used in all other results, own company, numbers of things in the game and the main economy settings. Call this first.",
+			{}, GetGameInfo, false});
+
+	tools.push_back({"list_companies", "Companies",
+			"List all companies with their money, loan, value, last quarter and numbers of vehicles.",
+			{}, ListCompanies});
+
+	tools.push_back({"get_company", "Company details",
+			"Get everything about one company: finances of the last three years by category, current quarter, performance rating with the points of each part, infrastructure and sectors. The history by quarter is in get_graph.",
+			{McpCompanyParam("Id of the company, the company of the player by default")}, GetCompany});
+
+	tools.push_back({"list_cargoes", "Cargoes", "List all cargoes of the game with their labels and payment rates.", {}, ListCargoes});
+	tools.push_back({"list_subsidies", "Subsidies", "List all offered and awarded subsidies.", {}, ListSubsidies});
+	tools.push_back({"list_sectors", "Sectors",
+			"List the sectors of the map. When sectors are enabled, a company can only build in sectors in which it bought building rights.", {}, ListSectors});
+
+	std::vector<McpParam> params{
+		{"type", McpParamType::String, "Only this type of vehicle", false, MCP_VEHICLE_TYPES},
+		McpCompanyParam("List what this company can buy, the company of the player by default"),
+		McpCargoParam("Only engines which can carry this cargo, also after a refit"),
+		McpNameParam(),
+		{"include_unavailable", McpParamType::Boolean, "Also list models which cannot be bought (yet or any more)"},
+	};
+	McpAddPageParams(params, 50, 200);
+	tools.push_back({"list_engines", "Vehicle models",
+			"List the vehicle models (locomotives, wagons, road vehicles, ships, aircraft) which can be bought, with price, speed, power, capacity, running costs and reliability.",
+			std::move(params), ListEngines});
+}

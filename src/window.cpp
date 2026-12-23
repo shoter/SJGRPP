@@ -49,6 +49,7 @@
 
 #include "table/strings.h"
 #include "debug_bridge.h"
+#include "mcp_server.h"
 
 #include <bitset>
 
@@ -3360,6 +3361,7 @@ void InputLoop()
 	CheckSoftLimit();
 
 	DebugBridge::Poll();
+	McpServer::Poll();
 
 	Window::DeleteClosedWindows();
 

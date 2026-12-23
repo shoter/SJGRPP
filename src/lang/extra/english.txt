@@ -3071,3 +3071,10 @@ STR_RAIL_BLUEPRINTS_ERROR_IMPORT_NO_TEXT                        :{WHITE}... ther
 STR_RAIL_BLUEPRINTS_ERROR_IMPORT_BAD_TEXT                       :{WHITE}... the text in the clipboard is not a blueprint, or it is damaged
 STR_RAIL_BLUEPRINTS_ERROR_IMPORT_VERSION                        :{WHITE}... the blueprint was made by a newer version of the game
 STR_RAIL_BLUEPRINTS_ERROR_EXPORT                                :{WHITE}Can't copy the text to the clipboard
+
+STR_CONFIG_SETTING_MCP_SERVER                                   :MCP server for AI assistants: {STRING2}
+STR_CONFIG_SETTING_MCP_SERVER_HELPTEXT                          :Let AI assistants on this computer, such as Claude, read the state of the game: graphs, companies, vehicles, towns, industries, stations and the map. They cannot change anything. The server can only be reached from this computer, at http://127.0.0.1:port/mcp. The game does no extra work while this is off
+STR_CONFIG_SETTING_MCP_SERVER_PORT                              :Port of the MCP server: {STRING2}
+STR_CONFIG_SETTING_MCP_SERVER_PORT_HELPTEXT                     :Port at which AI assistants on this computer reach the MCP server. With Claude Code: claude mcp add --transport http openttd http://127.0.0.1:port/mcp
+STR_MCP_SERVER_ERROR_LISTEN                                     :{WHITE}Can't start the MCP server at port {NUM}...
+STR_MCP_SERVER_ERROR_LISTEN_EXPLANATION                         :{WHITE}... the port is used by another program. Choose another port in the settings, at Network
