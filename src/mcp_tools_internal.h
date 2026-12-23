@@ -16,9 +16,11 @@
 #include "company_type.h"
 #include "date_type.h"
 #include "engine_type.h"
+#include "group_type.h"
 #include "map_type.h"
 #include "money_type.h"
 #include "strings_type.h"
+#include "tbtr_template_vehicle_type.h"
 #include "tile_type.h"
 #include "town_type.h"
 #include "vehicle_type.h"
@@ -95,9 +97,13 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools);
 void McpAddConstructionTools(std::vector<McpToolDef> &tools);
 void McpAddOperateTools(std::vector<McpToolDef> &tools);
 void McpAddPlanTools(std::vector<McpToolDef> &tools);
+void McpAddManageTools(std::vector<McpToolDef> &tools);
+void McpAddTimetableTools(std::vector<McpToolDef> &tools);
+void McpAddTownTools(std::vector<McpToolDef> &tools);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
+extern const std::vector<std::string_view> MCP_TOWN_ACTIONS;
 
 std::string McpText(StringID str);
 std::string McpDate(CalTime::Date date);
@@ -106,6 +112,10 @@ double McpMoneyFract(Money money);
 McpJson McpOwner(Owner owner);
 McpJson McpCompanyName(CompanyID company);
 McpJson McpCompanies(CompanyMask companies);
+std::string McpTownRating(const Town *t, CompanyID company);
+McpJson McpReplaceRules(const Company *c, GroupID group);
+McpJson McpTrainTemplate(const TemplateVehicle *tv);
+McpJson McpGroup(const Group *g);
 std::string McpCargoName(CargoType cargo);
 McpJson McpCargoNames(CargoTypes cargoes);
 CargoType McpFindCargo(const std::string &name);

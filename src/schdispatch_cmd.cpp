@@ -365,6 +365,8 @@ CommandCost CmdSchDispatchAddNewSchedule(DoCommandFlags flags, VehicleID veh, St
 
 	if (v->orders == nullptr && !OrderList::CanAllocateItem()) return CommandCost(STR_ERROR_NO_MORE_SPACE_FOR_ORDERS);
 
+	CommandCost cost;
+
 	if (flags.Test(DoCommandFlag::Execute)) {
 		if (v->orders == nullptr) {
 			v->orders = OrderList::Create(nullptr, v);
@@ -374,10 +376,11 @@ CommandCost CmdSchDispatchAddNewSchedule(DoCommandFlags flags, VehicleID veh, St
 		ds.SetScheduledDispatchDuration(duration);
 		ds.SetScheduledDispatchStartTick(start_tick);
 		ds.UpdateScheduledDispatch(nullptr);
+		cost.SetResultData(v->orders->GetScheduledDispatchScheduleCount() - 1);
 		SetTimetableWindowsDirty(v, STWDF_SCHEDULED_DISPATCH);
 	}
 
-	return CommandCost();
+	return cost;
 }
 
 /**

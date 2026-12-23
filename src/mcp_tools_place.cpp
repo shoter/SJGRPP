@@ -64,7 +64,7 @@ static McpJson StationsNear(const StationList &stations)
 /* ---- Towns ---- */
 
 /** Get what a town thinks of a company, in the words of the town window. */
-static std::string RatingName(const Town *t, CompanyID company)
+std::string McpTownRating(const Town *t, CompanyID company)
 {
 	if (!t->have_ratings.Test(company)) return "none yet";
 	const int rating = t->ratings[company];
@@ -78,18 +78,19 @@ static std::string RatingName(const Town *t, CompanyID company)
 	return McpText(STR_CARGO_RATING_APPALLING);
 }
 
+/** What a company can pay the authority of a town for, in the order of #TownAction. */
+const std::vector<std::string_view> MCP_TOWN_ACTIONS{
+	"small_advertising_campaign", "medium_advertising_campaign", "large_advertising_campaign", "road_reconstruction", "statue", "fund_new_buildings", "exclusive_transport_rights", "bribe",
+};
+
 /** Describe what the company of the player can pay the authority of a town for. */
 static McpJson TownActionsToJson(const Town *t)
 {
-	static constexpr std::string_view NAMES[] = {
-		"small_advertising_campaign", "medium_advertising_campaign", "large_advertising_campaign", "road_reconstruction", "statue", "fund_new_buildings", "exclusive_transport_rights", "bribe",
-	};
-	static_assert(lengthof(NAMES) == to_underlying(TownAction::End));
 	const TownActions available = GetMaskOfTownActions(_local_company, t);
 	McpJson list = McpJson::array();
-	for (size_t i = 0; i < lengthof(NAMES); i++) {
+	for (size_t i = 0; i < MCP_TOWN_ACTIONS.size(); i++) {
 		const TownAction action = static_cast<TownAction>(i);
-		list.push_back({{"action", NAMES[i]}, {"price", McpMoney(_price[Price::TownAction] * GetTownActionCost(action) >> 8)}, {"available_now", available.Test(action)}});
+		list.push_back({{"action", MCP_TOWN_ACTIONS[i]}, {"price", McpMoney(_price[Price::TownAction] * GetTownActionCost(action) >> 8)}, {"available_now", available.Test(action)}});
 	}
 	return list;
 }
@@ -135,7 +136,7 @@ static McpToolResult ListTowns(const McpArgs &args)
 	return McpPage(args, "towns", towns, 50, [&](const Town *t) {
 		McpJson json = TownBrief(t);
 		near.AddDistance(json, t->xy);
-		if (Company::IsValidID(_local_company)) json["rating_of_own_company"] = RatingName(t, _local_company);
+		if (Company::IsValidID(_local_company)) json["rating_of_own_company"] = McpTownRating(t, _local_company);
 		return json;
 	});
 }
@@ -180,7 +181,7 @@ static McpToolResult GetTown(const McpArgs &args)
 	McpJson ratings = McpJson::array();
 	for (const Company *c : Company::Iterate()) {
 		if (!t->have_ratings.Test(c->index)) continue;
-		McpJson rating = {{"company", c->index.base()}, {"rating", t->ratings[c->index]}, {"meaning", RatingName(t, c->index)}};
+		McpJson rating = {{"company", c->index.base()}, {"rating", t->ratings[c->index]}, {"meaning", McpTownRating(t, c->index)}};
 		if (t->statues.Test(c->index)) rating["statue"] = true;
 		if (t->unwanted[c->index] != 0) rating["unwanted_months"] = t->unwanted[c->index];
 		ratings.push_back(std::move(rating));
@@ -652,7 +653,7 @@ static McpToolResult CheckStationSite(const McpArgs &args)
 	SetSector(json, area.tile);
 	if (const Town *town = ClosestTownFromTile(area.tile, _settings_game.economy.dist_local_authority); town != nullptr) {
 		json["local_authority"] = {{"town_id", town->index.base()}, {"name", McpCleanText(GetString(STR_TOWN_NAME, town->index))}};
-		if (Company::IsValidID(_local_company)) json["local_authority"]["rating_of_own_company"] = RatingName(town, _local_company);
+		if (Company::IsValidID(_local_company)) json["local_authority"]["rating_of_own_company"] = McpTownRating(town, _local_company);
 	}
 	if (AreSectorsEnabled() && Company::IsValidID(_local_company)) {
 		bool allowed = true;

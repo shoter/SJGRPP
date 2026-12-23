@@ -36,7 +36,7 @@ DECLARE_ENUM_AS_BIT_SET(CommandCostIntlFlags)
 
 using CommandCostAllowedResultTypes = TypeList<uint32_t, struct PlanIDTag, struct VehicleIDTag, struct SignIDTag, struct GroupIDTag, struct GoalIDTag, struct TownIDTag,
 		struct StoryPageIDTag, struct StoryPageElementIDTag, struct LeagueTableElementIDTag, struct LeagueTableIDTag,
-		struct TraceRestrictSlotIDTag, struct TraceRestrictSlotGroupIDTag, struct TraceRestrictCounterIDTag, struct SectorIDTag>;
+		struct TraceRestrictSlotIDTag, struct TraceRestrictSlotGroupIDTag, struct TraceRestrictCounterIDTag, struct SectorIDTag, struct TemplateIDTag>;
 using CommandCostResultTypeIndex = uint8_t;
 
 template <typename T>

@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import vehicle_list as vl  # noqa: E402
+from custom_colour import widget  # noqa: E402
 from mcp_client import McpClient  # noqa: E402
 from ottd import free_port  # noqa: E402
 from transport import GameMap, spiral  # noqa: E402
@@ -18,11 +20,15 @@ CONFIG = {
 }
 BUILD_TOOLS = {"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot",
                "build_dock", "build_lock", "build_rail", "build_rail_station", "build_road", "build_road_stop",
-               "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_used_vehicle", "buy_vehicles",
-               "change_loan", "clear_tiles", "clone_vehicle", "convert_rail", "convert_road", "delete_orders",
-               "draw_plan", "edit_order", "refit_vehicles", "remove_plan", "remove_rail", "remove_road",
-               "remove_signals", "remove_station_part", "sell_vehicles", "send_to_depot", "shape_land",
-               "share_or_copy_orders", "start_stop_vehicles"}
+               "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_trains_from_template",
+               "buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle",
+               "control_timetable", "convert_rail", "convert_road", "create_dispatch_schedule", "create_group",
+               "create_train_template", "delete_dispatch_schedule", "delete_group", "delete_orders",
+               "delete_train_template", "draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order",
+               "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
+               "remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename",
+               "sell_vehicles", "send_to_depot", "set_autoreplace", "shape_land", "share_or_copy_orders",
+               "start_stop_vehicles", "use_train_template"}
 
 
 def find_site(b, w: int, h: int, avoid=()) -> tuple[int, int]:
@@ -43,6 +49,23 @@ def start(ctx, config, **gui):
     b = inst.bridge
     b.wait_until(lambda b: b.info()["game_mode"] == "normal", timeout=120, what="game start")
     return b, McpClient(port)
+
+
+def bus_line(client: McpClient, x: int, y: int) -> tuple[list[int], dict]:
+    """A road of 14 tiles with two stops and a depot, on a site of 14 x 2; returns the stations and the depot."""
+    client.tool("build_road", x=x, y=y + 1, to_x=x + 13, to_y=y + 1)
+    stops = [client.tool("build_road_stop", x=x + i, y=y, type="bus", direction="south-east", separate_station=True)["station_id"] for i in (1, 12)]
+    client.tool("build_depot", x=x + 6, y=y, type="road", direction="south-east")
+    return stops, {"depot_x": x + 6, "depot_y": y}
+
+
+def open_group_list(b, vehicles: str) -> tuple[str, int]:
+    """Open the list of vehicles with the groups through the toolbar ("TRAINS", "ROADVEHS"); returns the class and number of the window."""
+    b.click_widget("MainToolbar", 0, widget("toolbar_widget.h", "enum ToolbarNormalWidgets", f"WID_TN_{vehicles}"))
+    b.wait_frames(3)
+    vl.click_dropdown_item(b, min(vl.dropdown_items(b)))
+    window = vl.windows(b)[-1]
+    return window["class"], window["number"]
 
 
 def money(client: McpClient) -> int:

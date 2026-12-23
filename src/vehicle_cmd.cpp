@@ -1353,6 +1353,8 @@ CommandCost CmdReplaceTemplateVehicle(DoCommandFlags flags, TemplateID template_
 		return CMD_ERROR;
 	}
 
+	CommandCost cost;
+
 	if (flags.Test(DoCommandFlag::Execute)) {
 		TemplateID old_ID = INVALID_TEMPLATE;
 
@@ -1402,10 +1404,12 @@ CommandCost CmdReplaceTemplateVehicle(DoCommandFlags flags, TemplateID template_
 			MarkTrainsUsingTemplateAsPendingTemplateReplacement(template_vehicle);
 		}
 
+		cost.SetResultData(template_vehicle->index);
+
 		InvalidateWindowClassesData(WindowClass::TemplateReplacementGuiMain);
 	}
 
-	return CommandCost();
+	return cost;
 }
 
 /**
@@ -1433,6 +1437,8 @@ CommandCost CmdTemplateVehicleFromTrain(DoCommandFlags flags, VehicleID veh_id)
 		}
 	}
 
+	CommandCost cost;
+
 	if (flags.Test(DoCommandFlag::Execute)) {
 		TemplateVehicle *tmp = nullptr;
 		TemplateVehicle *prev = nullptr;
@@ -1445,10 +1451,12 @@ CommandCost CmdTemplateVehicleFromTrain(DoCommandFlags flags, VehicleID veh_id)
 
 		tmp->First()->SetRealLength(CeilDiv(init_clicked->gcache.cached_total_length * 10, TILE_SIZE));
 
+		cost.SetResultData(tmp->First()->index);
+
 		InvalidateWindowClassesData(WindowClass::TemplateReplacementGuiMain);
 	}
 
-	return CommandCost();
+	return cost;
 }
 
 /**

@@ -15,6 +15,7 @@
 #include "vehicle_type.h"
 #include "settings_type.h"
 
+std::pair<StateTicks, uint32_t> GetDefaultDispatchScheduleTimes();
 void AddNewScheduledDispatchSchedule(VehicleID vindex);
 void ShowSchdispatchWindow(const Vehicle *v);
 void SchdispatchInvalidateWindows(const Vehicle *v);

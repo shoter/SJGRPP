@@ -28,7 +28,7 @@ static std::string GroupName(const Group *g)
 }
 
 /** Describe the autoreplace rules which a company set for a group itself. */
-static McpJson ReplaceRules(const Company *c, GroupID group)
+McpJson McpReplaceRules(const Company *c, GroupID group)
 {
 	McpJson list = McpJson::array();
 	for (const EngineRenew *er = c->engine_renew_list; er != nullptr; er = er->next) {
@@ -44,7 +44,7 @@ static McpJson ReplaceRules(const Company *c, GroupID group)
 }
 
 /** Describe a train template. */
-static McpJson TemplateToJson(const TemplateVehicle *tv)
+McpJson McpTrainTemplate(const TemplateVehicle *tv)
 {
 	McpJson units = McpJson::array();
 	for (const TemplateVehicle *u = tv; u != nullptr; u = u->Next()) {
@@ -64,7 +64,7 @@ static McpJson TemplateToJson(const TemplateVehicle *tv)
 	};
 }
 
-static McpJson GroupToJson(const Group *g)
+McpJson McpGroup(const Group *g)
 {
 	const Company *c = Company::GetIfValid(g->owner);
 	McpJson json = {{"id", g->index.base()}, {"name", GroupName(g)}, {"company", McpOwner(g->owner)}, {"type", McpVehicleTypeName(g->vehicle_type)}};
@@ -83,11 +83,12 @@ static McpJson GroupToJson(const Group *g)
 	};
 	if (c != nullptr) {
 		json["ignores_rules_for_all_vehicles"] = g->flags.Test(GroupFlag::ReplaceProtection);
-		if (McpJson rules = ReplaceRules(c, g->index); !rules.empty()) json["autoreplace_rules"] = std::move(rules);
+		if (g->vehicle_type == VehicleType::Train) json["removes_wagons_to_keep_length"] = g->flags.Test(GroupFlag::ReplaceWagonRemoval);
+		if (McpJson rules = McpReplaceRules(c, g->index); !rules.empty()) json["autoreplace_rules"] = std::move(rules);
 	}
 	if (g->vehicle_type == VehicleType::Train) {
 		if (const TemplateVehicle *tv = GetTemplateVehicleByGroupIDRecursive(g->index); tv != nullptr) {
-			json["replaced_by_template"] = TemplateToJson(tv);
+			json["replaced_by_template"] = McpTrainTemplate(tv);
 			json["replaced_by_template"]["set_for_a_parent_group"] = GetTemplateIDByGroupID(g->index) != tv->index;
 		}
 	}
@@ -110,7 +111,7 @@ static McpToolResult ListGroups(const McpArgs &args)
 		if (!McpNameMatches(args, GroupName(g))) continue;
 		groups.push_back(g);
 	}
-	McpJson json = McpPage(args, "groups", groups, 50, GroupToJson);
+	McpJson json = McpPage(args, "groups", groups, 50, McpGroup);
 
 	const Company *c = Company::Get(*company);
 	json["autorenew"] = {
@@ -118,9 +119,32 @@ static McpToolResult ListGroups(const McpArgs &args)
 		{"months_after_maximum_age", c->settings.engine_renew_months},
 		{"needed_money", McpMoney(c->settings.engine_renew_money)},
 	};
-	json["autoreplace_rules_for_all_vehicles"] = ReplaceRules(c, ALL_GROUP);
-	json["autoreplace_rules_for_vehicles_without_group"] = ReplaceRules(c, DEFAULT_GROUP);
+	json["autoreplace_rules_for_all_vehicles"] = McpReplaceRules(c, ALL_GROUP);
+	json["autoreplace_rules_for_vehicles_without_group"] = McpReplaceRules(c, DEFAULT_GROUP);
 	return json;
+}
+
+static McpToolResult ListTrainTemplates(const McpArgs &args)
+{
+	std::optional<CompanyID> company = McpCompanyArg(args);
+	if (!company.has_value()) {
+		if (!Company::IsValidID(_local_company)) throw McpToolError{"The player has no company, give the argument 'company'"};
+		company = _local_company;
+	}
+
+	std::vector<const TemplateVehicle *> templates;
+	for (const TemplateVehicle *tv : TemplateVehicle::Iterate()) {
+		if (tv->Prev() == nullptr && tv->owner == *company) templates.push_back(tv);
+	}
+	return McpPage(args, "train_templates", templates, 50, [](const TemplateVehicle *tv) {
+		McpJson json = McpTrainTemplate(tv);
+		McpJson groups = McpJson::array();
+		for (const Group *g : Group::Iterate()) {
+			if (GetTemplateIDByGroupID(g->index) == tv->index) groups.push_back({{"id", g->index.base()}, {"name", GroupName(g)}});
+		}
+		json["used_by_groups"] = std::move(groups);
+		return json;
+	});
 }
 
 void McpAddGroupTools(std::vector<McpToolDef> &tools)
@@ -134,4 +158,10 @@ void McpAddGroupTools(std::vector<McpToolDef> &tools)
 	tools.push_back({"list_groups", "Vehicle groups",
 			"List the vehicle groups of a company with their vehicles, models and profits, and the rules for replacing vehicles: autoreplace, train templates and autorenew. A rule of a group also holds for its subgroups.",
 			std::move(params), ListGroups});
+
+	std::vector<McpParam> template_params{McpCompanyParam("Templates of this company, the company of the player by default")};
+	McpAddPageParams(template_params, 50, 200);
+	tools.push_back({"list_train_templates", "Train templates",
+			"List the train templates of a company: their engines and wagons, how trains are replaced with them, and the groups which use them. Templates which no group uses are only listed here.",
+			std::move(template_params), ListTrainTemplates});
 }

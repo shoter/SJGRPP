@@ -331,11 +331,14 @@ add_files(
     mcp_tools_group.cpp
     mcp_tools_info.cpp
     mcp_tools_internal.h
+    mcp_tools_manage.cpp
     mcp_tools_operate.cpp
     mcp_tools_place.cpp
     mcp_tools_plan.cpp
     mcp_tools_route.cpp
     mcp_tools_tile.cpp
+    mcp_tools_timetable.cpp
+    mcp_tools_town.cpp
     mcp_tools_train.cpp
     mcp_tools_vehicle.cpp
     mcp_tools_world.cpp

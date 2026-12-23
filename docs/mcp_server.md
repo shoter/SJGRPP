@@ -31,6 +31,7 @@ Two copies of the game on one computer need different ports.
 | `list_vehicles`, `get_vehicle` | Position, status, cargo, profit, years until the maximum age, average load; all units, orders, timetable, former owners, trips on car ferries. |
 | `summarize_vehicles` | Numbers, profits, running costs, ages and loads of many vehicles, by company, type, cargo, model, group or status. |
 | `list_groups` | Vehicle groups with their vehicles and profits, autoreplace rules, train templates and autorenew. |
+| `list_train_templates` | Train templates with their engines and wagons, and the groups which use them. |
 | `list_towns`, `get_town` | Population, growth, cargo, ratings of the companies, prices of what the authority offers. |
 | `list_industries`, `get_industry` | Production, transported cargo, stockpiles. |
 | `list_industry_types`, `get_industry_chain` | What each type of industry makes; suppliers and customers of an industry, closest first. |
@@ -69,9 +70,17 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `change_loan` | Take or repay a loan. |
 | `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed. They stay there, stopped and without orders. |
 | `clone_vehicle` | Buy more vehicles like an existing one, with shared or copied orders. |
-| `add_orders`, `edit_order`, `delete_orders`, `share_or_copy_orders` | Orders to stations, waypoints and depots: loading, unloading, non-stop, what to do at a depot, their sequence. Not conditional orders or timetables. |
+| `add_orders`, `edit_order`, `delete_orders`, `share_or_copy_orders` | Orders to stations, waypoints and depots: loading, unloading, non-stop, what to do at a depot, their sequence. Not conditional orders. |
 | `start_stop_vehicles`, `send_to_depot` | Start and stop vehicles; send them to a depot to stop, for a service or to be sold, or cancel that. |
 | `sell_vehicles`, `refit_vehicles`, `arrange_train` | Sell and refit vehicles in a depot, move engines and wagons within and between trains. |
+| `create_group`, `edit_group`, `move_to_group`, `delete_group` | Vehicle groups, also inside each other, and which vehicles are in them. |
+| `set_autoreplace` | Rules which replace one model by another, for a group, for vehicles without a group or for all. |
+| `create_train_template`, `edit_train_template`, `delete_train_template` | Train templates, from a list of engines and wagons or from an existing train. |
+| `use_train_template`, `buy_trains_from_template` | Rebuild the trains of a group like a template, buy new trains from it. |
+| `edit_timetable`, `control_timetable` | Travel and wait times and speed limits of orders; start, fill, automate or clear a timetable, keep vehicles apart. |
+| `create_dispatch_schedule`, `edit_dispatch_schedule`, `delete_dispatch_schedule` | Scheduled dispatch: departures at certain times, and the order which waits for them. Not tags and routes of departures. |
+| `pay_town` | Advertising, road works, statues, new buildings, exclusive rights and bribes. |
+| `rename` | Names of vehicles, groups, templates, stations, waypoints, depots, towns, the company and its president. |
 | `build_road`, `build_rail`, `build_signals` | Straight roads and tram tracks, straight and diagonal railways with curves, signals along a railway. |
 | `build_bridge`, `build_tunnel` | Bridges and tunnels for trains and road vehicles, aqueducts. The estimate lists the types of bridges and where a tunnel ends. |
 | `build_waypoint`, `build_canal`, `build_lock` | Waypoints, buoys, canals and locks. |
@@ -81,6 +90,8 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `build_rail_station`, `build_road_stop`, `build_dock`, `build_airport` | Stations, on their own or as a part of an existing one. |
 | `buy_land`, `clear_tiles`, `shape_land` | Buy, clear, raise, lower and level land. |
 | `draw_plan`, `remove_plan` | Draw lines on the map, so that you see a proposal before it costs anything. |
+
+Autoreplace rules and train templates cost nothing when they are set, but each replacement later is paid by the company.
 
 There is no undo. When an action consists of several commands (such as five vehicles) and one fails, the result tells what was done until then and why it stopped.
 
@@ -108,7 +119,7 @@ Streamable HTTP without sessions or server-sent events: each `POST /mcp` with a 
 | `src/mcp_server.cpp` | Sockets, called from `InputLoop()` once per frame. |
 | `src/mcp_protocol.cpp` | HTTP and JSON-RPC, without any state of the game. |
 | `src/mcp_tools.cpp` | List of tools, checks of arguments, tools about companies and the economy. |
-| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_operate.cpp` and `mcp_tools_plan.cpp`. |
+| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_manage.cpp`, `mcp_tools_operate.cpp`, `mcp_tools_plan.cpp`, `mcp_tools_timetable.cpp` and `mcp_tools_town.cpp`. |
 | `src/mcp_action.cpp` | Tests and gives the commands of these tools, and waits for their results. |
 
 Tests: `src/tests/mcp_protocol.cpp`, and the scenarios `mcp_server*.py` and `mp_mcp_server*.py` of the [debug harness](debug_harness.md). `-d net=3` logs each call.
