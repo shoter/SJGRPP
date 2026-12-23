@@ -381,6 +381,7 @@ static McpToolResult ListStations(const McpArgs &args)
 	const std::optional<CompanyID> company = McpCompanyArg(args);
 	const std::optional<CargoType> cargo = McpCargoArg(args);
 	const std::string facility = args.Str("facility");
+	const std::string kind = args.Str("kind");
 
 	const McpNear near(args);
 	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
@@ -390,6 +391,9 @@ static McpToolResult ListStations(const McpArgs &args)
 		const bool waypoint = Waypoint::IsExpected(st);
 		if (waypoint && !args.Bool("include_waypoints", false)) continue;
 		if (!near.Contains(st->xy)) continue;
+		if (kind == "overseas" && (waypoint || !Station::From(st)->IsOverseas())) continue;
+		if (kind == "industry" && (waypoint || Station::From(st)->industry == nullptr)) continue;
+		if (kind == "ordinary" && !waypoint && (Station::From(st)->IsOverseas() || Station::From(st)->industry != nullptr)) continue;
 		if (args.Bool("full_only", false) && (waypoint || StoragePercent(Station::From(st)) < 100)) continue;
 		if (company.has_value() && st->owner != *company) continue;
 		if (args.Has("town_id") && (st->town == nullptr || st->town->index.base() != args.Int("town_id", 0))) continue;
@@ -438,6 +442,28 @@ static McpJson AmountsByStation(const std::map<StationID, uint> &amounts)
 	return list;
 }
 
+/** Describe an overseas station: its country, what it trades and who may use it. */
+static McpJson OverseasToJson(const Station *st)
+{
+	const OverseasCountry &country = GetOverseasCountry(st->overseas->country);
+	McpJson products = McpJson::object();
+	for (OverseasProduct product : {OverseasProduct::Passengers, OverseasProduct::Mail, OverseasProduct::Cargo}) {
+		const CargoType cargo = GetOverseasProductCargo(st, product);
+		if (IsValidCargoType(cargo)) products[McpCargoName(cargo)] = {{"per_month", GetOverseasStationMonthlyProduction(st, product)}, {"most_it_stores", GetOverseasStationStockpileLimit(st, product)}};
+	}
+	McpJson json = {
+		{"country", McpText(country.name)}, {"population_millions", country.population}, {"distance_km", country.distance_km}, {"paid_distance_tiles", GetOverseasStationVirtualDistance(st)},
+		{"produces", McpCargoName(st->overseas->cargo)}, {"accepts", McpCargoName(st->overseas->accepted_cargo)}, {"production", std::move(products)},
+		{"note", "only vehicles of the company which controls the station may use it"},
+	};
+	if (Company::IsValidID(_local_company) && st->owner != _local_company) {
+		const StringID error = GetOverseasControlError(st, _local_company);
+		json["control_by_own_company"] = {{"possible", error == STR_NULL}, {"price", McpMoney(GetOverseasControlPrice(_local_company))}};
+		if (error != STR_NULL) json["control_by_own_company"]["reason"] = McpText(error);
+	}
+	return json;
+}
+
 static McpToolResult GetStation(const McpArgs &args)
 {
 	const BaseStation *base = BaseStation::GetIfValid(StationID(static_cast<uint16_t>(args.Int("id", 0))));
@@ -458,9 +484,7 @@ static McpToolResult GetStation(const McpArgs &args)
 	}
 	if (st->industry != nullptr) json["belongs_to_industry_id"] = st->industry->index.base();
 	if (st->IsOverseas()) {
-		const OverseasCountry &country = GetOverseasCountry(st->overseas->country);
-		json["overseas"] = {{"country", McpText(country.name)}, {"distance_km", country.distance_km}, {"paid_distance_tiles", GetOverseasStationVirtualDistance(st)},
-				{"produces", McpCargoName(st->overseas->cargo)}, {"accepts", McpCargoName(st->overseas->accepted_cargo)}};
+		json["overseas"] = OverseasToJson(st);
 	}
 
 	McpJson accepts = McpJson::array();
@@ -515,11 +539,138 @@ static McpToolResult GetStation(const McpArgs &args)
 	return json;
 }
 
+/* ---- Links between stations ---- */
+
+/** A link between two stations. */
+struct StationLink {
+	CargoType cargo;     ///< Its cargo.
+	const Station *from; ///< Station where it starts.
+	const Station *to;   ///< Station where it ends.
+	uint capacity;       ///< Capacity per month.
+	uint usage;          ///< Transported amount per month.
+	uint32_t time;       ///< Travel time in ticks.
+
+	uint UsagePercent() const { return this->capacity == 0 ? 0 : static_cast<uint>(static_cast<uint64_t>(this->usage) * 100 / this->capacity); }
+};
+
+static McpToolResult ListLinks(const McpArgs &args)
+{
+	const std::optional<CompanyID> company = McpCompanyArg(args);
+	const std::optional<CargoType> cargo = McpCargoArg(args);
+	const std::optional<int64_t> station = args.OptInt("station_id");
+
+	std::vector<StationLink> links;
+	for (const LinkGraph *lg : LinkGraph::Iterate()) {
+		if (cargo.has_value() && lg->Cargo() != *cargo) continue;
+		for (NodeID node = 0; node < lg->Size(); node++) {
+			const Station *from = Station::GetIfValid((*lg)[node].Station());
+			if (from == nullptr) continue;
+			lg->IterateEdgesFromNode(node, [&](NodeID, NodeID other, const LinkGraph::ConstEdge &edge) {
+				const Station *to = Station::GetIfValid((*lg)[other].Station());
+				if (to == nullptr || edge.Capacity() == 0) return;
+				if (company.has_value() && from->owner != *company && to->owner != *company) return;
+				if (station.has_value() && from->index.base() != *station && to->index.base() != *station) return;
+				links.push_back({lg->Cargo(), from, to, lg->Monthly(edge.Capacity()), lg->Monthly(edge.Usage()), edge.TravelTime()});
+			});
+		}
+	}
+
+	const std::string sort = args.Str("sort_by", "usage");
+	McpSort(links, args.Bool("descending", true), [&](const StationLink &link) -> uint {
+		if (sort == "usage_percent") return link.UsagePercent();
+		if (sort == "capacity") return link.capacity;
+		if (sort == "travel_time") return link.time;
+		if (sort == "distance") return DistanceManhattan(link.from->xy, link.to->xy);
+		return link.usage;
+	});
+	return McpPage(args, "links", links, 50, [](const StationLink &link) {
+		auto end = [](const Station *st) { return McpJson{{"id", st->index.base()}, {"name", McpCleanText(st->GetCachedName())}, {"company", McpOwner(st->owner)}}; };
+		return McpJson{
+			{"cargo", McpCargoName(link.cargo)}, {"from", end(link.from)}, {"to", end(link.to)}, {"distance", DistanceManhattan(link.from->xy, link.to->xy)},
+			{"usage_per_month", link.usage}, {"capacity_per_month", link.capacity}, {"usage_percent", link.UsagePercent()}, {"travel_time_ticks", link.time},
+		};
+	});
+}
+
+/* ---- Site of a station ---- */
+
+static McpToolResult CheckStationSite(const McpArgs &args)
+{
+	const std::string kind = args.Str("station_type");
+	const int64_t x = args.Int("x", 0);
+	const int64_t y = args.Int("y", 0);
+	const int64_t w = args.Int("width", 1);
+	const int64_t h = args.Int("height", 1);
+	/* The tiles at the borders are not part of the map. */
+	if (x < 1 || y < 1 || x + w >= Map::SizeX() || y + h >= Map::SizeY()) throw McpToolError{fmt::format("The area is not inside of the map, which has {} x {} tiles", Map::SizeX(), Map::SizeY())};
+	const TileArea area(TileXY(static_cast<uint>(x), static_cast<uint>(y)), static_cast<uint8_t>(w), static_cast<uint8_t>(h));
+
+	uint radius = CA_UNMODIFIED;
+	if (args.Has("radius")) {
+		radius = static_cast<uint>(args.Int("radius", 0));
+	} else if (_settings_game.station.modified_catchment) {
+		if (kind == "airport") throw McpToolError{"The catchment of airports depends on the airport, give the argument 'radius' (3 for the smallest to 10 for the largest)"};
+		radius = kind == "train" ? CA_TRAIN : kind == "truck" ? CA_TRUCK : kind == "bus" ? CA_BUS : CA_DOCK;
+	}
+
+	const CargoArray produced = GetProductionAroundTiles(area.tile, area.w, area.h, radius);
+	const CargoArray accepted = GetAcceptanceAroundTiles(area.tile, area.w, area.h, radius).first;
+	McpJson accepts = McpJson::object();
+	McpJson produces = McpJson::array();
+	for (const CargoSpec *cs : _sorted_cargo_specs) {
+		/* Buses only transport passengers, and trucks everything else. */
+		const bool passengers = cs->classes.Test(CargoClass::Passengers);
+		if ((kind == "bus" && !passengers) || (kind == "truck" && passengers)) continue;
+		if (produced[cs->Index()] != 0) produces.push_back(McpText(cs->name));
+		if (accepted[cs->Index()] != 0) accepts[McpText(cs->name)] = {{"eighths", accepted[cs->Index()]}, {"accepted", accepted[cs->Index()] >= 8}};
+	}
+
+	std::vector<const Industry *> found;
+	uint houses = 0;
+	uint obstacles = 0;
+	for (TileIndex tile : TileArea(area).Expand(radius)) {
+		if (IsTileType(tile, TileType::House)) houses++;
+		if (!IsTileType(tile, TileType::Industry)) continue;
+		const Industry *i = Industry::GetByTile(tile);
+		if (i->neutral_station != nullptr && !_settings_game.station.serve_neutral_industries) continue;
+		if (std::ranges::find(found, i) == found.end()) found.push_back(i);
+	}
+	for (TileIndex tile : area) {
+		if (!IsTileType(tile, TileType::Clear) && !IsTileType(tile, TileType::Trees)) obstacles++;
+	}
+	McpJson industries = McpJson::array();
+	for (const Industry *i : found) {
+		McpJson industry = IndustryBrief(i);
+		industry["stations_near"] = i->stations_near.size();
+		industries.push_back(std::move(industry));
+	}
+
+	McpJson json = {
+		{"area", AreaToJson(area)}, {"radius", radius}, {"produces", std::move(produces)}, {"accepts", std::move(accepts)}, {"houses_in_catchment", houses}, {"industries_in_catchment", std::move(industries)},
+		{"tiles_not_free", obstacles},
+	};
+	SetSector(json, area.tile);
+	if (const Town *town = ClosestTownFromTile(area.tile, _settings_game.economy.dist_local_authority); town != nullptr) {
+		json["local_authority"] = {{"town_id", town->index.base()}, {"name", McpCleanText(GetString(STR_TOWN_NAME, town->index))}};
+		if (Company::IsValidID(_local_company)) json["local_authority"]["rating_of_own_company"] = RatingName(town, _local_company);
+	}
+	if (AreSectorsEnabled() && Company::IsValidID(_local_company)) {
+		bool allowed = true;
+		for (TileIndex tile : area) allowed &= CompanyHasSectorRightsInArea(TileArea(tile, 1, 1), _local_company);
+		json["own_company_may_build_here"] = allowed;
+	}
+	json["note"] = "a cargo is accepted from 8 eighths on; whether the station can really be built (slopes, permission of the town) is not checked";
+	return json;
+}
+
 void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 {
 	static const std::vector<std::string_view> TOWN_SORTS{"population", "id", "distance"};
 	static const std::vector<std::string_view> INDUSTRY_SORTS{"id", "distance", "production", "not_transported"};
 	static const std::vector<std::string_view> STATION_SORTS{"id", "distance", "waiting", "storage", "lowest_rating"};
+	static const std::vector<std::string_view> STATION_KINDS{"ordinary", "overseas", "industry"};
+	static const std::vector<std::string_view> LINK_SORTS{"usage", "usage_percent", "capacity", "travel_time", "distance"};
+	static const std::vector<std::string_view> SITE_KINDS{"train", "truck", "bus", "airport", "dock"};
 	static const std::vector<std::string_view> FACILITIES{"train", "truck", "bus", "airport", "dock"};
 	const McpParam sector{"sector_id", McpParamType::Integer, "Only those in this sector", false, {}, 0, UINT8_MAX};
 
@@ -563,6 +714,7 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 		sector,
 		{"include_waypoints", McpParamType::Boolean, "Also list waypoints and buoys"},
 	};
+	station_params.push_back({"kind", McpParamType::String, "Only overseas stations (trade with a country), only stations which belong to an industry (such as oil rigs), or only the others", false, STATION_KINDS});
 	station_params.push_back({"full_only", McpParamType::Boolean, "Only stations whose storage is full; those reject new cargo and lose rating"});
 	station_params.push_back({"sort_by", McpParamType::String, "Order of the results: waiting (amount of the cargo in 'cargo' or of all) and storage (part in use) with the largest first, lowest_rating with the worst first", false, STATION_SORTS});
 	McpAddNearParams(station_params);
@@ -571,4 +723,27 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 	tools.push_back({"get_station", "Station details",
 			"Get everything about one station: accepted cargo, ratings and what they consist of, waiting cargo by origin and next station, links to other stations with their capacity and usage, loading vehicles, industries in the catchment area. The history of its waiting cargo is in get_graph.",
 			{McpIdParam("Id of the station, from list_stations")}, GetStation});
+
+	std::vector<McpParam> link_params{
+		McpCompanyParam("Only links from or to stations of this company"),
+		McpCargoParam("Only links of this cargo"),
+		{"station_id", McpParamType::Integer, "Only links from or to this station", false, {}, 0, UINT16_MAX},
+		{"sort_by", McpParamType::String, "Order of the results, by usage by default. usage_percent finds overloaded and empty connections", false, LINK_SORTS},
+		{"descending", McpParamType::Boolean, "Largest value first, true by default"},
+	};
+	McpAddPageParams(link_params, 50, 200);
+	tools.push_back({"list_links", "Links between stations",
+			"List the connections on which vehicles transport cargo between stations, with the amount, the capacity and the travel time, for the whole map. Each direction is a link of its own. Find the busiest, the overloaded or the empty ones with sort_by.",
+			std::move(link_params), ListLinks});
+
+	tools.push_back({"check_station_site", "Site of a station",
+			"Tell what a station at a place would get and accept, before it is built: the cargoes in its catchment, houses, industries with their production, local authority and building rights.",
+			{
+				{"x", McpParamType::Integer, "Tile of the north corner of the station", true, {}, 0, 1 << 20},
+				{"y", McpParamType::Integer, "Tile of the north corner of the station", true, {}, 0, 1 << 20},
+				{"width", McpParamType::Integer, "Tiles along x, 1 by default", false, {}, 1, 64},
+				{"height", McpParamType::Integer, "Tiles along y, 1 by default", false, {}, 1, 64},
+				{"station_type", McpParamType::String, "Type of the station, it sets the size of the catchment", true, SITE_KINDS},
+				{"radius", McpParamType::Integer, "Catchment in tiles, if it is not that of the type", false, {}, 0, MAX_CATCHMENT},
+			}, CheckStationSite});
 }

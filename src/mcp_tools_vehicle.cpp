@@ -22,11 +22,13 @@
 #include "order_serialisation.h"
 #include "overseas.h"
 #include "roadveh.h"
+#include "ship.h"
 #include "station_base.h"
 #include "strings_func.h"
 #include "train.h"
 #include "used_vehicle.h"
 #include "vehicle_base.h"
+#include "vehicle_func.h"
 #include "waypoint_base.h"
 
 #include "table/strings.h"
@@ -63,7 +65,7 @@ static std::string_view VehicleStatus(const Vehicle *v)
 	switch (v->current_order.GetType()) {
 		case OT_LOADING:
 		case OT_LOADING_ADVANCE:
-			return "loading or unloading";
+			return IsRoadVehicleWaitingForFerry(v) ? "waiting for a car ferry" : "loading or unloading";
 		case OT_GOTO_STATION:
 			return v->vehicle_flags.Test(VehicleFlag::PathfinderLost) ? "cannot find the way to a station" : "heading for a station";
 		case OT_GOTO_DEPOT:
@@ -184,6 +186,12 @@ static bool IsListedVehicle(const Vehicle *v)
 	return v->type < VehicleType::CompanyEnd && v->IsPrimaryVehicle() && !(v->type == VehicleType::Train && Train::From(v)->IsVirtual());
 }
 
+/** Get where a vehicle is, INVALID_TILE if it is nowhere on the map. */
+static TileIndex VehiclePosition(const Vehicle *v)
+{
+	return v->IsOverseas() ? INVALID_TILE : v->tile;
+}
+
 /** Whether a vehicle has a station or waypoint in its orders. */
 static bool HasOrderTo(const Vehicle *v, StationID station)
 {
@@ -207,7 +215,8 @@ static int64_t SortValue(const Vehicle *v, std::string_view sort)
 	return v->index.base();
 }
 
-static McpToolResult ListVehicles(const McpArgs &args)
+/** Get the vehicles which the arguments of a tool ask for. */
+static std::vector<const Vehicle *> FindVehicles(const McpArgs &args, const McpNear &near)
 {
 	const std::optional<VehicleType> type = McpVehicleTypeArg(args);
 	const std::optional<CompanyID> company = McpCompanyArg(args);
@@ -215,8 +224,6 @@ static McpToolResult ListVehicles(const McpArgs &args)
 	const std::optional<int64_t> group = args.OptInt("group_id");
 	const std::optional<int64_t> station = args.OptInt("station_id");
 	const std::string status = args.Str("status");
-	const McpNear near(args);
-	auto position = [](const Vehicle *v) { return v->IsOverseas() ? INVALID_TILE : v->tile; };
 
 	std::vector<const Vehicle *> vehicles;
 	for (const Vehicle *v : Vehicle::IterateFrontOnly()) {
@@ -231,19 +238,142 @@ static McpToolResult ListVehicles(const McpArgs &args)
 			if (u == nullptr) continue;
 		}
 		if (!status.empty() && VehicleStatus(v).find(status) == std::string_view::npos) continue;
-		if (!near.Contains(position(v))) continue;
+		if (!near.Contains(VehiclePosition(v))) continue;
 		if (args.Has("max_years_left") && YearsLeft(v) > args.Int("max_years_left", 0)) continue;
 		if (args.Has("name") && !McpNameMatches(args, VehicleName(v))) continue;
 		vehicles.push_back(v);
 	}
 
+	return vehicles;
+}
+
+static McpToolResult ListVehicles(const McpArgs &args)
+{
+	const McpNear near(args);
+	std::vector<const Vehicle *> vehicles = FindVehicles(args, near);
 	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
-	McpSort(vehicles, args.Bool("descending", false), [&](const Vehicle *v) { return sort == "distance" ? int64_t{near.Distance(position(v))} : SortValue(v, sort); });
+	McpSort(vehicles, args.Bool("descending", false), [&](const Vehicle *v) { return sort == "distance" ? int64_t{near.Distance(VehiclePosition(v))} : SortValue(v, sort); });
 	return McpPage(args, "vehicles", vehicles, 50, [&](const Vehicle *v) {
 		McpJson json = VehicleBrief(v);
-		near.AddDistance(json, position(v));
+		near.AddDistance(json, VehiclePosition(v));
 		return json;
 	});
+}
+
+/** Get the cargo of which a vehicle can carry most. */
+static CargoType MainCargo(const Vehicle *front)
+{
+	std::map<CargoType, uint> capacities;
+	for (const Vehicle *u = front; u != nullptr; u = u->Next()) {
+		if (u->cargo_cap != 0 && IsValidCargoType(u->cargo_type)) capacities[u->cargo_type] += u->cargo_cap;
+	}
+	auto it = std::ranges::max_element(capacities, {}, [](const auto &item) { return item.second; });
+	return it == capacities.end() ? INVALID_CARGO : it->first;
+}
+
+/** What is counted for a part of the vehicles. */
+struct VehicleSummary {
+	McpJson key;               ///< What the vehicles have in common.
+	uint count = 0;            ///< Number of vehicles.
+	uint loss = 0;             ///< Vehicles older than two years which lost money last year.
+	uint too_old = 0;          ///< Vehicles which reached their maximum age.
+	Money profit_this_year = 0; ///< Sum of the profits.
+	Money profit_last_year = 0; ///< Sum of the profits of last year.
+	Money running_cost = 0;    ///< Sum of the running costs per year.
+	uint64_t reliability = 0;  ///< Sum of the reliabilities.
+	int64_t age = 0;           ///< Sum of the ages in days.
+	uint load = 0;             ///< Sum of the average loads which are known.
+	uint load_count = 0;       ///< Number of vehicles with a known average load.
+
+	void Add(const Vehicle *v)
+	{
+		this->count++;
+		if (v->economy_age >= VEHICLE_PROFIT_MIN_AGE && v->GetDisplayProfitLastYear() < 0) this->loss++;
+		if (v->age >= v->max_age) this->too_old++;
+		this->profit_this_year += v->GetDisplayProfitThisYear();
+		this->profit_last_year += v->GetDisplayProfitLastYear();
+		this->running_cost += v->GetDisplayRunningCost();
+		this->reliability += v->reliability;
+		this->age += v->age.base();
+		if (const std::optional<uint> load = AverageLoad(v); load.has_value()) {
+			this->load += *load;
+			this->load_count++;
+		}
+	}
+
+	McpJson ToJson() const
+	{
+		McpJson json = this->key;
+		json["vehicles"] = this->count;
+		json["profit_this_year"] = McpMoney(this->profit_this_year);
+		json["profit_last_year"] = McpMoney(this->profit_last_year);
+		json["running_cost_per_year"] = McpMoney(this->running_cost);
+		json["lost_money_last_year"] = this->loss;
+		json["reached_maximum_age"] = this->too_old;
+		json["average_age_years"] = std::round(this->age * 10.0 / this->count / DAYS_IN_YEAR) / 10;
+		json["average_reliability_percent"] = ToPercent16(static_cast<uint16_t>(this->reliability / this->count));
+		if (this->load_count != 0) json["average_load_percent"] = this->load / this->load_count;
+		return json;
+	}
+};
+
+static McpToolResult SummarizeVehicles(const McpArgs &args)
+{
+	const std::vector<const Vehicle *> vehicles = FindVehicles(args, McpNear(args));
+	const std::string by = args.Str("group_by", "type");
+
+	auto key = [&](const Vehicle *v) -> McpJson {
+		if (by == "company") return {{"company", McpOwner(v->owner)}, {"name", McpCompanyName(v->owner)}};
+		if (by == "cargo") {
+			const CargoType cargo = MainCargo(v);
+			return {{"cargo", IsValidCargoType(cargo) ? McpJson(McpCargoName(cargo)) : McpJson(nullptr)}};
+		}
+		if (by == "model") return {{"engine_id", v->engine_type.base()}, {"model", McpEngineName(v->engine_type)}, {"type", McpVehicleTypeName(v->type)}};
+		if (by == "status") return {{"status", VehicleStatus(v)}};
+		if (by == "group") return {{"group", GroupToJson(v)}, {"company", McpOwner(v->owner)}, {"type", McpVehicleTypeName(v->type)}};
+		return {{"type", McpVehicleTypeName(v->type)}};
+	};
+
+	VehicleSummary total{McpJson::object()};
+	std::map<std::string, VehicleSummary> parts;
+	for (const Vehicle *v : vehicles) {
+		McpJson json = key(v);
+		VehicleSummary &part = parts[json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace)];
+		if (part.count == 0) part.key = std::move(json);
+		part.Add(v);
+		total.Add(v);
+	}
+
+	std::vector<const VehicleSummary *> sorted;
+	for (const auto &[_, part] : parts) sorted.push_back(&part);
+	McpSort(sorted, true, [](const VehicleSummary *part) { return part->count; });
+	McpJson json = McpPage(args, "summary", sorted, 50, [](const VehicleSummary *part) { return part->ToJson(); });
+	if (total.count != 0) json["all"] = total.ToJson();
+	return json;
+}
+
+/** Describe a car ferry, or the trip of a road vehicle on one; nothing for other vehicles. */
+static void AddCarFerry(McpJson &json, const Vehicle *v)
+{
+	auto station = [](StationID id) -> McpJson {
+		const Station *st = Station::GetIfValid(id);
+		if (st == nullptr) return nullptr;
+		return {{"id", st->index.base()}, {"name", McpCleanText(st->GetCachedName())}};
+	};
+
+	if (IsCarFerry(v)) {
+		/* The list holds each part of articulated vehicles. */
+		McpJson aboard = McpJson::array();
+		for (VehicleID id : Ship::From(v)->ferry_vehicles) {
+			const Vehicle *rv = Vehicle::GetIfValid(id);
+			if (rv == nullptr || rv->First() != rv) continue;
+			aboard.push_back({{"id", rv->index.base()}, {"name", VehicleName(rv)}, {"company", McpOwner(rv->owner)}, {"leaves_at_station", station(RoadVehicle::From(rv)->ferry_dest)}});
+		}
+		json["car_ferry"] = {{"road_vehicles_aboard", std::move(aboard)}, {"capacity_in_road_vehicles", GetCarFerryCapacity(v)}};
+	} else if (IsRoadVehicleAboardFerry(v)) {
+		const RoadVehicle *rv = RoadVehicle::From(v);
+		json["aboard_ferry"] = {{"ship_id", rv->ferry_carrier.base()}, {"leaves_at_station", station(rv->ferry_dest)}};
+	}
 }
 
 static McpToolResult GetVehicle(const McpArgs &args)
@@ -274,6 +404,7 @@ static McpToolResult GetVehicle(const McpArgs &args)
 			json["overseas_trip"] = {{"station_id", st->index.base()}, {"country", McpText(GetOverseasCountry(st->overseas->country).name)}, {"days_left", GetOverseasDaysLeft(v)}};
 		}
 	}
+	AddCarFerry(json, v);
 	if (v->IsGroundVehicle()) {
 		const GroundVehicleCache *cache = v->GetGroundVehicleCache();
 		json["power_hp"] = cache->cached_power;
@@ -313,6 +444,12 @@ static McpToolResult GetVehicle(const McpArgs &args)
 		/* The format of the export of orders, see docs/order_list_serialisation_reference.md. */
 		McpJson orders = McpJson::parse(OrderListToJSONString(v->orders));
 		json["orders"] = orders.contains("orders") ? std::move(orders["orders"]) : McpJson::array();
+		if (v->type == VehicleType::Road && json["orders"].size() == v->GetNumOrders()) {
+			for (VehicleOrderID i = 0; i < v->GetNumOrders(); i++) {
+				const FerryAction action = v->GetOrder(i)->GetFerryAction();
+				if (action != FerryAction::None) json["orders"][i]["car_ferry"] = action == FerryAction::Board ? "wait here and board a ferry" : "leave the ferry here";
+			}
+		}
 		for (McpJson &order : json["orders"]) {
 			if (auto it = order.find("max-speed"); it != order.end() && it->is_number_unsigned()) *it = McpSpeed(it->get<uint>(), v->type);
 		}
@@ -336,6 +473,7 @@ static McpToolResult GetVehicle(const McpArgs &args)
 void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 {
 	static const std::vector<std::string_view> SORTS{"id", "profit_this_year", "profit_last_year", "age", "reliability", "max_speed", "years_left", "average_load"};
+	static const std::vector<std::string_view> SUMMARIES{"type", "company", "cargo", "model", "group", "status"};
 
 	std::vector<McpParam> params{
 		McpCompanyParam("Only vehicles of this company"),
@@ -343,13 +481,22 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 		McpCargoParam("Only vehicles which can carry this cargo now"),
 		{"station_id", McpParamType::Integer, "Only vehicles with this station or waypoint in their orders", false, {}, 0, UINT16_MAX},
 		{"group_id", McpParamType::Integer, "Only vehicles in this group or its subgroups", false, {}, 0, UINT16_MAX},
-		{"status", McpParamType::String, "Only vehicles whose status contains this text, for example 'stopped', 'broken down', 'crashed', 'loading', 'cannot find', 'no orders', 'free path', 'routing restriction'"},
+		{"status", McpParamType::String, "Only vehicles whose status contains this text, for example 'stopped', 'broken down', 'crashed', 'loading', 'cannot find', 'no orders', 'free path', 'routing restriction', 'ferry'"},
 		McpNameParam(),
 		{"max_years_left", McpParamType::Integer, "Only vehicles which reach their maximum age in this many years or have reached it, 0 for only the latter", false, {}, 0, 1000},
-		{"sort_by", McpParamType::String, "Order of the results, by id by default", false, SORTS},
-		{"descending", McpParamType::Boolean, "Largest value first"},
 	};
 	McpAddNearParams(params);
+
+	std::vector<McpParam> summary_params = params;
+	summary_params.push_back({"group_by", McpParamType::String, "What the vehicles of a part have in common, their type by default. cargo is the one of which a vehicle can carry most; group is the vehicle group without its subgroups", false, SUMMARIES});
+	McpAddPageParams(summary_params, 50, 200);
+	tools.push_back({"summarize_vehicles", "Summary of vehicles",
+			"Count vehicles and add up their profits, running costs, ages and loads, split by company, type, cargo, model, group or status. Takes the same filters as list_vehicles. Use this for questions about many vehicles. "
+			"lost_money_last_year only counts vehicles which are at least two years old.",
+			std::move(summary_params), SummarizeVehicles});
+
+	params.push_back({"sort_by", McpParamType::String, "Order of the results, by id by default", false, SORTS});
+	params.push_back({"descending", McpParamType::Boolean, "Largest value first"});
 	McpAddPageParams(params, 50, 200);
 	tools.push_back({"list_vehicles", "Vehicles",
 			"List the trains, road vehicles, ships and aircraft of all companies or a selection of them, with position, status, destination, cargo, profit, age, years until the maximum age, average load and reliability. "

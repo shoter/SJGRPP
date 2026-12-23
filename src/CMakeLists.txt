@@ -322,6 +322,8 @@ add_files(
     mcp_tools.h
     mcp_tools_economy.cpp
     mcp_tools_graph.cpp
+    mcp_tools_group.cpp
+    mcp_tools_info.cpp
     mcp_tools_internal.h
     mcp_tools_place.cpp
     mcp_tools_tile.cpp
