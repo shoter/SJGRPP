@@ -497,6 +497,9 @@ struct GUISettings : public TimeSettings {
 	bool        console_show_unlisted;                           ///< whether to show unlisted console commands
 	bool        newgrf_disable_big_gui;                          ///< whether to disable "big GUI" NewGRFs
 
+	bool        mcp_server;                                      ///< run the MCP server, with which AI assistants on this computer can read the game
+	uint16_t    mcp_server_port;                                 ///< port of the MCP server
+
 	bool        scale_bevels;                                    ///< bevels are scaled with GUI scale.
 	bool        bigger_main_toolbar;                             ///< bigger main toolbar.
 	bool        traditional_intro_menu;                          ///< traditional intro menu.

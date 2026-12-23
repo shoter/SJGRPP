@@ -1,0 +1,271 @@
+/*
+ * This file is part of OpenTTD.
+ * OpenTTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenTTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file mcp_protocol.cpp Test the HTTP and JSON-RPC parts of the MCP server. */
+
+#include "../stdafx.h"
+
+#include "../3rdparty/catch2/catch.hpp"
+
+#include "../mcp_protocol.h"
+#include "../mcp_tools.h"
+
+#include <map>
+#include <set>
+#include <tuple>
+
+#include "../safeguards.h"
+
+namespace {
+
+const McpJson TOOLS = McpJson::array({{{"name", "get_tile"}}});
+
+/** Make a request as it passes the HTTP checks. */
+McpHttpRequest Request(const McpJson &body, std::map<std::string, std::string> headers = {})
+{
+	McpHttpRequest request{"POST", "/mcp", std::move(headers), body.dump(), true};
+	request.headers.try_emplace("host", "127.0.0.1:3990");
+	request.headers.try_emplace("content-type", "application/json");
+	return request;
+}
+
+McpJson Message(std::string_view method, McpJson params = McpJson::object())
+{
+	return {{"jsonrpc", "2.0"}, {"id", 7}, {"method", method}, {"params", std::move(params)}};
+}
+
+/** Make the params of a request of the version without handshake. */
+McpJson StatelessParams(std::string_view version = "2026-07-28")
+{
+	return {{"_meta", {{"io.modelcontextprotocol/protocolVersion", version}, {"io.modelcontextprotocol/clientCapabilities", McpJson::object()}}}};
+}
+
+McpHttpResponse HandleMessage(const McpHttpRequest &request)
+{
+	McpAction action = McpHandleRequest(request, TOOLS, "test");
+	REQUIRE_FALSE(action.call.has_value());
+	return action.response;
+}
+
+int CheckStatus(std::map<std::string, std::string> headers, std::string method = "POST", std::string path = "/mcp")
+{
+	McpHttpRequest request{std::move(method), std::move(path), std::move(headers), "{}", true};
+	auto refused = McpCheckHttpRequest(request);
+	return refused.has_value() ? refused->status : 0;
+}
+
+} /* namespace */
+
+TEST_CASE("McpParseHttpRequest - requests arriving in parts and after each other")
+{
+	const std::string text = "POST /mcp?x=1 HTTP/1.1\r\nHost: localhost:1\r\nCONTENT-length:  5 \r\n\r\nhello";
+	std::string buffer;
+	McpHttpRequest request;
+	McpHttpResponse error;
+	for (char c : text) {
+		CHECK(McpParseHttpRequest(buffer, request, error) == McpParseResult::Incomplete);
+		buffer.push_back(c);
+	}
+	buffer += "GET / HTTP/1.0\r\n\r\n";
+
+	REQUIRE(McpParseHttpRequest(buffer, request, error) == McpParseResult::Complete);
+	CHECK(request.method == "POST");
+	CHECK(request.path == "/mcp");
+	CHECK(*request.Header("content-length") == "5");
+	CHECK(request.body == "hello");
+	CHECK(request.keep_alive);
+
+	REQUIRE(McpParseHttpRequest(buffer, request, error) == McpParseResult::Complete);
+	CHECK(request.method == "GET");
+	CHECK(request.body.empty());
+	CHECK_FALSE(request.keep_alive);
+	CHECK(buffer.empty());
+}
+
+TEST_CASE("McpParseHttpRequest - invalid requests")
+{
+	auto status = [](std::string buffer) {
+		McpHttpRequest request;
+		McpHttpResponse error;
+		REQUIRE(McpParseHttpRequest(buffer, request, error) == McpParseResult::Invalid);
+		return error.status;
+	};
+	CHECK(status("hello\r\n\r\n") == 400);
+	CHECK(status("POST /mcp SMTP\r\n\r\n") == 400);
+	CHECK(status("POST /mcp HTTP/1.1\r\nno colon\r\n\r\n") == 400);
+	CHECK(status("POST /mcp HTTP/1.1\r\nContent-Length: -1\r\n\r\n") == 400);
+	CHECK(status("POST /mcp HTTP/1.1\r\nContent-Length: 5x\r\n\r\n") == 400);
+	CHECK(status("POST /mcp HTTP/1.1\r\nHost: localhost\r\nHost: evil.example\r\n\r\n") == 400);
+	CHECK(status("POST /mcp HTTP/1.1\r\nContent-Length: 99999999\r\n\r\n") == 413);
+	CHECK(status("POST /mcp HTTP/1.1\r\nContent-Length: 99999999999999999999999\r\n\r\n") == 413);
+	CHECK(status("POST /mcp HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n") == 411);
+	CHECK(status(std::string(MCP_MAX_HEADER_SIZE + 1, 'x')) == 431);
+}
+
+TEST_CASE("McpCheckHttpRequest - only programs on this computer, no web pages")
+{
+	const std::string json = "application/json";
+	CHECK(CheckStatus({{"host", "127.0.0.1:3990"}, {"content-type", json}}) == 0);
+	CHECK(CheckStatus({{"host", "LOCALHOST"}, {"content-type", "Application/JSON; charset=utf-8"}}) == 0);
+	CHECK(CheckStatus({{"host", "[::1]:3990"}, {"content-type", json}}) == 0);
+	CHECK(CheckStatus({{"host", "localhost:3990"}, {"content-type", json}, {"origin", "http://localhost:6274"}}) == 0);
+
+	CHECK(CheckStatus({{"content-type", json}}) == 403);
+	CHECK(CheckStatus({{"host", "evil.example:3990"}, {"content-type", json}}) == 403);
+	CHECK(CheckStatus({{"host", "localhost.evil.example"}, {"content-type", json}}) == 403);
+	CHECK(CheckStatus({{"host", "localhost:80@evil.example"}, {"content-type", json}}) == 403);
+	CHECK(CheckStatus({{"host", "localhost:3990"}, {"content-type", json}, {"origin", "https://evil.example"}}) == 403);
+	CHECK(CheckStatus({{"host", "localhost:3990"}, {"content-type", json}, {"origin", "http://localhost.evil.example"}}) == 403);
+	CHECK(CheckStatus({{"host", "localhost:3990"}, {"content-type", json}, {"origin", "null"}}) == 403);
+
+	CHECK(CheckStatus({{"host", "localhost"}, {"content-type", "text/plain"}}) == 415);
+	CHECK(CheckStatus({{"host", "localhost"}}) == 415);
+	CHECK(CheckStatus({{"host", "localhost"}}, "GET") == 405);
+	CHECK(CheckStatus({{"host", "localhost"}}, "DELETE") == 405);
+	CHECK(CheckStatus({{"host", "localhost"}}, "OPTIONS") == 405);
+	CHECK(CheckStatus({{"host", "localhost"}, {"content-type", json}}, "POST", "/") == 404);
+}
+
+TEST_CASE("McpHandleRequest - versions with a handshake")
+{
+	auto initialize = [](std::string_view version) {
+		McpHttpResponse response = HandleMessage(Request(Message("initialize", {{"protocolVersion", version}})));
+		CHECK(response.status == 200);
+		McpJson json = McpJson::parse(response.body);
+		CHECK(json["id"] == 7);
+		CHECK(json["result"]["serverInfo"]["name"] == "openttd");
+		CHECK(json["result"]["capabilities"].contains("tools"));
+		CHECK_FALSE(json["result"].contains("resultType"));
+		return json["result"]["protocolVersion"].get<std::string>();
+	};
+	CHECK(initialize("2025-06-18") == "2025-06-18");
+	CHECK(initialize("2025-11-25") == "2025-11-25");
+	CHECK(initialize("1999-01-01") == "2025-11-25");
+
+	McpHttpResponse response = HandleMessage(Request({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}));
+	CHECK(response.status == 202);
+	CHECK(response.body.empty());
+
+	response = HandleMessage(Request(Message("tools/list"), {{"mcp-protocol-version", "2025-11-25"}}));
+	CHECK(McpJson::parse(response.body)["result"] == McpJson{{"tools", TOOLS}});
+	CHECK(HandleMessage(Request(Message("tools/list"), {{"mcp-protocol-version", "1999-01-01"}})).status == 400);
+
+	CHECK(McpJson::parse(HandleMessage(Request(Message("ping"))).body)["result"] == McpJson::object());
+	CHECK(McpJson::parse(HandleMessage(Request(Message("resources/list"))).body)["error"]["code"] == -32601);
+}
+
+TEST_CASE("McpHandleRequest - version without a handshake")
+{
+	const std::string version = "2026-07-28";
+	auto handle = [&](std::string_view method, McpJson params, std::map<std::string, std::string> headers) {
+		headers.try_emplace("mcp-protocol-version", version);
+		headers.try_emplace("mcp-method", method);
+		McpHttpResponse response = HandleMessage(Request(Message(method, std::move(params)), std::move(headers)));
+		return std::pair{response.status, McpJson::parse(response.body)};
+	};
+
+	auto [status, json] = handle("server/discover", StatelessParams(), {});
+	CHECK(status == 200);
+	CHECK(json["result"]["resultType"] == "complete");
+	CHECK(json["result"]["supportedVersions"][0] == version);
+	CHECK(json["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "openttd");
+
+	std::tie(status, json) = handle("tools/list", StatelessParams(), {});
+	CHECK(status == 200);
+	CHECK(json["result"]["tools"] == TOOLS);
+	CHECK(json["result"].contains("ttlMs"));
+	CHECK(json["result"].contains("cacheScope"));
+
+	std::tie(status, json) = handle("resources/list", StatelessParams(), {});
+	CHECK(status == 404);
+	CHECK(json["error"]["code"] == -32601);
+
+	std::tie(status, json) = handle("tools/list", StatelessParams("2030-01-01"), {{"mcp-protocol-version", "2030-01-01"}});
+	CHECK(status == 400);
+	CHECK(json["error"]["code"] == -32022);
+	CHECK(json["error"]["data"]["supported"][0] == version);
+
+	std::tie(status, json) = handle("tools/list", StatelessParams(), {{"mcp-protocol-version", "2025-11-25"}});
+	CHECK(status == 400);
+	CHECK(json["error"]["code"] == -32020);
+
+	std::tie(status, json) = handle("tools/list", StatelessParams(), {{"mcp-method", "tools/call"}});
+	CHECK(status == 400);
+	CHECK(json["error"]["code"] == -32020);
+
+	std::tie(status, json) = handle("tools/list", McpJson::object(), {});
+	CHECK(status == 400);
+	CHECK(json["error"]["code"] == -32602);
+}
+
+TEST_CASE("McpHandleRequest - calls of tools")
+{
+	McpAction action = McpHandleRequest(Request(Message("tools/call", {{"name", "get_tile"}, {"arguments", {{"x", 3}}}})), TOOLS, "test");
+	REQUIRE(action.call.has_value());
+	CHECK(action.call->name == "get_tile");
+	CHECK(action.call->arguments == nlohmann::json{{"x", 3}});
+	CHECK_FALSE(action.call->stateless);
+
+	McpJson json = McpJson::parse(McpToolResponse(*action.call, "text \xFF", true, "test").body);
+	CHECK(json["id"] == 7);
+	CHECK(json["result"]["isError"] == true);
+	CHECK(json["result"]["content"][0]["type"] == "text");
+	CHECK(json["result"]["content"][0]["text"] == "text \xEF\xBF\xBD");
+
+	McpJson params = StatelessParams();
+	params["name"] = "get_tile";
+	action = McpHandleRequest(Request(Message("tools/call", params), {{"mcp-protocol-version", "2026-07-28"}, {"mcp-method", "tools/call"}, {"mcp-name", "get_tile"}}), TOOLS, "test");
+	REQUIRE(action.call.has_value());
+	CHECK(action.call->stateless);
+	CHECK(action.call->arguments == nlohmann::json::object());
+	CHECK(McpJson::parse(McpToolResponse(*action.call, "", false, "test").body)["result"]["resultType"] == "complete");
+
+	CHECK(HandleMessage(Request(Message("tools/call", params), {{"mcp-protocol-version", "2026-07-28"}, {"mcp-method", "tools/call"}, {"mcp-name", "other"}})).status == 400);
+	CHECK(McpJson::parse(HandleMessage(Request(Message("tools/call"))).body)["error"]["code"] == -32602);
+}
+
+TEST_CASE("McpHandleRequest - invalid messages")
+{
+	auto code = [](std::string body) {
+		McpHttpRequest request = Request({});
+		request.body = std::move(body);
+		McpHttpResponse response = HandleMessage(request);
+		CHECK(response.status == 400);
+		return McpJson::parse(response.body)["error"]["code"].get<int>();
+	};
+	CHECK(code("") == -32700);
+	CHECK(code("{\"jsonrpc\":") == -32700);
+	CHECK(code("[]") == -32600);
+	CHECK(code("5") == -32600);
+	CHECK(code("{\"id\":1,\"method\":\"ping\"}") == -32600);
+	CHECK(code("{\"jsonrpc\":\"2.0\",\"id\":{},\"method\":\"ping\"}") == -32600);
+	CHECK(code("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":[]}") == -32602);
+}
+
+TEST_CASE("McpCleanText - control codes and icons are removed")
+{
+	CHECK(McpCleanText("Plain text") == "Plain text");
+	CHECK(McpCleanText("\xEE\x82\x88" "Red\xEE\x88\x80 train\n") == "Red train");
+	CHECK(McpCleanText("Za\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87 \xE2\x82\xAC \xEF\xBC\xA1") == "Za\xC5\xBC\xC3\xB3\xC5\x82\xC4\x87 \xE2\x82\xAC \xEF\xBC\xA1");
+	CHECK(McpCleanText("\xEE\x82\x88").empty());
+}
+
+TEST_CASE("McpGetToolList - the tools are well formed")
+{
+	std::set<std::string> names;
+	for (const McpJson &tool : McpGetToolList()) {
+		const std::string name = tool["name"];
+		CAPTURE(name);
+		CHECK(names.insert(name).second);
+		CHECK(McpHasTool(name));
+		CHECK_FALSE(tool["description"].get<std::string>().empty());
+		CHECK(tool["inputSchema"]["type"] == "object");
+		CHECK(tool["annotations"]["readOnlyHint"] == true);
+	}
+	CHECK(names.contains("get_game_info"));
+	CHECK_FALSE(McpHasTool("no_such_tool"));
+}

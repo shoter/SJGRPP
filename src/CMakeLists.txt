@@ -313,6 +313,17 @@ add_files(
     map.cpp
     map_func.h
     map_type.h
+    mcp_protocol.cpp
+    mcp_protocol.h
+    mcp_server.cpp
+    mcp_server.h
+    mcp_tools.cpp
+    mcp_tools.h
+    mcp_tools_graph.cpp
+    mcp_tools_internal.h
+    mcp_tools_place.cpp
+    mcp_tools_tile.cpp
+    mcp_tools_vehicle.cpp
     misc.cpp
     misc_cmd.cpp
     misc_cmd.h

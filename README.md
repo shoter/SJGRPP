@@ -338,6 +338,7 @@ The TT-Forums thread for this patchpack can be found [here](https://www.tt-forum
 
 #### Miscellaneous
 
+* [MCP server](docs/mcp_server.md), with which AI assistants such as Claude can read the running game. Off by default.
 * Pause on savegame load if ctrl key is pressed.
 * Ctrl-click up/down in NewGRF window to move to top or bottom.
 * Add setting for when to ask for confirmation before overwriting an existing savegame file, add unique ID to savegames.

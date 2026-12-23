@@ -1,0 +1,128 @@
+/*
+ * This file is part of OpenTTD.
+ * OpenTTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenTTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenTTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file mcp_tools_internal.h Shared parts of the implementation of the tools of the MCP server. */
+
+#ifndef MCP_TOOLS_INTERNAL_H
+#define MCP_TOOLS_INTERNAL_H
+
+#include "mcp_tools.h"
+#include "cargo_type.h"
+#include "company_type.h"
+#include "date_type.h"
+#include "map_type.h"
+#include "money_type.h"
+#include "strings_type.h"
+#include "tile_type.h"
+#include "town_type.h"
+#include "vehicle_type.h"
+
+#include <functional>
+#include <optional>
+#include <vector>
+
+/** Type of a parameter of a tool. */
+enum class McpParamType : uint8_t {
+	Integer,
+	Boolean,
+	String,
+};
+
+/** A parameter of a tool. */
+struct McpParam {
+	std::string_view name;                ///< Name.
+	McpParamType type;                    ///< Type.
+	std::string description;              ///< Description for the assistant.
+	bool required = false;                ///< Whether it has to be given.
+	std::vector<std::string_view> values{}; ///< Allowed values of a string, empty for any.
+	int64_t min = 0;                      ///< Smallest integer.
+	int64_t max = INT32_MAX;              ///< Largest integer.
+};
+
+/** The arguments of a call of a tool, already checked against the parameters of the tool. */
+class McpArgs {
+	const nlohmann::json &json;
+
+public:
+	McpArgs(const nlohmann::json &json) : json(json) {}
+
+	bool Has(const char *name) const { return this->json.contains(name); }
+	int64_t Int(const char *name, int64_t def) const { return this->json.value(name, def); }
+	bool Bool(const char *name, bool def) const { return this->json.value(name, def); }
+	std::string Str(const char *name, const std::string &def = {}) const { return this->json.value(name, def); }
+	std::optional<int64_t> OptInt(const char *name) const { return this->Has(name) ? std::optional<int64_t>{this->Int(name, 0)} : std::nullopt; }
+};
+
+/** A tool. */
+struct McpToolDef {
+	std::string_view name;                              ///< Name.
+	std::string_view title;                             ///< Name for people.
+	std::string description;                            ///< Description for the assistant.
+	std::vector<McpParam> params;                       ///< Parameters.
+	std::function<McpToolResult(const McpArgs &)> run;  ///< Implementation.
+	bool needs_game = true;                             ///< The tool can only be used while a game is running.
+};
+
+/* The tools, by file. */
+void McpAddGameTools(std::vector<McpToolDef> &tools);
+void McpAddVehicleTools(std::vector<McpToolDef> &tools);
+void McpAddPlaceTools(std::vector<McpToolDef> &tools);
+void McpAddGraphTools(std::vector<McpToolDef> &tools);
+void McpAddTileTools(std::vector<McpToolDef> &tools);
+
+/* Conversion of values of the game. */
+extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
+
+std::string McpText(StringID str);
+std::string McpDate(CalTime::Date date);
+int64_t McpMoney(Money money);
+McpJson McpOwner(Owner owner);
+McpJson McpCompanyName(CompanyID company);
+McpJson McpCompanies(CompanyMask companies);
+std::string McpCargoName(CargoType cargo);
+McpJson McpCargoNames(CargoTypes cargoes);
+CargoType McpFindCargo(const std::string &name);
+std::optional<CargoType> McpCargoArg(const McpArgs &args);
+std::optional<CompanyID> McpCompanyArg(const McpArgs &args);
+std::string_view McpVehicleTypeName(VehicleType type);
+std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args);
+uint McpSpeed(uint speed, VehicleType type);
+void McpSetTile(McpJson &json, TileIndex tile);
+bool McpNameMatches(const McpArgs &args, std::string_view name);
+
+/* Parameters which are used by several tools. */
+McpParam McpCompanyParam(std::string description);
+McpParam McpCargoParam(std::string description);
+McpParam McpNameParam();
+McpParam McpIdParam(std::string description);
+void McpAddPageParams(std::vector<McpParam> &params, int def, int max);
+
+/**
+ * Make the result of a tool which lists things.
+ * @param args The arguments, with the offset and the limit.
+ * @param key Name of the list in the result.
+ * @param items Everything that was found.
+ * @param def_limit Number of things in the result if the client does not ask for a number.
+ * @param to_json Function which describes one thing.
+ * @return The result.
+ */
+template <typename T, typename F>
+McpJson McpPage(const McpArgs &args, const char *key, const std::vector<T> &items, size_t def_limit, F to_json)
+{
+	const size_t offset = std::min<size_t>(args.Int("offset", 0), items.size());
+	const size_t count = std::min<size_t>(args.Int("limit", def_limit), items.size() - offset);
+
+	McpJson list = McpJson::array();
+	for (size_t i = offset; i < offset + count; i++) list.push_back(to_json(items[i]));
+
+	McpJson result = {{"total", items.size()}, {"offset", offset}, {"count", count}};
+	if (offset + count < items.size()) result["next_offset"] = offset + count;
+	result[key] = std::move(list);
+	return result;
+}
+
+#endif /* MCP_TOOLS_INTERNAL_H */
