@@ -1,1 +1,1 @@
-AI assistants can sum up your fleet, read news and check a station site before you build.
+AI assistants can look for profitable new routes and explain why a train is waiting.

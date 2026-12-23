@@ -81,6 +81,9 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddEconomyTools(list);
 		McpAddGroupTools(list);
 		McpAddInfoTools(list);
+		McpAddRouteTools(list);
+		McpAddTrainTools(list);
+		McpAddWorldTools(list);
 		return list;
 	}();
 	return tools;

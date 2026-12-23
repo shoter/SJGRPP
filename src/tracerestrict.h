@@ -1422,6 +1422,7 @@ CommandCost TraceRestrictProgramDuplicateItemAt(std::vector<TraceRestrictProgram
 bool TraceRestrictProgramDuplicateItemAtDryRun(const std::vector<TraceRestrictProgramItem> &items, uint32_t offset);
 
 void ShowTraceRestrictProgramWindow(TileIndex tile, Track track);
+std::vector<std::string> GetTraceRestrictProgramText(const TraceRestrictProgram &prog, Owner owner);
 
 int GetTraceRestrictTimeDateValue(TraceRestrictTimeDateValueField type);
 int GetTraceRestrictTimeDateValueFromStateTicks(TraceRestrictTimeDateValueField type, StateTicks state_ticks);

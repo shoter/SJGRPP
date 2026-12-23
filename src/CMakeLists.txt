@@ -316,6 +316,7 @@ add_files(
     map_type.h
     mcp_protocol.cpp
     mcp_protocol.h
+    mcp_route_estimate.h
     mcp_server.cpp
     mcp_server.h
     mcp_tools.cpp
@@ -326,8 +327,11 @@ add_files(
     mcp_tools_info.cpp
     mcp_tools_internal.h
     mcp_tools_place.cpp
+    mcp_tools_route.cpp
     mcp_tools_tile.cpp
+    mcp_tools_train.cpp
     mcp_tools_vehicle.cpp
+    mcp_tools_world.cpp
     misc.cpp
     misc_cmd.cpp
     misc_cmd.h

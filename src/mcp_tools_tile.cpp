@@ -112,6 +112,7 @@ static void AddTypeDetails(McpJson &json, TileIndex tile)
 			} else {
 				json["tracks"] = track_names(GetTrackBits(tile));
 				json["signals"] = HasSignals(tile);
+				if (HasSignals(tile)) json["signal_details"] = McpSignals(tile);
 			}
 			break;
 
