@@ -37,6 +37,12 @@ Two copies of the game on one computer need different ports.
 | `list_links` | All connections between stations with usage, capacity and travel time. |
 | `check_station_site` | What a station at a place would get and accept, before it is built. |
 | `list_news` | News since the game was started or loaded. |
+| `find_routes` | New routes for the whole map, ranked by an estimate of the yearly profit, with the vehicle to buy. |
+| `explain_train` | Why a train waits: signals, routing restrictions, slots and the trains in the way. |
+| `list_slots`, `list_counters` | Slots and counters of routing restrictions. |
+| `list_departures` | Next departures and arrivals of a station. |
+| `get_settings` | Settings of the game and of the own company; never those of the computer or the network. |
+| `get_script_info` | Goals, story book and league tables of a game script. |
 | `get_graph` | The data of the graph windows: operating profit, income, delivered cargo, performance, company value, growth, cargo payment rates, cargo of industries, towns and stations, inflation. |
 | `calculate_cargo_payment` | Income of a delivery from amount, distance and speed, like the calculator of the Cargo Payment Rates window; compares all cargoes. |
 | `list_used_vehicles` | The used vehicles for sale: age, price, discount, reliability, former owners. |

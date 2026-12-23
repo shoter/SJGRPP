@@ -13,6 +13,7 @@
 
 #include "../mcp_protocol.h"
 #include "../mcp_tools.h"
+#include "../mcp_route_estimate.h"
 #include "../mcp_tools_internal.h"
 #include "../news_type.h"
 
@@ -320,4 +321,63 @@ TEST_CASE("McpGetToolList - every type of news has a name")
 		return;
 	}
 	FAIL("There is no tool list_news");
+}
+
+TEST_CASE("McpEstimateRoute")
+{
+	McpRouteInput in;
+	in.cargo_per_year = {1000, 0};
+	in.capacity = 20;
+	in.max_vehicles = 10;
+	in.round_trip_ticks = 100;
+	in.year_ticks = 1000;
+	in.income_per_load = 500;
+	in.running_cost_per_year = 300;
+
+	SECTION("as many vehicles as can be filled") {
+		/* Each transports 10 * 20 in a year. */
+		const McpRouteEstimate out = McpEstimateRoute(in);
+		CHECK(out.vehicles == 5);
+		CHECK(out.round_trips_per_year == 10);
+		CHECK(out.transported_per_year == 1000);
+		CHECK(out.income_per_year == 25000);
+		CHECK(out.running_costs_per_year == 1500);
+		CHECK(out.Profit() == 23500);
+	}
+
+	SECTION("not more vehicles than allowed") {
+		in.max_vehicles = 2;
+		const McpRouteEstimate out = McpEstimateRoute(in);
+		CHECK(out.vehicles == 2);
+		CHECK(out.transported_per_year == 400);
+		CHECK(out.Profit() == 10000 - 600);
+	}
+
+	SECTION("one vehicle which is not full can lose money") {
+		in.cargo_per_year = {10, 0};
+		const McpRouteEstimate out = McpEstimateRoute(in);
+		CHECK(out.vehicles == 1);
+		CHECK(out.transported_per_year == 10);
+		CHECK(out.Profit() == 250 - 300);
+	}
+
+	SECTION("cargo in both directions") {
+		in.cargo_per_year = {1000, 600};
+		const McpRouteEstimate out = McpEstimateRoute(in);
+		CHECK(out.vehicles == 5);
+		CHECK(out.transported_per_year == 1600);
+		CHECK(out.income_per_year == 40000);
+	}
+
+	SECTION("large numbers") {
+		in.cargo_per_year = {UINT32_MAX * 12ULL, 0};
+		in.income_per_load = INT32_MAX;
+		CHECK(McpEstimateRoute(in).income_per_year == 100LL * INT32_MAX);
+	}
+
+	SECTION("impossible routes") {
+		in.capacity = 0;
+		CHECK(McpEstimateRoute(in).vehicles == 0);
+		CHECK(McpEstimateRoute(in).Profit() == 0);
+	}
 }

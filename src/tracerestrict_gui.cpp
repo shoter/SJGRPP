@@ -2281,6 +2281,37 @@ static void DrawInstructionString(const TraceRestrictProgram *prog, TraceRestric
 }
 
 
+/**
+ * Get the instructions of a program as the window shows them, each on a line and indented with spaces.
+ * @param prog The program.
+ * @param owner Owner of the signal.
+ * @return The lines.
+ */
+std::vector<std::string> GetTraceRestrictProgramText(const TraceRestrictProgram &prog, Owner owner)
+{
+	std::vector<std::string> lines;
+	const int count = static_cast<int>(prog.GetInstructionCount());
+	size_t indent = 0;
+	for (int i = 0; i < count; i++) {
+		const TraceRestrictInstructionRecord record = prog.GetInstructionRecordAt(i);
+		size_t this_indent = indent;
+		if (record.instruction.IsConditional()) {
+			if (record.instruction.GetCondFlags() & (TRCF_ELSE | TRCF_OR)) {
+				if (this_indent > 0) this_indent--;
+			} else if (record.instruction.GetType() == TRIT_COND_ENDIF) {
+				if (indent > 0) indent--;
+				this_indent = indent;
+			} else {
+				indent++;
+			}
+		}
+		format_buffer text;
+		FillInstructionString(text, &prog, record, i + 1, owner, {});
+		lines.push_back(std::string(this_indent * 2, ' ') + StrMakeValid(static_cast<std::string_view>(text)));
+	}
+	return lines;
+}
+
 EncodedString TraceRestrictPrepareSlotCounterSelectTooltip(StringID base_str, VehicleType vtype)
 {
 	if (IsInfrastructureSharingEnabled(vtype)) {

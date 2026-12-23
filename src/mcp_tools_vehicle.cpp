@@ -50,7 +50,7 @@ static std::string EngineName(EngineID engine)
 }
 
 /** Get what a vehicle is doing, in the order in which the vehicle window decides it. */
-static std::string_view VehicleStatus(const Vehicle *v)
+std::string_view McpVehicleStatus(const Vehicle *v)
 {
 	if (v->vehstatus.Test(VehState::Crashed)) return "crashed";
 	if (IsRoadVehicleAboardFerry(v)) return "aboard a ferry";
@@ -165,7 +165,7 @@ static McpJson VehicleBrief(const Vehicle *v)
 		{"model", EngineName(v->engine_type)},
 	};
 	if (McpJson group = GroupToJson(v); !group.is_null()) json["group"] = std::move(group);
-	json["status"] = VehicleStatus(v);
+	json["status"] = McpVehicleStatus(v);
 	if (McpJson destination = VehicleDestination(v); !destination.is_null()) json["destination"] = std::move(destination);
 	if (!v->IsOverseas()) McpSetTile(json, v->tile);
 	json["speed"] = McpSpeed(v->GetDisplaySpeed(), v->type);
@@ -237,7 +237,7 @@ static std::vector<const Vehicle *> FindVehicles(const McpArgs &args, const McpN
 			while (u != nullptr && (u->cargo_cap == 0 || u->cargo_type != *cargo)) u = u->Next();
 			if (u == nullptr) continue;
 		}
-		if (!status.empty() && VehicleStatus(v).find(status) == std::string_view::npos) continue;
+		if (!status.empty() && McpVehicleStatus(v).find(status) == std::string_view::npos) continue;
 		if (!near.Contains(VehiclePosition(v))) continue;
 		if (args.Has("max_years_left") && YearsLeft(v) > args.Int("max_years_left", 0)) continue;
 		if (args.Has("name") && !McpNameMatches(args, VehicleName(v))) continue;
@@ -329,7 +329,7 @@ static McpToolResult SummarizeVehicles(const McpArgs &args)
 			return {{"cargo", IsValidCargoType(cargo) ? McpJson(McpCargoName(cargo)) : McpJson(nullptr)}};
 		}
 		if (by == "model") return {{"engine_id", v->engine_type.base()}, {"model", McpEngineName(v->engine_type)}, {"type", McpVehicleTypeName(v->type)}};
-		if (by == "status") return {{"status", VehicleStatus(v)}};
+		if (by == "status") return {{"status", McpVehicleStatus(v)}};
 		if (by == "group") return {{"group", GroupToJson(v)}, {"company", McpOwner(v->owner)}, {"type", McpVehicleTypeName(v->type)}};
 		return {{"type", McpVehicleTypeName(v->type)}};
 	};
