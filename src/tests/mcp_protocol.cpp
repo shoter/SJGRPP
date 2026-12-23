@@ -14,6 +14,7 @@
 #include "../mcp_protocol.h"
 #include "../mcp_tools.h"
 #include "../mcp_tools_internal.h"
+#include "../news_type.h"
 
 #include <map>
 #include <set>
@@ -307,4 +308,16 @@ TEST_CASE("McpPage - parts of a list")
 	McpJson beyond = page({{"offset", 9}});
 	CHECK(beyond["count"] == 0);
 	CHECK_FALSE(beyond.contains("next_offset"));
+}
+
+TEST_CASE("McpGetToolList - every type of news has a name")
+{
+	for (const McpJson &tool : McpGetToolList()) {
+		if (tool["name"] != "list_news") continue;
+		std::set<std::string> names;
+		for (const McpJson &name : tool["inputSchema"]["properties"]["type"]["enum"]) names.insert(name.get<std::string>());
+		CHECK(names.size() == to_underlying(NewsType::End));
+		return;
+	}
+	FAIL("There is no tool list_news");
 }

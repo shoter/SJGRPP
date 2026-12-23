@@ -53,7 +53,7 @@ static bool CanHideUnsectoredChainIndustries()
 }
 
 /** What the nearby chain needs to know of an industry. */
-static IndustryChainSource MakeIndustryChainSource(const Industry *i)
+IndustryChainSource MakeIndustryChainSource(const Industry *i)
 {
 	IndustryChainSource source;
 	source.index = i->index;
