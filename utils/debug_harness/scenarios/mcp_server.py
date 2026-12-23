@@ -53,6 +53,9 @@ def check_server(ctx, b, port: int) -> McpClient:
     ctx.check(not port_open(second), "turning the setting off stops the server")
 
     with socket.socket() as other:
+        if sys.platform != "win32":
+            # The server used this port a moment ago; without this Linux does not give it to another socket yet.
+            other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         other.bind(("127.0.0.1", port))
         other.listen()
         setting(b, "gui.mcp_server_port", port)
