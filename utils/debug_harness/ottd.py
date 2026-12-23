@@ -43,10 +43,18 @@ class BridgeError(Exception):
     """Error reported by the game for a bridge command."""
 
 
+_used_ports: set[int] = set()
+
+
 def free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """A port nothing listens on. Never the same twice: the system may offer a port again before the game uses it."""
+    while True:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        if port not in _used_ports:
+            _used_ports.add(port)
+            return port
 
 
 def quote_arg(arg: Any) -> str:
