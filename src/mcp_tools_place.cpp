@@ -187,7 +187,16 @@ static McpToolResult ListIndustries(const McpArgs &args)
 		if (produces.has_value() && !i->IsCargoProduced(*produces)) continue;
 		if (accepts.has_value() && !i->IsCargoAccepted(*accepts)) continue;
 		if (args.Has("sector_id") && GetTileSector(i->location.tile).base() != args.Int("sector_id", 0)) continue;
-		if (args.Bool("not_served", false) && !std::ranges::all_of(i->Produced(), [](const auto &p) { return p.history[LAST_MONTH].transported == 0; })) continue;
+		if (args.Bool("not_served", false)) {
+			bool produces_cargo = false;
+			bool transported = false;
+			for (const auto &p : i->Produced()) {
+				if (!IsValidCargoType(p.cargo)) continue;
+				produces_cargo = true;
+				if (p.history[LAST_MONTH].transported != 0) transported = true;
+			}
+			if (!produces_cargo || transported) continue;
+		}
 		if (!McpNameMatches(args, McpCleanText(i->GetCachedName()))) continue;
 		industries.push_back(i);
 	}
@@ -399,7 +408,7 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 		McpNameParam(),
 		{"produces", McpParamType::String, "Only industries which produce this cargo (name or label, see list_cargoes)"},
 		{"accepts", McpParamType::String, "Only industries which accept this cargo (name or label, see list_cargoes)"},
-		{"not_served", McpParamType::Boolean, "Only industries from which nothing was transported last month"},
+		{"not_served", McpParamType::Boolean, "Only industries which produce cargo, but from which nothing was transported last month"},
 		sector,
 	};
 	McpAddPageParams(industry_params, 50, 200);

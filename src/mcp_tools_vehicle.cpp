@@ -55,7 +55,7 @@ static std::string_view VehicleStatus(const Vehicle *v)
 	if (v->IsStoppedInDepot()) return "stopped in depot";
 	if (v->vehstatus.Test(VehState::Stopped)) return v->cur_speed == 0 ? "stopped" : "stopping";
 	if (v->IsInDepot() && v->IsWaitingForUnbunching()) return "waiting in depot to unbunch";
-	if (v->type == VehicleType::Train && Train::From(v)->flags.Test(VehicleRailFlag::Stuck) && !v->current_order.IsType(OT_LOADING)) return "waiting for a free path";
+	if (v->type == VehicleType::Train && Train::From(v)->flags.Test(VehicleRailFlag::Stuck) && !v->current_order.IsType(OT_LOADING)) return Train::From(v)->flags.Test(VehicleRailFlag::WaitingRestriction) ? "waiting for a routing restriction" : "waiting for a free path";
 	if (v->type == VehicleType::Aircraft && Aircraft::From(v)->flags.Test(VehicleAirFlag::DestinationTooFar) && !v->current_order.IsType(OT_LOADING)) return "destination too far away";
 
 	switch (v->current_order.GetType()) {
@@ -310,7 +310,7 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 		McpCargoParam("Only vehicles which can carry this cargo now"),
 		{"station_id", McpParamType::Integer, "Only vehicles with this station or waypoint in their orders", false, {}, 0, UINT16_MAX},
 		{"group_id", McpParamType::Integer, "Only vehicles in this group or its subgroups", false, {}, 0, UINT16_MAX},
-		{"status", McpParamType::String, "Only vehicles whose status contains this text, for example 'stopped', 'broken down', 'crashed', 'loading', 'cannot find', 'no orders', 'free path'"},
+		{"status", McpParamType::String, "Only vehicles whose status contains this text, for example 'stopped', 'broken down', 'crashed', 'loading', 'cannot find', 'no orders', 'free path', 'routing restriction'"},
 		McpNameParam(),
 		{"sort_by", McpParamType::String, "Order of the results, by id by default", false, SORTS},
 		{"descending", McpParamType::Boolean, "Largest value first"},

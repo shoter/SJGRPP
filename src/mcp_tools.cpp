@@ -567,6 +567,7 @@ static McpToolResult GetCompany(const McpArgs &args)
 
 static McpToolResult ListCargoes(const McpArgs &)
 {
+	const bool seconds = EconTime::UsingWallclockUnits();
 	McpJson list = McpJson::array();
 	for (const CargoSpec *cs : _sorted_cargo_specs) {
 		list.push_back({
@@ -577,9 +578,9 @@ static McpToolResult ListCargoes(const McpArgs &)
 			{"weight_of_16_units_t", cs->weight},
 			{"payment_for_100_units_over_100_tiles", {
 				{"immediately", McpMoney(GetTransportedGoodsIncome(100, 100, 0, cs->Index()))},
-				{"after_20_days", McpMoney(GetTransportedGoodsIncome(100, 100, 8, cs->Index()))},
-				{"after_50_days", McpMoney(GetTransportedGoodsIncome(100, 100, 20, cs->Index()))},
-				{"after_100_days", McpMoney(GetTransportedGoodsIncome(100, 100, 40, cs->Index()))},
+				{seconds ? "after_40_seconds" : "after_20_days", McpMoney(GetTransportedGoodsIncome(100, 100, 8, cs->Index()))},
+				{seconds ? "after_100_seconds" : "after_50_days", McpMoney(GetTransportedGoodsIncome(100, 100, 20, cs->Index()))},
+				{seconds ? "after_200_seconds" : "after_100_days", McpMoney(GetTransportedGoodsIncome(100, 100, 40, cs->Index()))},
 			}},
 		});
 	}

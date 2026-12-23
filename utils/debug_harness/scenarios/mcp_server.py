@@ -177,6 +177,10 @@ def check_places(ctx, b, client: McpClient, rail, road) -> None:
     coal = client.all_pages("list_industries", "industries", produces="Coal")
     ctx.check_eq([i["id"] for i in coal], [i["id"] for i in industries if "Coal" in i["produces"]], "industries by cargo")
 
+    unserved = client.all_pages("list_industries", "industries", not_served=True)
+    ctx.check_eq([i["id"] for i in unserved], [i["id"] for i in industries if i["produces"] and not any(p["transported_last_month"] for p in i["produces"].values())],
+                 "industries which are not served are those with cargo to transport")
+
     stations = client.all_pages("list_stations", "stations")
     ctx.check_eq(sorted(s["id"] for s in stations if s["company"] == 0), sorted(rail.stations + road.stations), "all stations are listed")
     stop = client.tool("get_station", id=road.stations[0])
@@ -207,6 +211,8 @@ def check_graphs(ctx, b, client: McpClient, towns: list[int], industry: int, sta
     coal = next(s["values"] for s in rates["series"] if s["cargo"] == "Coal")
     ctx.check(len(coal) == 21 and coal[0] > 0 and coal == sorted(coal, reverse=True), f"coal pays less for slow transport ({coal[0]} to {coal[-1]})")
     far = client.tool("get_graph", graph="cargo_payment_rates", cargo="Coal", distance=200)["series"]
+    huge = client.tool("get_graph", graph="cargo_payment_rates", cargo="Coal", amount=10000, distance=8000)["series"][0]["values"]
+    ctx.check(abs(huge[0] / (far[0]["values"][0] * 1000 * 40) - 1) < 0.01, f"the payment of a huge delivery is not cut off ({huge[0]})")
     ctx.check(len(far) == 1 and far[0]["values"][0] > 5 * coal[0], "and more for a longer distance")
 
     for scale, last in (("month", "1990-07"), ("quarter", "1990-Q2"), ("year", "1989")):

@@ -44,7 +44,7 @@ McpJson StatelessParams(std::string_view version = "2026-07-28")
 	return {{"_meta", {{"io.modelcontextprotocol/protocolVersion", version}, {"io.modelcontextprotocol/clientCapabilities", McpJson::object()}}}};
 }
 
-McpHttpResponse Handle(const McpHttpRequest &request)
+McpHttpResponse HandleMessage(const McpHttpRequest &request)
 {
 	McpAction action = McpHandleRequest(request, TOOLS, "test");
 	REQUIRE_FALSE(action.call.has_value());
@@ -133,7 +133,7 @@ TEST_CASE("McpCheckHttpRequest - only programs on this computer, no web pages")
 TEST_CASE("McpHandleRequest - versions with a handshake")
 {
 	auto initialize = [](std::string_view version) {
-		McpHttpResponse response = Handle(Request(Message("initialize", {{"protocolVersion", version}})));
+		McpHttpResponse response = HandleMessage(Request(Message("initialize", {{"protocolVersion", version}})));
 		CHECK(response.status == 200);
 		McpJson json = McpJson::parse(response.body);
 		CHECK(json["id"] == 7);
@@ -146,16 +146,16 @@ TEST_CASE("McpHandleRequest - versions with a handshake")
 	CHECK(initialize("2025-11-25") == "2025-11-25");
 	CHECK(initialize("1999-01-01") == "2025-11-25");
 
-	McpHttpResponse response = Handle(Request({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}));
+	McpHttpResponse response = HandleMessage(Request({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}));
 	CHECK(response.status == 202);
 	CHECK(response.body.empty());
 
-	response = Handle(Request(Message("tools/list"), {{"mcp-protocol-version", "2025-11-25"}}));
+	response = HandleMessage(Request(Message("tools/list"), {{"mcp-protocol-version", "2025-11-25"}}));
 	CHECK(McpJson::parse(response.body)["result"] == McpJson{{"tools", TOOLS}});
-	CHECK(Handle(Request(Message("tools/list"), {{"mcp-protocol-version", "1999-01-01"}})).status == 400);
+	CHECK(HandleMessage(Request(Message("tools/list"), {{"mcp-protocol-version", "1999-01-01"}})).status == 400);
 
-	CHECK(McpJson::parse(Handle(Request(Message("ping"))).body)["result"] == McpJson::object());
-	CHECK(McpJson::parse(Handle(Request(Message("resources/list"))).body)["error"]["code"] == -32601);
+	CHECK(McpJson::parse(HandleMessage(Request(Message("ping"))).body)["result"] == McpJson::object());
+	CHECK(McpJson::parse(HandleMessage(Request(Message("resources/list"))).body)["error"]["code"] == -32601);
 }
 
 TEST_CASE("McpHandleRequest - version without a handshake")
@@ -164,7 +164,7 @@ TEST_CASE("McpHandleRequest - version without a handshake")
 	auto handle = [&](std::string_view method, McpJson params, std::map<std::string, std::string> headers) {
 		headers.try_emplace("mcp-protocol-version", version);
 		headers.try_emplace("mcp-method", method);
-		McpHttpResponse response = Handle(Request(Message(method, std::move(params)), std::move(headers)));
+		McpHttpResponse response = HandleMessage(Request(Message(method, std::move(params)), std::move(headers)));
 		return std::pair{response.status, McpJson::parse(response.body)};
 	};
 
@@ -224,8 +224,8 @@ TEST_CASE("McpHandleRequest - calls of tools")
 	CHECK(action.call->arguments == nlohmann::json::object());
 	CHECK(McpJson::parse(McpToolResponse(*action.call, "", false, "test").body)["result"]["resultType"] == "complete");
 
-	CHECK(Handle(Request(Message("tools/call", params), {{"mcp-protocol-version", "2026-07-28"}, {"mcp-method", "tools/call"}, {"mcp-name", "other"}})).status == 400);
-	CHECK(McpJson::parse(Handle(Request(Message("tools/call"))).body)["error"]["code"] == -32602);
+	CHECK(HandleMessage(Request(Message("tools/call", params), {{"mcp-protocol-version", "2026-07-28"}, {"mcp-method", "tools/call"}, {"mcp-name", "other"}})).status == 400);
+	CHECK(McpJson::parse(HandleMessage(Request(Message("tools/call"))).body)["error"]["code"] == -32602);
 }
 
 TEST_CASE("McpHandleRequest - invalid messages")
@@ -233,7 +233,7 @@ TEST_CASE("McpHandleRequest - invalid messages")
 	auto code = [](std::string body) {
 		McpHttpRequest request = Request({});
 		request.body = std::move(body);
-		McpHttpResponse response = Handle(request);
+		McpHttpResponse response = HandleMessage(request);
 		CHECK(response.status == 400);
 		return McpJson::parse(response.body)["error"]["code"].get<int>();
 	};

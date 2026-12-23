@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "mcp_tools_internal.h"
+#include "cargo_payment_calc.h"
 #include "cargotype.h"
 #include "company_base.h"
 #include "company_growth.h"
@@ -229,7 +230,7 @@ static McpJson StationGraph(const McpArgs &args)
 		series.push_back({{"cargo", McpText(cs->name)}, {"values", std::move(values)}});
 	}
 	return {{"graph", "station_cargo"}, {"station", McpCleanText(st->GetCachedName())}, {"unit", "waiting units of cargo"},
-			{"periods", fmt::format("the last {} days, oldest first", MAX_STATION_CARGO_HISTORY_DAYS)}, {"series", std::move(series)}};
+			{"periods", fmt::format("{} values, one every second day, oldest first", MAX_STATION_CARGO_HISTORY_DAYS)}, {"series", std::move(series)}};
 }
 
 static McpJson PaymentGraph(const McpArgs &args)
@@ -247,7 +248,10 @@ static McpJson PaymentGraph(const McpArgs &args)
 	for (const CargoSpec *cs : _sorted_standard_cargo_specs) {
 		if (cargo.has_value() && cs->Index() != *cargo) continue;
 		McpJson values = McpJson::array();
-		for (uint i = 0; i <= POINTS; i++) values.push_back(McpMoney(GetTransportedGoodsIncome(amount, distance, i * PERIODS_PER_POINT, cs->Index())));
+		for (uint i = 0; i <= POINTS; i++) {
+			/* Large deliveries are paid in parts, their income does not fit into the calculation. */
+			values.push_back(McpMoney(GetCargoCalcIncome(amount, distance, [&](uint part) { return GetTransportedGoodsIncome(part, distance, i * PERIODS_PER_POINT, cs->Index()); })));
+		}
 		series.push_back({{"cargo", McpText(cs->name)}, {"values", std::move(values)}});
 	}
 	return {{"graph", "cargo_payment_rates"}, {"unit", "money"}, {"amount", amount}, {"distance_tiles", distance},
@@ -301,7 +305,7 @@ void McpAddGraphTools(std::vector<McpToolDef> &tools)
 	tools.push_back({"get_graph", "Graphs",
 			"Get the data of a graph of the game. Values are listed oldest first, null where there is no data. "
 			"Companies, by quarter: operating_profit, income, delivered_cargo, performance_history, company_value, operating_profit_growth, income_growth. "
-			"By month, quarter or year, for the thing in 'id': industry_cargo, town_cargo. By day: station_cargo (waiting cargo of the station in 'id'). "
+			"By month, quarter or year, for the thing in 'id': industry_cargo, town_cargo. Every second day: station_cargo (waiting cargo of the station in 'id'). "
 			"cargo_payment_rates: the payment by time in transit. inflation: the inflation by year.",
 			{
 				{"graph", McpParamType::String, "The graph", true, GRAPHS},
