@@ -40,7 +40,7 @@ static constexpr const char *SERVER_INSTRUCTIONS =
 		"Access to the OpenTTD (transport tycoon) game which is running on this computer. "
 		"Start with get_game_info: it tells the date, the currency and units used in all results, the size of the map and the company of the player. "
 		"Then use the list_* tools to find ids and the get_* tools for details. "
-		"The tools which build, buy or change the loan spend the money of the company of the player and cannot be undone; they only work if the player allows them in the settings. estimate_cost tells what they would cost, without doing anything. "
+		"The tools which build, remove, buy, sell, operate vehicles or change the loan act for the company of the player and cannot be undone; they only work if the player allows them in the settings. estimate_cost tells what they would cost, without doing anything, and draw_plan shows the player on the map what you propose. "
 		"Coordinates are tiles; x grows to the south-west and y to the south-east, tile (0, 0) is the northern corner of the map. "
 		"The game goes on between calls, so numbers of different calls can differ slightly.";
 

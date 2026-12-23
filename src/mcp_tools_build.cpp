@@ -8,6 +8,7 @@
 /** @file mcp_tools_build.cpp Tools of the MCP server which change the game: buying vehicles, building, land and the loan. */
 
 #include "stdafx.h"
+#include "mcp_tools_build.h"
 #include "mcp_tools_internal.h"
 #include "airport.h"
 #include "company_base.h"
@@ -52,22 +53,20 @@
 
 static const std::vector<std::string_view> DIRECTIONS{"north-east", "south-east", "south-west", "north-west"}; ///< In the order of #DiagDirection.
 static const std::vector<std::string_view> AXES{"x", "y"};                                                     ///< In the order of #Axis.
-static const std::vector<std::string_view> TRACKS{"x", "y", "upper", "lower", "left", "right"};                ///< In the order of #Track.
+const std::vector<std::string_view> MCP_TRACKS{"x", "y", "upper", "lower", "left", "right"};                   ///< In the order of #Track.
 
 static constexpr int64_t MAX_ACTION_TILES = 128 * 128; ///< Largest area for one call.
 static constexpr int64_t MAX_VEHICLES = 100;           ///< Largest number of vehicles for one call.
 
-static constexpr std::string_view DIRECTION_HELP = "north-east is towards smaller x, south-west towards larger x, north-west towards smaller y, south-east towards larger y";
-
 /* ---- Arguments ---- */
 
 /** Get the number of a value in the list of allowed values. */
-static size_t IndexOf(const std::vector<std::string_view> &values, const std::string &value)
+size_t McpIndexOf(const std::vector<std::string_view> &values, const std::string &value)
 {
 	return std::ranges::find(values, value) - values.begin();
 }
 
-static TileIndex TileArg(const McpArgs &args, const char *name_x, const char *name_y)
+TileIndex McpTileArg(const McpArgs &args, const char *name_x, const char *name_y)
 {
 	const int64_t x = args.Int(name_x, 0);
 	const int64_t y = args.Int(name_y, 0);
@@ -77,20 +76,20 @@ static TileIndex TileArg(const McpArgs &args, const char *name_x, const char *na
 	return tile;
 }
 
-static TileIndex TileArg(const McpArgs &args)
+TileIndex McpTileArg(const McpArgs &args)
 {
-	return TileArg(args, "x", "y");
+	return McpTileArg(args, "x", "y");
 }
 
 /** Get the other end of a line or the other corner of an area: the first tile when it is not given. */
-static TileIndex EndTileArg(const McpArgs &args)
+TileIndex McpEndTileArg(const McpArgs &args)
 {
 	if (args.Has("to_x") != args.Has("to_y")) throw McpToolError{"Give both 'to_x' and 'to_y', or none of them for a single tile"};
-	return args.Has("to_x") ? TileArg(args, "to_x", "to_y") : TileArg(args);
+	return args.Has("to_x") ? McpTileArg(args, "to_x", "to_y") : McpTileArg(args);
 }
 
 /** Check that an area is not too large. */
-static TileArea AreaArg(TileIndex start, TileIndex end)
+TileArea McpActionAreaArg(TileIndex start, TileIndex end)
 {
 	const TileArea area(start, end);
 	if (static_cast<int64_t>(area.w) * area.h > MAX_ACTION_TILES) throw McpToolError{fmt::format("The area has {} tiles, at most {} are possible in one call", static_cast<int64_t>(area.w) * area.h, MAX_ACTION_TILES)};
@@ -99,7 +98,7 @@ static TileArea AreaArg(TileIndex start, TileIndex end)
 
 static DiagDirection DirectionArg(const McpArgs &args)
 {
-	return static_cast<DiagDirection>(IndexOf(DIRECTIONS, args.Str("direction")));
+	return static_cast<DiagDirection>(McpIndexOf(DIRECTIONS, args.Str("direction")));
 }
 
 /**
@@ -129,7 +128,7 @@ static T FindTrackType(const McpArgs &args, const char *key, const std::vector<T
 	return *best;
 }
 
-static RailType RailTypeArg(const McpArgs &args)
+RailType McpRailTypeArg(const McpArgs &args)
 {
 	const Company *c = Company::Get(_local_company);
 	return FindTrackType(args, "rail_type", _sorted_railtypes, [](RailType rt) { return HasRailTypeAvail(_local_company, rt); },
@@ -137,7 +136,7 @@ static RailType RailTypeArg(const McpArgs &args)
 }
 
 /** Get the road or tram type. Tram types have to be asked for by name. */
-static RoadType RoadTypeArg(const McpArgs &args)
+RoadType McpRoadTypeArg(const McpArgs &args)
 {
 	const Company *c = Company::Get(_local_company);
 	const bool named = args.Has("road_type");
@@ -145,33 +144,27 @@ static RoadType RoadTypeArg(const McpArgs &args)
 			[](RoadType rt) { return GetRoadTypeInfo(rt); }, [c](RoadType rt) { return c->infrastructure.road[rt]; });
 }
 
-/** Whether a new station part joins an existing station, as in the commands. */
-struct JoinArg {
-	StationID station = StationID::Invalid(); ///< Station to join.
-	bool adjacent = false;                    ///< Whether other stations next to it are ignored.
-
-	JoinArg(const McpArgs &args)
-	{
-		if (args.Has("join_station_id")) {
-			if (args.Bool("separate_station", false)) throw McpToolError{"Give either 'join_station_id' or 'separate_station'"};
-			this->station = StationID(static_cast<uint16_t>(args.Int("join_station_id", 0)));
-			const Station *st = Station::GetIfValid(this->station);
-			if (st == nullptr || st->owner != _local_company) throw McpToolError{fmt::format("The company has no station with id {}, use list_stations", args.Int("join_station_id", 0))};
-			this->adjacent = true;
-		} else if (args.Bool("separate_station", false)) {
-			this->station = NEW_STATION;
-			this->adjacent = true;
-		}
+McpJoinArg::McpJoinArg(const McpArgs &args)
+{
+	if (args.Has("join_station_id")) {
+		if (args.Bool("separate_station", false)) throw McpToolError{"Give either 'join_station_id' or 'separate_station'"};
+		this->station = StationID(static_cast<uint16_t>(args.Int("join_station_id", 0)));
+		const Station *st = Station::GetIfValid(this->station);
+		if (st == nullptr || st->owner != _local_company) throw McpToolError{fmt::format("The company has no station with id {}, use list_stations", args.Int("join_station_id", 0))};
+		this->adjacent = true;
+	} else if (args.Bool("separate_station", false)) {
+		this->station = NEW_STATION;
+		this->adjacent = true;
 	}
-};
+}
 
 /** Get the depot in which a vehicle is bought. */
-static TileIndex DepotArg(const McpArgs &args, const Engine *e)
+TileIndex McpDepotArg(const McpArgs &args, VehicleType vehicle_type, const std::string &name)
 {
-	const TileIndex tile = TileArg(args, "depot_x", "depot_y");
+	const TileIndex tile = McpTileArg(args, "depot_x", "depot_y");
 	if (!IsDepotTile(tile)) throw McpToolError{fmt::format("There is no depot or hangar at ({}, {}); build_depot builds one, and build_airport tells where the hangars of an airport are", TileX(tile), TileY(tile))};
-	if (const VehicleType type = GetDepotVehicleType(tile); type != e->type) {
-		throw McpToolError{fmt::format("The depot at ({}, {}) is for vehicles of the type '{}', but '{}' is of the type '{}'", TileX(tile), TileY(tile), McpVehicleTypeName(type), McpEngineName(e->index), McpVehicleTypeName(e->type))};
+	if (const VehicleType type = GetDepotVehicleType(tile); type != vehicle_type) {
+		throw McpToolError{fmt::format("The depot at ({}, {}) is for vehicles of the type '{}', but '{}' is of the type '{}'", TileX(tile), TileY(tile), McpVehicleTypeName(type), name, McpVehicleTypeName(vehicle_type))};
 	}
 	return tile;
 }
@@ -188,7 +181,7 @@ static CargoType RefitArg(const McpArgs &args, const Engine *e)
 /* ---- Results ---- */
 
 /** Describe the station which is now in an area. */
-static void DescribeStation(McpJson &json, const TileArea &area)
+void McpDescribeStation(McpJson &json, const TileArea &area)
 {
 	for (TileIndex tile : area) {
 		if (!IsTileType(tile, TileType::Station)) continue;
@@ -208,7 +201,7 @@ static void DescribeVehicles(McpJson &json, const std::vector<CommandCost> &resu
 		if (const auto id = result.GetResultData<VehicleID>(); id.has_value()) ids.push_back(id->base());
 	}
 	json["vehicle_ids"] = std::move(ids);
-	json["note"] = "The vehicles are stopped in the depot and have no orders";
+	json["note"] = "The vehicles are stopped in the depot and have no orders: use add_orders, then start_stop_vehicles";
 }
 
 /**
@@ -274,7 +267,7 @@ static McpGameAction BuyVehicles(const McpArgs &args)
 	const Engine *e = Engine::GetIfValid(engine);
 	if (e == nullptr || !e->IsEnabled() || e->type >= VehicleType::CompanyEnd) throw McpToolError{fmt::format("There is no model with id {}, use list_engines", engine.base())};
 	if (!IsEngineBuildable(engine, e->type, _local_company)) throw McpToolError{fmt::format("'{}' cannot be bought by the company, use list_engines", McpEngineName(engine))};
-	const TileIndex depot = DepotArg(args, e);
+	const TileIndex depot = McpDepotArg(args, e->type, McpEngineName(e->index));
 
 	McpGameAction action;
 	action.Add<Commands::BuildVehicle>(depot, false, engine, args.Bool("use_free_wagons", true), RefitArg(args, e), ClientID::Invalid);
@@ -290,7 +283,7 @@ static McpGameAction BuyUsedVehicle(const McpArgs &args)
 	const UsedVehicleListing *listing = GetUsedVehicleListing(id);
 	const Engine *e = listing == nullptr ? nullptr : Engine::GetIfValid(listing->engine);
 	if (e == nullptr) throw McpToolError{fmt::format("There is no used vehicle with id {} for sale (any more), use list_used_vehicles", id)};
-	const TileIndex depot = DepotArg(args, e);
+	const TileIndex depot = McpDepotArg(args, e->type, McpEngineName(e->index));
 
 	UsedVehiclePurchaseOptions options;
 	options.cargo = RefitArg(args, e);
@@ -306,10 +299,10 @@ static McpGameAction BuyUsedVehicle(const McpArgs &args)
 
 static McpGameAction BuildRoad(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = TileArg(args, "to_x", "to_y");
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpTileArg(args, "to_x", "to_y");
 	if (start == end || (TileX(start) != TileX(end) && TileY(start) != TileY(end))) throw McpToolError{"A road goes from one tile to another one with the same x or the same y; build a bend with two calls which share a tile"};
-	const RoadType rt = RoadTypeArg(args);
+	const RoadType rt = McpRoadTypeArg(args);
 	const Axis axis = TileY(start) == TileY(end) ? Axis::X : Axis::Y;
 	const bool whole = args.Bool("whole_end_tiles", false);
 
@@ -322,12 +315,12 @@ static McpGameAction BuildRoad(const McpArgs &args)
 }
 
 /** Get the track in the first tile of a line. */
-static Track TrackArg(const McpArgs &args, TileIndex start, TileIndex end)
+Track McpTrackArg(const McpArgs &args, TileIndex start, TileIndex end)
 {
 	const bool line_x = TileY(start) == TileY(end);
 	const bool line_y = TileX(start) == TileX(end);
 	if (args.Has("track")) {
-		const Track track = static_cast<Track>(IndexOf(TRACKS, args.Str("track")));
+		const Track track = static_cast<Track>(McpIndexOf(MCP_TRACKS, args.Str("track")));
 		if ((track == TRACK_X && !line_x) || (track == TRACK_Y && !line_y)) throw McpToolError{"The track 'x' stays at the same y, and the track 'y' stays at the same x"};
 		const int dx = static_cast<int>(TileX(end)) - static_cast<int>(TileX(start));
 		const int dy = static_cast<int>(TileY(end)) - static_cast<int>(TileY(start));
@@ -341,10 +334,10 @@ static Track TrackArg(const McpArgs &args, TileIndex start, TileIndex end)
 
 static McpGameAction BuildRail(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = EndTileArg(args);
-	const Track track = TrackArg(args, start, end);
-	const RailType rt = RailTypeArg(args);
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpEndTileArg(args);
+	const Track track = McpTrackArg(args, start, end);
+	const RailType rt = McpRailTypeArg(args);
 
 	McpGameAction action;
 	action.Add<Commands::BuildRailLong>(end, false, start, rt, track, BuildRailTrackFlags::None, true);
@@ -365,10 +358,10 @@ static constexpr SignalChoice SIGNAL_CHOICES[] = {
 
 static McpGameAction BuildSignals(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = TileArg(args, "to_x", "to_y");
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpTileArg(args, "to_x", "to_y");
 	if (start == end) throw McpToolError{"Give a second tile further along the track: the signals are for trains which drive from the first to the second tile"};
-	const Track track = TrackArg(args, start, end);
+	const Track track = McpTrackArg(args, start, end);
 	const std::string name = args.Str("type", "path");
 	const SignalType type = std::ranges::find(SIGNAL_CHOICES, name, &SignalChoice::name)->type;
 	const SignalVariant variant = args.Bool("semaphore", false) ? SignalVariant::Semaphore : SignalVariant::Electric;
@@ -382,7 +375,7 @@ static McpGameAction BuildSignals(const McpArgs &args)
 
 static McpGameAction BuildDepot(const McpArgs &args)
 {
-	const TileIndex tile = TileArg(args);
+	const TileIndex tile = McpTileArg(args);
 	const std::string type = args.Str("type");
 	const DiagDirection dir = DirectionArg(args);
 	McpGameAction action;
@@ -393,12 +386,12 @@ static McpGameAction BuildDepot(const McpArgs &args)
 	}
 
 	if (type == "train") {
-		action.Add<Commands::BuildRailDepot>(tile, false, RailTypeArg(args), dir);
+		action.Add<Commands::BuildRailDepot>(tile, false, McpRailTypeArg(args), dir);
 		action.describe = [](McpJson &json, const std::vector<CommandCost> &) { json["note"] = "Connect the depot with build_rail on the tile in front of it"; };
 		return action;
 	}
 
-	const RoadType rt = RoadTypeArg(args);
+	const RoadType rt = McpRoadTypeArg(args);
 	action.Add<Commands::BuildRoadDepot>(tile, false, rt, dir);
 	AddRoadConnection(action, tile, dir, rt);
 	action.describe = [tile, dir, rt](McpJson &json, const std::vector<CommandCost> &) { json["connected_to_road"] = IsConnectedToRoad(tile, dir, rt); };
@@ -409,9 +402,9 @@ static McpGameAction BuildDepot(const McpArgs &args)
 
 static McpGameAction BuildRailStation(const McpArgs &args)
 {
-	const TileIndex tile = TileArg(args);
-	const JoinArg join(args);
-	const Axis axis = static_cast<Axis>(IndexOf(AXES, args.Str("axis")));
+	const TileIndex tile = McpTileArg(args);
+	const McpJoinArg join(args);
+	const Axis axis = static_cast<Axis>(McpIndexOf(AXES, args.Str("axis")));
 	const uint8_t platforms = static_cast<uint8_t>(args.Int("platforms", 1));
 	const uint8_t length = static_cast<uint8_t>(args.Int("length", 1));
 	const uint w = axis == Axis::X ? length : platforms;
@@ -420,16 +413,16 @@ static McpGameAction BuildRailStation(const McpArgs &args)
 	if (TileAddWrap(tile, w - 1, h - 1) == INVALID_TILE) throw McpToolError{"The station would reach over the edge of the map"};
 
 	McpGameAction action;
-	action.Add<Commands::BuildRailStation>(tile, false, RailTypeArg(args), axis, platforms, length, STAT_CLASS_DFLT, uint16_t{0}, join.station, join.adjacent);
-	action.describe = [area = TileArea(tile, w, h)](McpJson &json, const std::vector<CommandCost> &) { DescribeStation(json, area); };
+	action.Add<Commands::BuildRailStation>(tile, false, McpRailTypeArg(args), axis, platforms, length, STAT_CLASS_DFLT, uint16_t{0}, join.station, join.adjacent);
+	action.describe = [area = TileArea(tile, w, h)](McpJson &json, const std::vector<CommandCost> &) { McpDescribeStation(json, area); };
 	return action;
 }
 
 static McpGameAction BuildRoadStop(const McpArgs &args)
 {
-	const TileIndex tile = TileArg(args);
-	const JoinArg join(args);
-	const RoadType rt = RoadTypeArg(args);
+	const TileIndex tile = McpTileArg(args);
+	const McpJoinArg join(args);
+	const RoadType rt = McpRoadTypeArg(args);
 	const DiagDirection dir = DirectionArg(args);
 	const bool drive_through = args.Bool("drive_through", RoadTypeIsTram(rt));
 	if (!drive_through && RoadTypeIsTram(rt)) throw McpToolError{"Trams can only use drive-through stops"};
@@ -440,7 +433,7 @@ static McpGameAction BuildRoadStop(const McpArgs &args)
 	AddRoadConnection(action, tile, dir, rt);
 	if (drive_through) AddRoadConnection(action, tile, ReverseDiagDir(dir), rt);
 	action.describe = [tile, dir, rt, drive_through](McpJson &json, const std::vector<CommandCost> &) {
-		DescribeStation(json, TileArea(tile, 1, 1));
+		McpDescribeStation(json, TileArea(tile, 1, 1));
 		json["connected_to_road"] = IsConnectedToRoad(tile, dir, rt) || (drive_through && IsConnectedToRoad(tile, ReverseDiagDir(dir), rt));
 	};
 	return action;
@@ -448,18 +441,18 @@ static McpGameAction BuildRoadStop(const McpArgs &args)
 
 static McpGameAction BuildDock(const McpArgs &args)
 {
-	const TileIndex tile = TileArg(args);
-	const JoinArg join(args);
+	const TileIndex tile = McpTileArg(args);
+	const McpJoinArg join(args);
 	McpGameAction action;
 	action.Add<Commands::BuildDock>(tile, false, join.station, join.adjacent);
-	action.describe = [tile](McpJson &json, const std::vector<CommandCost> &) { DescribeStation(json, TileArea(tile, 1, 1)); };
+	action.describe = [tile](McpJson &json, const std::vector<CommandCost> &) { McpDescribeStation(json, TileArea(tile, 1, 1)); };
 	return action;
 }
 
 static McpGameAction BuildAirport(const McpArgs &args)
 {
-	const TileIndex tile = TileArg(args);
-	const JoinArg join(args);
+	const TileIndex tile = McpTileArg(args);
+	const McpJoinArg join(args);
 	const std::string name = args.Str("airport_type");
 
 	const AirportSpec *spec = nullptr;
@@ -477,7 +470,7 @@ static McpGameAction BuildAirport(const McpArgs &args)
 	McpGameAction action;
 	action.Add<Commands::BuildAirport>(tile, false, spec->GetIndex(), uint8_t{0}, join.station, join.adjacent);
 	action.describe = [area = TileArea(tile, spec->size_x, spec->size_y)](McpJson &json, const std::vector<CommandCost> &) {
-		DescribeStation(json, area);
+		McpDescribeStation(json, area);
 		if (!json.contains("station_id")) return;
 		const Station *st = Station::Get(StationID(json["station_id"].get<uint16_t>()));
 		McpJson hangars = McpJson::array();
@@ -495,9 +488,9 @@ static McpGameAction BuildAirport(const McpArgs &args)
 
 static McpGameAction BuyLand(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = EndTileArg(args);
-	const TileArea area = AreaArg(start, end);
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpEndTileArg(args);
+	const TileArea area = McpActionAreaArg(start, end);
 
 	McpGameAction action;
 	if (start == end) {
@@ -518,9 +511,9 @@ static McpGameAction BuyLand(const McpArgs &args)
 
 static McpGameAction ClearTiles(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = EndTileArg(args);
-	const TileArea area = AreaArg(start, end);
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpEndTileArg(args);
+	const TileArea area = McpActionAreaArg(start, end);
 
 	McpGameAction action;
 	action.Add<Commands::ClearArea>(end, false, start, false);
@@ -537,9 +530,9 @@ static McpGameAction ClearTiles(const McpArgs &args)
 
 static McpGameAction ShapeLand(const McpArgs &args)
 {
-	const TileIndex start = TileArg(args);
-	const TileIndex end = EndTileArg(args);
-	AreaArg(start, end);
+	const TileIndex start = McpTileArg(args);
+	const TileIndex end = McpEndTileArg(args);
+	McpActionAreaArg(start, end);
 	const std::string name = args.Str("action");
 	const LevelMode mode = name == "level" ? LevelMode::Level : (name == "raise" ? LevelMode::Raise : LevelMode::Lower);
 	if (mode == LevelMode::Level && start == end) throw McpToolError{"Give 'to_x' and 'to_y' to level land: the corner at (x, y) sets the height of all others"};
@@ -551,11 +544,53 @@ static McpGameAction ShapeLand(const McpArgs &args)
 	return action;
 }
 
+/* ---- Parameters ---- */
+
+McpParam McpCoordinateParam(std::string_view name, std::string description, bool required)
+{
+	return {name, McpParamType::Integer, std::move(description), required, {}, 0, 1 << 20};
+}
+
+/** Make the parameters of a tool which works on one tile. */
+std::vector<McpParam> McpTileParams(std::string description, std::vector<McpParam> more)
+{
+	std::vector<McpParam> params{McpCoordinateParam("x", std::move(description), true), McpCoordinateParam("y", "See x", true)};
+	std::ranges::move(more, std::back_inserter(params));
+	return params;
+}
+
+/** Make the parameters of a tool which works on a line or an area. */
+std::vector<McpParam> McpLineParams(std::string from, std::string to, bool to_required, std::vector<McpParam> more)
+{
+	std::vector<McpParam> params{McpCoordinateParam("x", std::move(from), true), McpCoordinateParam("y", "See x", true),
+			McpCoordinateParam("to_x", std::move(to), to_required), McpCoordinateParam("to_y", "See to_x", to_required)};
+	std::ranges::move(more, std::back_inserter(params));
+	return params;
+}
+
+McpParam McpRailTypeParam()
+{
+	return {"rail_type", McpParamType::String, "Name of the rail type, by default the one of which the company has the most"};
+}
+
+McpParam McpRoadTypeParam()
+{
+	return {"road_type", McpParamType::String, "Name of the road or tram type, by default the type of road of which the company has the most"};
+}
+
+/** Add a tool which changes the game. */
+void McpAddActTool(std::vector<McpToolDef> &tools, std::string_view name, std::string_view title, std::string description, std::vector<McpParam> params, std::function<McpGameAction(const McpArgs &)> act, bool destructive)
+{
+	McpToolDef tool{name, title, std::move(description), std::move(params), {}};
+	tool.act = std::move(act);
+	tool.destructive = destructive;
+	tools.push_back(std::move(tool));
+}
+
 /* ---- List of tools ---- */
 
 void McpAddBuildTools(std::vector<McpToolDef> &tools)
 {
-	static constexpr int64_t MAX_COORDINATE = 1 << 20;
 	static const std::vector<std::string_view> SIGNAL_NAMES = []() {
 		std::vector<std::string_view> names;
 		for (const SignalChoice &choice : SIGNAL_CHOICES) names.push_back(choice.name);
@@ -563,31 +598,15 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 	}();
 
 	auto add = [&tools](std::string_view name, std::string_view title, std::string description, std::vector<McpParam> params, std::function<McpGameAction(const McpArgs &)> act, bool destructive = false) {
-		McpToolDef tool{name, title, std::move(description), std::move(params), {}};
-		tool.act = std::move(act);
-		tool.destructive = destructive;
-		tools.push_back(std::move(tool));
-	};
-	auto coordinate = [](std::string_view name, std::string description, bool required) {
-		return McpParam{name, McpParamType::Integer, std::move(description), required, {}, 0, MAX_COORDINATE};
-	};
-	auto with_tile = [&coordinate](std::string what, std::vector<McpParam> more) {
-		std::vector<McpParam> params{coordinate("x", what, true), coordinate("y", "See x", true)};
-		std::ranges::move(more, std::back_inserter(params));
-		return params;
-	};
-	auto with_line = [&](std::string from, std::string to, bool required, std::vector<McpParam> more) {
-		std::vector<McpParam> params{coordinate("x", std::move(from), true), coordinate("y", "See x", true), coordinate("to_x", std::move(to), required), coordinate("to_y", "See to_x", required)};
-		std::ranges::move(more, std::back_inserter(params));
-		return params;
+		McpAddActTool(tools, name, title, std::move(description), std::move(params), std::move(act), destructive);
 	};
 	auto with_join = [](std::vector<McpParam> params) {
-		params.push_back({"join_station_id", McpParamType::Integer, "Make it a part of this station of the company, also when it is not next to it"});
+		params.push_back({"join_station_id", McpParamType::Integer, "Make it a part of this station of the company, also when it is not next to it", false, {}, 0, UINT16_MAX});
 		params.push_back({"separate_station", McpParamType::Boolean, "Make a new station even when it is next to another one; by default it joins a station next to it"});
 		return params;
 	};
-	const McpParam rail_type{"rail_type", McpParamType::String, "Name of the rail type, by default the one of which the company has the most"};
-	const McpParam road_type{"road_type", McpParamType::String, "Name of the road or tram type, by default the type of road of which the company has the most"};
+	const McpParam rail_type = McpRailTypeParam();
+	const McpParam road_type = McpRoadTypeParam();
 
 	add("change_loan", "Take or repay a loan",
 			"Increase or decrease the loan of the company of the player. get_company tells the loan and its maximum.",
@@ -598,10 +617,10 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 			}, ChangeLoan);
 
 	add("buy_vehicles", "Buy new vehicles",
-			"Buy one or more new vehicles of a model in a depot or hangar. They stay there, stopped and without orders. For a train, buy the wagons first and then the engine: the engine takes the free wagons in the depot.",
+			"Buy one or more new vehicles of a model in a depot or hangar. They stay there, stopped and without orders; add_orders and start_stop_vehicles get them going, and clone_vehicle buys more of them. For a train, buy the wagons first and then the engine: the engine takes the free wagons in the depot.",
 			{
 				{"engine_id", McpParamType::Integer, "Id of the model, from list_engines", true, {}, 0, UINT16_MAX},
-				coordinate("depot_x", "Tile of the depot or hangar", true), coordinate("depot_y", "See depot_x", true),
+				McpCoordinateParam("depot_x", "Tile of the depot or hangar", true), McpCoordinateParam("depot_y", "See depot_x", true),
 				{"count", McpParamType::Integer, "Number of vehicles, 1 by default", false, {}, 1, MAX_VEHICLES},
 				McpCargoParam("Refit the vehicles to this cargo"),
 				{"use_free_wagons", McpParamType::Boolean, "Whether an engine takes the free wagons in the depot, true by default"},
@@ -611,28 +630,28 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 			"Buy a used vehicle from the market, in a depot or hangar. It stays there, stopped and without orders.",
 			{
 				McpIdParam("Id of the vehicle for sale, from list_used_vehicles"),
-				coordinate("depot_x", "Tile of the depot or hangar", true), coordinate("depot_y", "See depot_x", true),
+				McpCoordinateParam("depot_x", "Tile of the depot or hangar", true), McpCoordinateParam("depot_y", "See depot_x", true),
 				McpCargoParam("Refit the vehicle to this cargo"),
 			}, BuyUsedVehicle);
 
 	add("build_road", "Build a road",
 			"Build a straight piece of road or tram track, from the centre of one tile to the centre of another. Two pieces which share a tile make a bend or a junction. Nothing is built when something is in the way.",
-			with_line("Tile at one end", "Tile at the other end, with the same x or the same y", true, {
+			McpLineParams("Tile at one end", "Tile at the other end, with the same x or the same y", true, {
 				road_type,
 				{"whole_end_tiles", McpParamType::Boolean, "Build to the outer edges of the first and the last tile instead of their centres"},
 			}), BuildRoad);
 
 	add("build_rail", "Build a railway",
-			"Build a straight or diagonal railway. Nothing is built when something is in the way. For a curve, build the corner tile with a call of its own: on it, 'upper' joins the north-west and north-east edges, 'lower' the south-west and south-east edges, 'left' the north-west and south-west edges, 'right' the north-east and south-east edges; 'x' joins the north-east and south-west edges, 'y' the north-west and south-east edges. " + std::string{DIRECTION_HELP} + ".",
-			with_line("First tile", "Last tile, the first one by default", false, {
-				{"track", McpParamType::String, "Track on the first tile. Not needed for a line with the same x or the same y. A diagonal line alternates from tile to tile: between upper and lower where y falls while x rises, between left and right where both rise", false, TRACKS},
+			"Build a straight or diagonal railway. Nothing is built when something is in the way. For a curve, build the corner tile with a call of its own: on it, 'upper' joins the north-west and north-east edges, 'lower' the south-west and south-east edges, 'left' the north-west and south-west edges, 'right' the north-east and south-east edges; 'x' joins the north-east and south-west edges, 'y' the north-west and south-east edges. " + std::string{MCP_DIRECTION_HELP} + ".",
+			McpLineParams("First tile", "Last tile, the first one by default", false, {
+				{"track", McpParamType::String, "Track on the first tile. Not needed for a line with the same x or the same y. A diagonal line alternates from tile to tile: between upper and lower where y falls while x rises, between left and right where both rise", false, MCP_TRACKS},
 				rail_type,
 			}), BuildRail);
 
 	add("build_signals", "Build signals",
 			"Build signals along a straight or diagonal railway, for trains which drive from the first tile to the second one. Block signals and presignals are built for both directions. There is always one on the first tile; for a single signal, let the second tile be the next one. If the first tile already has a signal, the new ones are copies of it.",
-			with_line("First tile", "A tile further along the track", true, {
-				{"track", McpParamType::String, "Track on the first tile, only needed for a diagonal line", false, TRACKS},
+			McpLineParams("First tile", "A tile further along the track", true, {
+				{"track", McpParamType::String, "Track on the first tile, only needed for a diagonal line", false, MCP_TRACKS},
 				{"type", McpParamType::String, "Type of the signals, path by default", false, SIGNAL_NAMES},
 				{"spacing", McpParamType::Integer, "Number of tiles from one signal to the next, by default as in the settings of the player", false, {}, 1, MAX_SIGNAL_DRAG_DISTANCE},
 				{"semaphore", McpParamType::Boolean, "Build semaphores instead of light signals"},
@@ -640,15 +659,15 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 
 	add("build_depot", "Build a depot",
 			"Build a depot for trains, road vehicles or ships. Aircraft use the hangars of airports. A road depot is connected with the road in front of it.",
-			with_tile("Tile of the depot; for ships the northern one of its two water tiles", {
+			McpTileParams("Tile of the depot; for ships the northern one of its two water tiles", {
 				{"type", McpParamType::String, "For which vehicles", true, {"train", "road", "ship"}},
-				{"direction", McpParamType::String, "Side of the exit: " + std::string{DIRECTION_HELP} + ". A ship depot has exits on two sides", true, DIRECTIONS},
+				{"direction", McpParamType::String, "Side of the exit: " + std::string{MCP_DIRECTION_HELP} + ". A ship depot has exits on two sides", true, DIRECTIONS},
 				rail_type, road_type,
 			}), BuildDepot);
 
 	add("build_rail_station", "Build a railway station",
 			"Build a railway station, or add platforms to one. check_station_site tells what a station would get.",
-			with_join(with_tile("Northern corner: the tile with the smallest x and y", {
+			with_join(McpTileParams("Northern corner: the tile with the smallest x and y", {
 				{"axis", McpParamType::String, "Direction of the tracks: 'x' for trains which come from smaller or larger x", true, AXES},
 				{"platforms", McpParamType::Integer, "Number of platforms", true, {}, 1, 255},
 				{"length", McpParamType::Integer, "Length of the platforms in tiles; a tile has room for two short wagons", true, {}, 1, 255},
@@ -657,34 +676,34 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 
 	add("build_road_stop", "Build a bus or truck stop",
 			"Build a stop for buses, trucks or trams. It is connected with the road next to it. A drive-through stop can also be built on an existing straight road. check_station_site tells what a station would get.",
-			with_join(with_tile("Tile of the stop", {
+			with_join(McpTileParams("Tile of the stop", {
 				{"type", McpParamType::String, "bus for passengers, truck for other cargo", true, {"bus", "truck"}},
-				{"direction", McpParamType::String, "Side of the entrance; of a drive-through stop, one of its two: " + std::string{DIRECTION_HELP}, true, DIRECTIONS},
+				{"direction", McpParamType::String, "Side of the entrance; of a drive-through stop, one of its two: " + std::string{MCP_DIRECTION_HELP}, true, DIRECTIONS},
 				{"drive_through", McpParamType::Boolean, "Vehicles drive through instead of turning around; always so for trams"},
 				road_type,
 			})), BuildRoadStop);
 
 	add("build_dock", "Build a dock",
 			"Build a dock for ships on a slope at the coast, with free water in front of it. The slope sets its direction.",
-			with_join(with_tile("Tile of the slope", {})), BuildDock);
+			with_join(McpTileParams("Tile of the slope", {})), BuildDock);
 
 	add("build_airport", "Build an airport",
 			"Build an airport. The result tells where its hangars are, in which aircraft are bought.",
-			with_join(with_tile("Northern corner: the tile with the smallest x and y", {
+			with_join(McpTileParams("Northern corner: the tile with the smallest x and y", {
 				{"airport_type", McpParamType::String, "Name of the airport; with an unknown name the error lists the possible ones and their sizes", true},
 			})), BuildAirport);
 
 	add("buy_land", "Buy land",
 			"Buy land, so that nobody else can build on it. Tiles of an area which cannot be bought are left out.",
-			with_line("The tile, or a corner of the area", "Opposite corner of the area", false, {}), BuyLand);
+			McpLineParams("The tile, or a corner of the area", "Opposite corner of the area", false, {}), BuyLand);
 
 	add("clear_tiles", "Clear land",
 			"Destroy what is on a tile or in an area: trees, roads, rails, stations, houses. Destroying houses and trees annoys the town. Tiles which cannot be cleared are left out. This cannot be undone.",
-			with_line("The tile, or a corner of the area", "Opposite corner of the area", false, {}), ClearTiles, true);
+			McpLineParams("The tile, or a corner of the area", "Opposite corner of the area", false, {}), ClearTiles, true);
 
 	add("shape_land", "Raise, lower or level land",
 			"Change the height of land. A height is that of the northern corner of a tile, so to make a building site of w x h tiles flat, the area has to be one tile larger: from (x, y) to (x + w, y + h).",
-			with_line("A corner of the area; its height is what the others are compared with", "Opposite corner of the area, the same tile by default", false, {
+			McpLineParams("A corner of the area; its height is what the others are compared with", "Opposite corner of the area, the same tile by default", false, {
 				{"action", McpParamType::String, "level: all get the height of (x, y); raise and lower: all get one more or one less than the height of (x, y)", true, {"level", "raise", "lower"}},
 			}), ShapeLand, true);
 }

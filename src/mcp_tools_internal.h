@@ -36,6 +36,7 @@ enum class McpParamType : uint8_t {
 	Boolean,
 	String,
 	Object, ///< Any JSON object; the tool checks what is in it.
+	List,   ///< List of what McpParam::items describes.
 };
 
 /** A parameter of a tool. */
@@ -46,7 +47,8 @@ struct McpParam {
 	bool required = false;                ///< Whether it has to be given.
 	std::vector<std::string_view> values{}; ///< Allowed values of a string, empty for any.
 	int64_t min = 0;                      ///< Smallest integer.
-	int64_t max = INT32_MAX;              ///< Largest integer.
+	int64_t max = INT32_MAX;              ///< Largest integer, or largest number of items of a list.
+	std::vector<McpParam> items{};        ///< What the items of a list are: a single one without a name for plain values, otherwise the fields of an object.
 };
 
 /** The arguments of a call of a tool, already checked against the parameters of the tool. */
@@ -60,6 +62,7 @@ public:
 	int64_t Int(const char *name, int64_t def) const { return this->json.value(name, def); }
 	bool Bool(const char *name, bool def) const { return this->json.value(name, def); }
 	std::string Str(const char *name, const std::string &def = {}) const { return this->json.value(name, def); }
+	const nlohmann::json &List(const char *name) const { return this->json.at(name); }
 	const nlohmann::json &Object(const char *name) const { return this->json.at(name); }
 	std::optional<int64_t> OptInt(const char *name) const { return this->Has(name) ? std::optional<int64_t>{this->Int(name, 0)} : std::nullopt; }
 };
@@ -89,6 +92,9 @@ void McpAddRouteTools(std::vector<McpToolDef> &tools);
 void McpAddTrainTools(std::vector<McpToolDef> &tools);
 void McpAddWorldTools(std::vector<McpToolDef> &tools);
 void McpAddBuildTools(std::vector<McpToolDef> &tools);
+void McpAddConstructionTools(std::vector<McpToolDef> &tools);
+void McpAddOperateTools(std::vector<McpToolDef> &tools);
+void McpAddPlanTools(std::vector<McpToolDef> &tools);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
