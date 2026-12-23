@@ -16,6 +16,8 @@
 #include "../mcp_route_estimate.h"
 #include "../mcp_tools_internal.h"
 #include "../news_type.h"
+#include "../openttd.h"
+#include "../settings_type.h"
 
 #include <map>
 #include <set>
@@ -260,6 +262,7 @@ TEST_CASE("McpCleanText - control codes and icons are removed")
 TEST_CASE("McpGetToolList - the tools are well formed")
 {
 	std::set<std::string> names;
+	std::set<std::string> acting;
 	for (const McpJson &tool : McpGetToolList()) {
 		const std::string name = tool["name"];
 		CAPTURE(name);
@@ -267,9 +270,19 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 		CHECK(McpHasTool(name));
 		CHECK_FALSE(tool["description"].get<std::string>().empty());
 		CHECK(tool["inputSchema"]["type"] == "object");
-		CHECK(tool["annotations"]["readOnlyHint"] == true);
+		if (tool["annotations"]["readOnlyHint"] == false) {
+			acting.insert(name);
+			CHECK(tool["annotations"]["idempotentHint"] == false);
+		}
 	}
 	CHECK(names.contains("get_game_info"));
+
+	/* Assistants may ask the player before they use these, so a tool which changes the game must not be missing here. */
+	CHECK(acting == std::set<std::string>{"build_airport", "build_depot", "build_dock", "build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals",
+			"buy_land", "buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "shape_land"});
+	for (const McpJson &tool : McpGetToolList()) {
+		if (tool["name"] == "estimate_cost") CHECK(tool["inputSchema"]["properties"]["tool"]["enum"].size() == acting.size());
+	}
 	CHECK_FALSE(McpHasTool("no_such_tool"));
 }
 
@@ -380,4 +393,31 @@ TEST_CASE("McpEstimateRoute")
 		CHECK(McpEstimateRoute(in).vehicles == 0);
 		CHECK(McpEstimateRoute(in).Profit() == 0);
 	}
+}
+
+TEST_CASE("McpRunTool - building has to be allowed")
+{
+	const GameMode old_mode = _game_mode;
+	const bool old_build = _settings_client.gui.mcp_server_build;
+	_game_mode = GameMode::Normal;
+	_settings_client.gui.mcp_server_build = false;
+	auto error = [](std::string_view name, const nlohmann::json &args) -> std::string {
+		try {
+			McpRunTool(name, args);
+		} catch (const McpToolError &e) {
+			return e.message;
+		}
+		return {};
+	};
+
+	const nlohmann::json loan = {{"action", "increase"}, {"maximum", true}};
+	CHECK(error("change_loan", loan).find("does not allow") != std::string::npos);
+	/* The estimate is always allowed, but here is no company. */
+	CHECK(error("estimate_cost", {{"tool", "change_loan"}, {"arguments", loan}}) == "The player has no company");
+	CHECK(error("estimate_cost", {{"tool", "get_company"}, {"arguments", loan}}).find("must be one of") != std::string::npos);
+	CHECK(error("estimate_cost", {{"tool", "change_loan"}, {"arguments", {{"action", "steal"}}}}).find("must be one of") != std::string::npos);
+	CHECK(error("estimate_cost", {{"tool", "change_loan"}, {"arguments", "all"}}).find("must be an object") != std::string::npos);
+
+	_settings_client.gui.mcp_server_build = old_build;
+	_game_mode = old_mode;
 }

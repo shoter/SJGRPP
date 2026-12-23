@@ -37,9 +37,10 @@ static constexpr int ERROR_UNSUPPORTED_VERSION = -32022;
 static constexpr int TOOL_LIST_TTL_MS = 300000; ///< How long clients may keep the list of tools.
 
 static constexpr const char *SERVER_INSTRUCTIONS =
-		"Read-only access to the OpenTTD (transport tycoon) game which is running on this computer. "
+		"Access to the OpenTTD (transport tycoon) game which is running on this computer. "
 		"Start with get_game_info: it tells the date, the currency and units used in all results, the size of the map and the company of the player. "
 		"Then use the list_* tools to find ids and the get_* tools for details. "
+		"The tools which build, buy or change the loan spend the money of the company of the player and cannot be undone; they only work if the player allows them in the settings. estimate_cost tells what they would cost, without doing anything. "
 		"Coordinates are tiles; x grows to the south-west and y to the south-east, tile (0, 0) is the northern corner of the map. "
 		"The game goes on between calls, so numbers of different calls can differ slightly.";
 

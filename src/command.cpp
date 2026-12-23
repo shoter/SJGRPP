@@ -42,6 +42,7 @@
 
 #include "table/strings.h"
 
+#include "mcp_action.h"
 #include "rail_blueprint_func.h"
 #include "safeguards.h"
 
@@ -466,6 +467,8 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		if (HasChickenBit(DCBF_DESYNC_CHECK_NO_GENERAL)) flags &= ~CHECK_CACHE_GENERAL;
 		CheckCaches(true, nullptr, flags);
 	}
+
+	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) McpOnOwnCommand(cmd, tile, res);
 
 	bool quiet = false; // The cost is shown with the cost of the whole paste.
 	if ((intl_flags & (DCIF_NETWORK_COMMAND | DCIF_NOT_MY_CMD)) == DCIF_NETWORK_COMMAND) {

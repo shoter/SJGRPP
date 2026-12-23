@@ -91,7 +91,8 @@ def check_protocol(ctx, client: McpClient) -> None:
     tools = client.rpc("tools/list")["tools"]
     names = {t["name"] for t in tools}
     ctx.note(f"tools: {', '.join(sorted(names))}")
-    ctx.check(all(t["annotations"]["readOnlyHint"] for t in tools), "every tool says that it only reads")
+    acting = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
+    ctx.check(acting and all(n.split("_")[0] in ("build", "buy", "change", "clear", "shape") for n in acting), f"only the tools which build or buy are not read only ({sorted(acting)})")
     discovered = client.stateless("server/discover")
     ctx.check(STATELESS_VERSION in discovered["supportedVersions"], "a client without a handshake can connect")
     ctx.check(client.stateless("tools/list")["tools"] == tools, "both get the same tools")

@@ -69,6 +69,8 @@ static std::string JoinNames(const std::vector<T> &names)
 
 /* ---- List of tools ---- */
 
+static void AddEstimateTool(std::vector<McpToolDef> &tools);
+
 static const std::vector<McpToolDef> &GetTools()
 {
 	static const std::vector<McpToolDef> tools = []() {
@@ -84,6 +86,8 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddRouteTools(list);
 		McpAddTrainTools(list);
 		McpAddWorldTools(list);
+		McpAddBuildTools(list);
+		AddEstimateTool(list);
 		return list;
 	}();
 	return tools;
@@ -98,7 +102,7 @@ static const McpToolDef *FindTool(std::string_view name)
 /** Describe the parameters of a tool as JSON schema. */
 static McpJson MakeInputSchema(const McpToolDef &tool)
 {
-	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string"};
+	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string", "object"};
 
 	McpJson properties = McpJson::object();
 	McpJson required = McpJson::array();
@@ -132,7 +136,7 @@ const McpJson &McpGetToolList()
 				{"title", tool.title},
 				{"description", tool.description},
 				{"inputSchema", MakeInputSchema(tool)},
-				{"annotations", {{"readOnlyHint", true}, {"destructiveHint", false}, {"idempotentHint", true}, {"openWorldHint", false}}},
+				{"annotations", {{"readOnlyHint", !tool.act}, {"destructiveHint", tool.destructive}, {"idempotentHint", !tool.act}, {"openWorldHint", false}}},
 			});
 		}
 		return result;
@@ -180,12 +184,49 @@ static void CheckArguments(const McpToolDef &tool, const nlohmann::json &argumen
 					throw McpToolError{fmt::format("Argument '{}' must be one of: {}", key, JoinNames(it->values))};
 				}
 				break;
+
+			case McpParamType::Object:
+				if (!value.is_object()) throw McpToolError{fmt::format("Argument '{}' must be an object", key)};
+				break;
 		}
 	}
 
 	for (const McpParam &param : tool.params) {
 		if (param.required && !arguments.contains(param.name)) throw McpToolError{fmt::format("Argument '{}' is missing", param.name)};
 	}
+}
+
+/** Check that the player has a company for which something can be done. */
+static void CheckCanAct()
+{
+	if (_game_mode != GameMode::Normal) throw McpToolError{"This is not possible in the scenario editor"};
+	if (!Company::IsValidID(_local_company)) throw McpToolError{"The player has no company"};
+}
+
+/** Find out what a call of a tool which changes the game would cost. */
+static McpToolResult EstimateCost(const McpArgs &args)
+{
+	const std::string name = args.Str("tool");
+	const McpToolDef *tool = FindTool(name);
+	assert(tool != nullptr && tool->act);
+	CheckArguments(*tool, args.Object("arguments"));
+	CheckCanAct();
+	return McpEstimateAction(tool->act(McpArgs{args.Object("arguments")}));
+}
+
+/** Add the tool which tells the costs of the tools which change the game; has to come after all of them. */
+static void AddEstimateTool(std::vector<McpToolDef> &tools)
+{
+	std::vector<std::string_view> names;
+	for (const McpToolDef &tool : tools) {
+		if (tool.act) names.push_back(tool.name);
+	}
+	tools.push_back({"estimate_cost", "Cost of an action",
+			"Find out what building or buying something would cost and whether it is possible, without doing it, like holding shift in the game. Takes the name and the arguments of the tool which would do it. Always allowed, also when the player does not allow assistants to build.",
+			{
+				{"tool", McpParamType::String, "The tool which would be called", true, std::move(names)},
+				{"arguments", McpParamType::Object, "The arguments it would be called with", true},
+			}, EstimateCost});
 }
 
 /**
@@ -206,6 +247,13 @@ McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments)
 	}
 
 	try {
+		if (tool->act) {
+			if (!_settings_client.gui.mcp_server_build) {
+				throw McpToolError{"The player does not allow assistants to build and to spend money. They can turn it on in the game: Game options > Advanced > Network > Let AI assistants build and spend money. estimate_cost works without it"};
+			}
+			CheckCanAct();
+			return McpStartAction(tool->act(McpArgs{arguments}));
+		}
 		return tool->run(McpArgs{arguments});
 	} catch (const nlohmann::json::exception &e) {
 		throw McpToolError{e.what()};
