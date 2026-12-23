@@ -3,206 +3,207 @@
 <rect class="bg" width="900" height="420" rx="6"/>
 <text class="fg" x="20" y="26" font-size="15" font-weight="600">Command round trip p95 (ms) on main</text>
 <rect class="panel" x="20" y="40" width="420" height="170" rx="4"/>
-<text class="fg" x="30" y="58" font-weight="600">quick - latest 92 ms</text>
+<text class="fg" x="30" y="58" font-weight="600">quick - latest 89 ms</text>
 <line class="grid" x1="72" x2="426" y1="184.0" y2="184.0"/>
 <text class="mute" x="66" y="188.0" text-anchor="end">80.1</text>
 <line class="grid" x1="72" x2="426" y1="127.0" y2="127.0"/>
 <text class="mute" x="66" y="131.0" text-anchor="end">100</text>
 <line class="grid" x1="72" x2="426" y1="70.0" y2="70.0"/>
 <text class="mute" x="66" y="74.0" text-anchor="end">120</text>
-<polyline class="line" fill="none" stroke-width="2" points="72.0,173.9 81.1,148.5 90.2,160.2 99.2,172.5 108.3,140.6 117.4,160.2 126.5,145.7 135.5,152.5 144.6,173.4 153.7,159.1 162.8,79.5 171.8,160.8 180.9,128.0 190.0,160.5 199.1,146.0 208.2,173.4 217.2,151.7 226.3,163.1 235.4,174.5 244.5,162.8 253.5,150.0 262.6,174.5 271.7,146.0 280.8,152.0 289.8,152.0 298.9,165.9 308.0,153.1 317.1,160.2 326.2,125.7 335.2,146.8 344.3,172.2 353.4,129.7 362.5,139.7 371.5,162.2 380.6,172.8 389.7,142.0 398.8,162.5 407.8,150.8 416.9,139.7 426.0,150.8"/>
-<circle class="dot" cx="72.0" cy="173.9" r="2.5"><title>f105be1 2026-10-20: 84 ms</title></circle>
-<circle class="dot" cx="81.1" cy="148.5" r="2.5"><title>149357f 2026-10-20: 92 ms</title></circle>
-<circle class="dot" cx="90.2" cy="160.2" r="2.5"><title>630dd28 2026-10-20: 88 ms</title></circle>
-<circle class="dot" cx="99.2" cy="172.5" r="2.5"><title>6043884 2026-10-21: 84 ms</title></circle>
-<circle class="dot" cx="108.3" cy="140.6" r="2.5"><title>6926091 2026-10-21: 95 ms</title></circle>
-<circle class="dot" cx="117.4" cy="160.2" r="2.5"><title>475a320 2026-10-21: 88 ms</title></circle>
-<circle class="dot" cx="126.5" cy="145.7" r="2.5"><title>087013d 2026-10-21: 94 ms</title></circle>
-<circle class="dot" cx="135.5" cy="152.5" r="2.5"><title>f7e1f44 2026-10-21: 91 ms</title></circle>
-<circle class="dot" cx="144.6" cy="173.4" r="2.5"><title>f24ebf9 2026-10-22: 84 ms</title></circle>
-<circle class="dot" cx="153.7" cy="159.1" r="2.5"><title>3f24a57 2026-10-25: 89 ms</title></circle>
-<circle class="dot" cx="162.8" cy="79.5" r="2.5"><title>6827552 2026-10-25: 117 ms</title></circle>
-<circle class="dot" cx="171.8" cy="160.8" r="2.5"><title>e05e41c 2026-11-12: 88 ms</title></circle>
-<circle class="dot" cx="180.9" cy="128.0" r="2.5"><title>db71ead 2026-12-09: 100 ms</title></circle>
-<circle class="dot" cx="190.0" cy="160.5" r="2.5"><title>95f3c1a 2026-12-10: 88 ms</title></circle>
-<circle class="dot" cx="199.1" cy="146.0" r="2.5"><title>5541a0f 2026-12-16: 93 ms</title></circle>
-<circle class="dot" cx="208.2" cy="173.4" r="2.5"><title>894e5f6 2026-12-16: 84 ms</title></circle>
-<circle class="dot" cx="217.2" cy="151.7" r="2.5"><title>a99e919 2026-12-17: 91 ms</title></circle>
-<circle class="dot" cx="226.3" cy="163.1" r="2.5"><title>c51ef11 2026-12-18: 87 ms</title></circle>
-<circle class="dot" cx="235.4" cy="174.5" r="2.5"><title>3f15676 2026-12-19: 83 ms</title></circle>
-<circle class="dot" cx="244.5" cy="162.8" r="2.5"><title>ef0793b 2026-12-19: 88 ms</title></circle>
-<circle class="dot" cx="253.5" cy="150.0" r="2.5"><title>3ea4f0f 2026-12-19: 92 ms</title></circle>
-<circle class="dot" cx="262.6" cy="174.5" r="2.5"><title>59a5a42 2026-12-19: 83 ms</title></circle>
-<circle class="dot" cx="271.7" cy="146.0" r="2.5"><title>ebdb699 2026-12-20: 93 ms</title></circle>
-<circle class="dot" cx="280.8" cy="152.0" r="2.5"><title>dbd63fb 2026-12-20: 91 ms</title></circle>
-<circle class="dot" cx="289.8" cy="152.0" r="2.5"><title>3bbdc77 2026-12-20: 91 ms</title></circle>
-<circle class="dot" cx="298.9" cy="165.9" r="2.5"><title>ff7a9a8 2026-12-20: 86 ms</title></circle>
-<circle class="dot" cx="308.0" cy="153.1" r="2.5"><title>e21931d 2026-12-20: 91 ms</title></circle>
-<circle class="dot" cx="317.1" cy="160.2" r="2.5"><title>7a2e16c 2026-12-21: 88 ms</title></circle>
-<circle class="dot" cx="326.2" cy="125.7" r="2.5"><title>0bfecfe 2026-12-21: 100 ms</title></circle>
-<circle class="dot" cx="335.2" cy="146.8" r="2.5"><title>9907fd2 2026-12-21: 93 ms</title></circle>
-<circle class="dot" cx="344.3" cy="172.2" r="2.5"><title>6f06c41 2026-12-21: 84 ms</title></circle>
-<circle class="dot" cx="353.4" cy="129.7" r="2.5"><title>2c64887 2026-12-21: 99 ms</title></circle>
-<circle class="dot" cx="362.5" cy="139.7" r="2.5"><title>7f5dd5b 2026-12-22: 96 ms</title></circle>
-<circle class="dot" cx="371.5" cy="162.2" r="2.5"><title>6e585f4 2026-12-22: 88 ms</title></circle>
-<circle class="dot" cx="380.6" cy="172.8" r="2.5"><title>6f3f17e 2026-12-22: 84 ms</title></circle>
-<circle class="dot" cx="389.7" cy="142.0" r="2.5"><title>0cf163f 2026-12-22: 95 ms</title></circle>
-<circle class="dot" cx="398.8" cy="162.5" r="2.5"><title>636ddcf 2026-12-23: 88 ms</title></circle>
-<circle class="dot" cx="407.8" cy="150.8" r="2.5"><title>3d99f00 2026-12-23: 92 ms</title></circle>
-<circle class="dot" cx="416.9" cy="139.7" r="2.5"><title>e72d2bd 2026-12-23: 96 ms</title></circle>
-<circle class="dot" cx="426.0" cy="150.8" r="2.5"><title>0e2cbfe 2026-12-23: 92 ms</title></circle>
-<text class="mute" x="72" y="202">f105be1 2026-10-20</text>
-<text class="mute" x="426" y="202" text-anchor="end">0e2cbfe 2026-12-23</text>
+<polyline class="line" fill="none" stroke-width="2" points="72.0,148.5 81.1,160.2 90.2,172.5 99.2,140.6 108.3,160.2 117.4,145.7 126.5,152.5 135.5,173.4 144.6,159.1 153.7,79.5 162.8,160.8 171.8,128.0 180.9,160.5 190.0,146.0 199.1,173.4 208.2,151.7 217.2,163.1 226.3,174.5 235.4,162.8 244.5,150.0 253.5,174.5 262.6,146.0 271.7,152.0 280.8,152.0 289.8,165.9 298.9,153.1 308.0,160.2 317.1,125.7 326.2,146.8 335.2,172.2 344.3,129.7 353.4,139.7 362.5,162.2 371.5,172.8 380.6,142.0 389.7,162.5 398.8,150.8 407.8,139.7 416.9,150.8 426.0,158.0"/>
+<circle class="dot" cx="72.0" cy="148.5" r="2.5"><title>149357f 2026-10-20: 92 ms</title></circle>
+<circle class="dot" cx="81.1" cy="160.2" r="2.5"><title>630dd28 2026-10-20: 88 ms</title></circle>
+<circle class="dot" cx="90.2" cy="172.5" r="2.5"><title>6043884 2026-10-21: 84 ms</title></circle>
+<circle class="dot" cx="99.2" cy="140.6" r="2.5"><title>6926091 2026-10-21: 95 ms</title></circle>
+<circle class="dot" cx="108.3" cy="160.2" r="2.5"><title>475a320 2026-10-21: 88 ms</title></circle>
+<circle class="dot" cx="117.4" cy="145.7" r="2.5"><title>087013d 2026-10-21: 94 ms</title></circle>
+<circle class="dot" cx="126.5" cy="152.5" r="2.5"><title>f7e1f44 2026-10-21: 91 ms</title></circle>
+<circle class="dot" cx="135.5" cy="173.4" r="2.5"><title>f24ebf9 2026-10-22: 84 ms</title></circle>
+<circle class="dot" cx="144.6" cy="159.1" r="2.5"><title>3f24a57 2026-10-25: 89 ms</title></circle>
+<circle class="dot" cx="153.7" cy="79.5" r="2.5"><title>6827552 2026-10-25: 117 ms</title></circle>
+<circle class="dot" cx="162.8" cy="160.8" r="2.5"><title>e05e41c 2026-11-12: 88 ms</title></circle>
+<circle class="dot" cx="171.8" cy="128.0" r="2.5"><title>db71ead 2026-12-09: 100 ms</title></circle>
+<circle class="dot" cx="180.9" cy="160.5" r="2.5"><title>95f3c1a 2026-12-10: 88 ms</title></circle>
+<circle class="dot" cx="190.0" cy="146.0" r="2.5"><title>5541a0f 2026-12-16: 93 ms</title></circle>
+<circle class="dot" cx="199.1" cy="173.4" r="2.5"><title>894e5f6 2026-12-16: 84 ms</title></circle>
+<circle class="dot" cx="208.2" cy="151.7" r="2.5"><title>a99e919 2026-12-17: 91 ms</title></circle>
+<circle class="dot" cx="217.2" cy="163.1" r="2.5"><title>c51ef11 2026-12-18: 87 ms</title></circle>
+<circle class="dot" cx="226.3" cy="174.5" r="2.5"><title>3f15676 2026-12-19: 83 ms</title></circle>
+<circle class="dot" cx="235.4" cy="162.8" r="2.5"><title>ef0793b 2026-12-19: 88 ms</title></circle>
+<circle class="dot" cx="244.5" cy="150.0" r="2.5"><title>3ea4f0f 2026-12-19: 92 ms</title></circle>
+<circle class="dot" cx="253.5" cy="174.5" r="2.5"><title>59a5a42 2026-12-19: 83 ms</title></circle>
+<circle class="dot" cx="262.6" cy="146.0" r="2.5"><title>ebdb699 2026-12-20: 93 ms</title></circle>
+<circle class="dot" cx="271.7" cy="152.0" r="2.5"><title>dbd63fb 2026-12-20: 91 ms</title></circle>
+<circle class="dot" cx="280.8" cy="152.0" r="2.5"><title>3bbdc77 2026-12-20: 91 ms</title></circle>
+<circle class="dot" cx="289.8" cy="165.9" r="2.5"><title>ff7a9a8 2026-12-20: 86 ms</title></circle>
+<circle class="dot" cx="298.9" cy="153.1" r="2.5"><title>e21931d 2026-12-20: 91 ms</title></circle>
+<circle class="dot" cx="308.0" cy="160.2" r="2.5"><title>7a2e16c 2026-12-21: 88 ms</title></circle>
+<circle class="dot" cx="317.1" cy="125.7" r="2.5"><title>0bfecfe 2026-12-21: 100 ms</title></circle>
+<circle class="dot" cx="326.2" cy="146.8" r="2.5"><title>9907fd2 2026-12-21: 93 ms</title></circle>
+<circle class="dot" cx="335.2" cy="172.2" r="2.5"><title>6f06c41 2026-12-21: 84 ms</title></circle>
+<circle class="dot" cx="344.3" cy="129.7" r="2.5"><title>2c64887 2026-12-21: 99 ms</title></circle>
+<circle class="dot" cx="353.4" cy="139.7" r="2.5"><title>7f5dd5b 2026-12-22: 96 ms</title></circle>
+<circle class="dot" cx="362.5" cy="162.2" r="2.5"><title>6e585f4 2026-12-22: 88 ms</title></circle>
+<circle class="dot" cx="371.5" cy="172.8" r="2.5"><title>6f3f17e 2026-12-22: 84 ms</title></circle>
+<circle class="dot" cx="380.6" cy="142.0" r="2.5"><title>0cf163f 2026-12-22: 95 ms</title></circle>
+<circle class="dot" cx="389.7" cy="162.5" r="2.5"><title>636ddcf 2026-12-23: 88 ms</title></circle>
+<circle class="dot" cx="398.8" cy="150.8" r="2.5"><title>3d99f00 2026-12-23: 92 ms</title></circle>
+<circle class="dot" cx="407.8" cy="139.7" r="2.5"><title>e72d2bd 2026-12-23: 96 ms</title></circle>
+<circle class="dot" cx="416.9" cy="150.8" r="2.5"><title>0e2cbfe 2026-12-23: 92 ms</title></circle>
+<circle class="dot" cx="426.0" cy="158.0" r="2.5"><title>e788b9f 2026-12-23: 89 ms</title></circle>
+<text class="mute" x="72" y="202">149357f 2026-10-20</text>
+<text class="mute" x="426" y="202" text-anchor="end">e788b9f 2026-12-23</text>
 <rect class="panel" x="460" y="40" width="420" height="170" rx="4"/>
-<text class="fg" x="470" y="58" font-weight="600">normal - latest 99 ms</text>
+<text class="fg" x="470" y="58" font-weight="600">normal - latest 94 ms</text>
 <line class="grid" x1="512" x2="866" y1="184.0" y2="184.0"/>
 <text class="mute" x="506" y="188.0" text-anchor="end">81.9</text>
 <line class="grid" x1="512" x2="866" y1="127.0" y2="127.0"/>
 <text class="mute" x="506" y="131.0" text-anchor="end">91.4</text>
 <line class="grid" x1="512" x2="866" y1="70.0" y2="70.0"/>
 <text class="mute" x="506" y="74.0" text-anchor="end">101</text>
-<polyline class="line" fill="none" stroke-width="2" points="512.0,172.7 521.1,114.6 530.2,127.9 539.2,92.8 548.3,147.3 557.4,114.0 566.5,114.6 575.5,127.3 584.6,89.2 593.7,144.9 602.8,147.9 611.8,115.2 620.9,132.7 630.0,169.1 639.1,80.7 648.2,120.6 657.2,151.5 666.3,101.9 675.4,136.4 684.5,174.5 693.5,137.6 702.6,107.9 711.7,117.0 720.8,144.9 729.8,150.9 738.9,114.0 748.0,127.9 757.1,109.1 766.2,144.9 775.2,84.9 784.3,79.5 793.4,155.1 802.5,118.8 811.5,154.5 820.6,127.9 829.7,111.0 838.8,116.4 847.8,135.8 856.9,164.8 866.0,81.3"/>
-<circle class="dot" cx="512.0" cy="172.7" r="2.5"><title>f105be1 2026-10-20: 84 ms</title></circle>
-<circle class="dot" cx="521.1" cy="114.6" r="2.5"><title>149357f 2026-10-20: 93 ms</title></circle>
-<circle class="dot" cx="530.2" cy="127.9" r="2.5"><title>630dd28 2026-10-20: 91 ms</title></circle>
-<circle class="dot" cx="539.2" cy="92.8" r="2.5"><title>6043884 2026-10-21: 97 ms</title></circle>
-<circle class="dot" cx="548.3" cy="147.3" r="2.5"><title>6926091 2026-10-21: 88 ms</title></circle>
-<circle class="dot" cx="557.4" cy="114.0" r="2.5"><title>475a320 2026-10-21: 94 ms</title></circle>
-<circle class="dot" cx="566.5" cy="114.6" r="2.5"><title>087013d 2026-10-21: 93 ms</title></circle>
-<circle class="dot" cx="575.5" cy="127.3" r="2.5"><title>f7e1f44 2026-10-21: 91 ms</title></circle>
-<circle class="dot" cx="584.6" cy="89.2" r="2.5"><title>f24ebf9 2026-10-22: 98 ms</title></circle>
-<circle class="dot" cx="593.7" cy="144.9" r="2.5"><title>3f24a57 2026-10-25: 88 ms</title></circle>
-<circle class="dot" cx="602.8" cy="147.9" r="2.5"><title>6827552 2026-10-25: 88 ms</title></circle>
-<circle class="dot" cx="611.8" cy="115.2" r="2.5"><title>e05e41c 2026-11-12: 93 ms</title></circle>
-<circle class="dot" cx="620.9" cy="132.7" r="2.5"><title>db71ead 2026-12-09: 90 ms</title></circle>
-<circle class="dot" cx="630.0" cy="169.1" r="2.5"><title>95f3c1a 2026-12-10: 84 ms</title></circle>
-<circle class="dot" cx="639.1" cy="80.7" r="2.5"><title>5541a0f 2026-12-16: 99 ms</title></circle>
-<circle class="dot" cx="648.2" cy="120.6" r="2.5"><title>894e5f6 2026-12-16: 92 ms</title></circle>
-<circle class="dot" cx="657.2" cy="151.5" r="2.5"><title>a99e919 2026-12-17: 87 ms</title></circle>
-<circle class="dot" cx="666.3" cy="101.9" r="2.5"><title>c51ef11 2026-12-18: 96 ms</title></circle>
-<circle class="dot" cx="675.4" cy="136.4" r="2.5"><title>3f15676 2026-12-19: 90 ms</title></circle>
-<circle class="dot" cx="684.5" cy="174.5" r="2.5"><title>ef0793b 2026-12-19: 84 ms</title></circle>
-<circle class="dot" cx="693.5" cy="137.6" r="2.5"><title>3ea4f0f 2026-12-19: 90 ms</title></circle>
-<circle class="dot" cx="702.6" cy="107.9" r="2.5"><title>59a5a42 2026-12-19: 94 ms</title></circle>
-<circle class="dot" cx="711.7" cy="117.0" r="2.5"><title>ebdb699 2026-12-20: 93 ms</title></circle>
-<circle class="dot" cx="720.8" cy="144.9" r="2.5"><title>dbd63fb 2026-12-20: 88 ms</title></circle>
-<circle class="dot" cx="729.8" cy="150.9" r="2.5"><title>3bbdc77 2026-12-20: 87 ms</title></circle>
-<circle class="dot" cx="738.9" cy="114.0" r="2.5"><title>ff7a9a8 2026-12-20: 94 ms</title></circle>
-<circle class="dot" cx="748.0" cy="127.9" r="2.5"><title>e21931d 2026-12-20: 91 ms</title></circle>
-<circle class="dot" cx="757.1" cy="109.1" r="2.5"><title>7a2e16c 2026-12-21: 94 ms</title></circle>
-<circle class="dot" cx="766.2" cy="144.9" r="2.5"><title>0bfecfe 2026-12-21: 88 ms</title></circle>
-<circle class="dot" cx="775.2" cy="84.9" r="2.5"><title>9907fd2 2026-12-21: 98 ms</title></circle>
-<circle class="dot" cx="784.3" cy="79.5" r="2.5"><title>6f06c41 2026-12-21: 99 ms</title></circle>
-<circle class="dot" cx="793.4" cy="155.1" r="2.5"><title>2c64887 2026-12-21: 87 ms</title></circle>
-<circle class="dot" cx="802.5" cy="118.8" r="2.5"><title>7f5dd5b 2026-12-22: 93 ms</title></circle>
-<circle class="dot" cx="811.5" cy="154.5" r="2.5"><title>6e585f4 2026-12-22: 87 ms</title></circle>
-<circle class="dot" cx="820.6" cy="127.9" r="2.5"><title>6f3f17e 2026-12-22: 91 ms</title></circle>
-<circle class="dot" cx="829.7" cy="111.0" r="2.5"><title>0cf163f 2026-12-22: 94 ms</title></circle>
-<circle class="dot" cx="838.8" cy="116.4" r="2.5"><title>636ddcf 2026-12-23: 93 ms</title></circle>
-<circle class="dot" cx="847.8" cy="135.8" r="2.5"><title>3d99f00 2026-12-23: 90 ms</title></circle>
-<circle class="dot" cx="856.9" cy="164.8" r="2.5"><title>e72d2bd 2026-12-23: 85 ms</title></circle>
-<circle class="dot" cx="866.0" cy="81.3" r="2.5"><title>0e2cbfe 2026-12-23: 99 ms</title></circle>
-<text class="mute" x="512" y="202">f105be1 2026-10-20</text>
-<text class="mute" x="866" y="202" text-anchor="end">0e2cbfe 2026-12-23</text>
+<polyline class="line" fill="none" stroke-width="2" points="512.0,114.6 521.1,127.9 530.2,92.8 539.2,147.3 548.3,114.0 557.4,114.6 566.5,127.3 575.5,89.2 584.6,144.9 593.7,147.9 602.8,115.2 611.8,132.7 620.9,169.1 630.0,80.7 639.1,120.6 648.2,151.5 657.2,101.9 666.3,136.4 675.4,174.5 684.5,137.6 693.5,107.9 702.6,117.0 711.7,144.9 720.8,150.9 729.8,114.0 738.9,127.9 748.0,109.1 757.1,144.9 766.2,84.9 775.2,79.5 784.3,155.1 793.4,118.8 802.5,154.5 811.5,127.9 820.6,111.0 829.7,116.4 838.8,135.8 847.8,164.8 856.9,81.3 866.0,111.0"/>
+<circle class="dot" cx="512.0" cy="114.6" r="2.5"><title>149357f 2026-10-20: 93 ms</title></circle>
+<circle class="dot" cx="521.1" cy="127.9" r="2.5"><title>630dd28 2026-10-20: 91 ms</title></circle>
+<circle class="dot" cx="530.2" cy="92.8" r="2.5"><title>6043884 2026-10-21: 97 ms</title></circle>
+<circle class="dot" cx="539.2" cy="147.3" r="2.5"><title>6926091 2026-10-21: 88 ms</title></circle>
+<circle class="dot" cx="548.3" cy="114.0" r="2.5"><title>475a320 2026-10-21: 94 ms</title></circle>
+<circle class="dot" cx="557.4" cy="114.6" r="2.5"><title>087013d 2026-10-21: 93 ms</title></circle>
+<circle class="dot" cx="566.5" cy="127.3" r="2.5"><title>f7e1f44 2026-10-21: 91 ms</title></circle>
+<circle class="dot" cx="575.5" cy="89.2" r="2.5"><title>f24ebf9 2026-10-22: 98 ms</title></circle>
+<circle class="dot" cx="584.6" cy="144.9" r="2.5"><title>3f24a57 2026-10-25: 88 ms</title></circle>
+<circle class="dot" cx="593.7" cy="147.9" r="2.5"><title>6827552 2026-10-25: 88 ms</title></circle>
+<circle class="dot" cx="602.8" cy="115.2" r="2.5"><title>e05e41c 2026-11-12: 93 ms</title></circle>
+<circle class="dot" cx="611.8" cy="132.7" r="2.5"><title>db71ead 2026-12-09: 90 ms</title></circle>
+<circle class="dot" cx="620.9" cy="169.1" r="2.5"><title>95f3c1a 2026-12-10: 84 ms</title></circle>
+<circle class="dot" cx="630.0" cy="80.7" r="2.5"><title>5541a0f 2026-12-16: 99 ms</title></circle>
+<circle class="dot" cx="639.1" cy="120.6" r="2.5"><title>894e5f6 2026-12-16: 92 ms</title></circle>
+<circle class="dot" cx="648.2" cy="151.5" r="2.5"><title>a99e919 2026-12-17: 87 ms</title></circle>
+<circle class="dot" cx="657.2" cy="101.9" r="2.5"><title>c51ef11 2026-12-18: 96 ms</title></circle>
+<circle class="dot" cx="666.3" cy="136.4" r="2.5"><title>3f15676 2026-12-19: 90 ms</title></circle>
+<circle class="dot" cx="675.4" cy="174.5" r="2.5"><title>ef0793b 2026-12-19: 84 ms</title></circle>
+<circle class="dot" cx="684.5" cy="137.6" r="2.5"><title>3ea4f0f 2026-12-19: 90 ms</title></circle>
+<circle class="dot" cx="693.5" cy="107.9" r="2.5"><title>59a5a42 2026-12-19: 94 ms</title></circle>
+<circle class="dot" cx="702.6" cy="117.0" r="2.5"><title>ebdb699 2026-12-20: 93 ms</title></circle>
+<circle class="dot" cx="711.7" cy="144.9" r="2.5"><title>dbd63fb 2026-12-20: 88 ms</title></circle>
+<circle class="dot" cx="720.8" cy="150.9" r="2.5"><title>3bbdc77 2026-12-20: 87 ms</title></circle>
+<circle class="dot" cx="729.8" cy="114.0" r="2.5"><title>ff7a9a8 2026-12-20: 94 ms</title></circle>
+<circle class="dot" cx="738.9" cy="127.9" r="2.5"><title>e21931d 2026-12-20: 91 ms</title></circle>
+<circle class="dot" cx="748.0" cy="109.1" r="2.5"><title>7a2e16c 2026-12-21: 94 ms</title></circle>
+<circle class="dot" cx="757.1" cy="144.9" r="2.5"><title>0bfecfe 2026-12-21: 88 ms</title></circle>
+<circle class="dot" cx="766.2" cy="84.9" r="2.5"><title>9907fd2 2026-12-21: 98 ms</title></circle>
+<circle class="dot" cx="775.2" cy="79.5" r="2.5"><title>6f06c41 2026-12-21: 99 ms</title></circle>
+<circle class="dot" cx="784.3" cy="155.1" r="2.5"><title>2c64887 2026-12-21: 87 ms</title></circle>
+<circle class="dot" cx="793.4" cy="118.8" r="2.5"><title>7f5dd5b 2026-12-22: 93 ms</title></circle>
+<circle class="dot" cx="802.5" cy="154.5" r="2.5"><title>6e585f4 2026-12-22: 87 ms</title></circle>
+<circle class="dot" cx="811.5" cy="127.9" r="2.5"><title>6f3f17e 2026-12-22: 91 ms</title></circle>
+<circle class="dot" cx="820.6" cy="111.0" r="2.5"><title>0cf163f 2026-12-22: 94 ms</title></circle>
+<circle class="dot" cx="829.7" cy="116.4" r="2.5"><title>636ddcf 2026-12-23: 93 ms</title></circle>
+<circle class="dot" cx="838.8" cy="135.8" r="2.5"><title>3d99f00 2026-12-23: 90 ms</title></circle>
+<circle class="dot" cx="847.8" cy="164.8" r="2.5"><title>e72d2bd 2026-12-23: 85 ms</title></circle>
+<circle class="dot" cx="856.9" cy="81.3" r="2.5"><title>0e2cbfe 2026-12-23: 99 ms</title></circle>
+<circle class="dot" cx="866.0" cy="111.0" r="2.5"><title>e788b9f 2026-12-23: 94 ms</title></circle>
+<text class="mute" x="512" y="202">149357f 2026-10-20</text>
+<text class="mute" x="866" y="202" text-anchor="end">e788b9f 2026-12-23</text>
 <rect class="panel" x="20" y="230" width="420" height="170" rx="4"/>
-<text class="fg" x="30" y="248" font-weight="600">max-28 - latest 786 ms</text>
+<text class="fg" x="30" y="248" font-weight="600">max-28 - latest 958 ms</text>
 <line class="grid" x1="72" x2="426" y1="374.0" y2="374.0"/>
 <text class="mute" x="66" y="378.0" text-anchor="end">547</text>
 <line class="grid" x1="72" x2="426" y1="317.0" y2="317.0"/>
 <text class="mute" x="66" y="321.0" text-anchor="end">809</text>
 <line class="grid" x1="72" x2="426" y1="260.0" y2="260.0"/>
 <text class="mute" x="66" y="264.0" text-anchor="end">1.07e+03</text>
-<polyline class="line" fill="none" stroke-width="2" points="72.0,286.3 81.3,285.2 90.6,357.4 99.9,280.0 109.3,302.1 118.6,326.4 127.9,309.8 137.2,359.6 146.5,275.3 155.8,274.9 165.2,279.0 174.5,278.4 183.8,282.6 193.1,333.3 202.4,269.5 211.7,360.8 221.1,276.1 230.4,276.8 239.7,281.5 249.0,347.1 258.3,321.1 267.6,289.6 276.9,295.1 286.3,350.6 295.6,325.8 304.9,364.5 314.2,318.9 323.5,353.9 332.8,269.7 342.2,321.6 351.5,361.9 360.8,298.0 370.1,358.3 379.4,309.3 388.7,312.8 398.1,325.4 407.4,329.7 416.7,354.9 426.0,322.0"/>
+<polyline class="line" fill="none" stroke-width="2" points="72.0,286.3 81.1,285.2 90.2,357.4 99.2,280.0 108.3,302.1 117.4,326.4 126.5,309.8 135.5,359.6 144.6,275.3 153.7,274.9 162.8,279.0 171.8,278.4 180.9,282.6 190.0,333.3 199.1,269.5 208.2,360.8 217.2,276.1 226.3,276.8 235.4,281.5 244.5,347.1 253.5,321.1 262.6,289.6 271.7,295.1 280.8,350.6 289.8,325.8 298.9,364.5 308.0,318.9 317.1,353.9 326.2,269.7 335.2,321.6 344.3,361.9 353.4,298.0 362.5,358.3 371.5,309.3 380.6,312.8 389.7,325.4 398.8,329.7 407.8,354.9 416.9,322.0 426.0,284.3"/>
 <circle class="dot" cx="72.0" cy="286.3" r="2.5"><title>967acf9 2026-10-17: 950 ms</title></circle>
-<circle class="dot" cx="81.3" cy="285.2" r="2.5"><title>52efdca 2026-10-17: 954 ms</title></circle>
-<circle class="dot" cx="90.6" cy="357.4" r="2.5"><title>0e597f3 2026-10-20: 623 ms</title></circle>
-<circle class="dot" cx="99.9" cy="280.0" r="2.5"><title>f105be1 2026-10-20: 978 ms</title></circle>
-<circle class="dot" cx="109.3" cy="302.1" r="2.5"><title>149357f 2026-10-20: 877 ms</title></circle>
-<circle class="dot" cx="118.6" cy="326.4" r="2.5"><title>630dd28 2026-10-20: 766 ms</title></circle>
-<circle class="dot" cx="127.9" cy="309.8" r="2.5"><title>6043884 2026-10-21: 842 ms</title></circle>
-<circle class="dot" cx="137.2" cy="359.6" r="2.5"><title>6926091 2026-10-21: 613 ms</title></circle>
-<circle class="dot" cx="146.5" cy="275.3" r="2.5"><title>475a320 2026-10-21: 1000 ms</title></circle>
-<circle class="dot" cx="155.8" cy="274.9" r="2.5"><title>087013d 2026-10-21: 1002 ms</title></circle>
-<circle class="dot" cx="165.2" cy="279.0" r="2.5"><title>f7e1f44 2026-10-21: 983 ms</title></circle>
-<circle class="dot" cx="174.5" cy="278.4" r="2.5"><title>f24ebf9 2026-10-22: 986 ms</title></circle>
-<circle class="dot" cx="183.8" cy="282.6" r="2.5"><title>3f24a57 2026-10-25: 967 ms</title></circle>
-<circle class="dot" cx="193.1" cy="333.3" r="2.5"><title>6827552 2026-10-25: 734 ms</title></circle>
-<circle class="dot" cx="202.4" cy="269.5" r="2.5"><title>e05e41c 2026-11-12: 1027 ms</title></circle>
-<circle class="dot" cx="211.7" cy="360.8" r="2.5"><title>db71ead 2026-12-09: 608 ms</title></circle>
-<circle class="dot" cx="221.1" cy="276.1" r="2.5"><title>95f3c1a 2026-12-10: 996 ms</title></circle>
-<circle class="dot" cx="230.4" cy="276.8" r="2.5"><title>894e5f6 2026-12-16: 993 ms</title></circle>
-<circle class="dot" cx="239.7" cy="281.5" r="2.5"><title>a99e919 2026-12-17: 972 ms</title></circle>
-<circle class="dot" cx="249.0" cy="347.1" r="2.5"><title>c51ef11 2026-12-18: 670 ms</title></circle>
-<circle class="dot" cx="258.3" cy="321.1" r="2.5"><title>3f15676 2026-12-19: 790 ms</title></circle>
-<circle class="dot" cx="267.6" cy="289.6" r="2.5"><title>3ea4f0f 2026-12-19: 934 ms</title></circle>
-<circle class="dot" cx="276.9" cy="295.1" r="2.5"><title>59a5a42 2026-12-19: 909 ms</title></circle>
-<circle class="dot" cx="286.3" cy="350.6" r="2.5"><title>ebdb699 2026-12-20: 654 ms</title></circle>
-<circle class="dot" cx="295.6" cy="325.8" r="2.5"><title>dbd63fb 2026-12-20: 768 ms</title></circle>
-<circle class="dot" cx="304.9" cy="364.5" r="2.5"><title>3bbdc77 2026-12-20: 591 ms</title></circle>
-<circle class="dot" cx="314.2" cy="318.9" r="2.5"><title>ff7a9a8 2026-12-20: 800 ms</title></circle>
-<circle class="dot" cx="323.5" cy="353.9" r="2.5"><title>e21931d 2026-12-20: 639 ms</title></circle>
-<circle class="dot" cx="332.8" cy="269.7" r="2.5"><title>7a2e16c 2026-12-21: 1026 ms</title></circle>
-<circle class="dot" cx="342.2" cy="321.6" r="2.5"><title>0bfecfe 2026-12-21: 788 ms</title></circle>
-<circle class="dot" cx="351.5" cy="361.9" r="2.5"><title>6f06c41 2026-12-21: 603 ms</title></circle>
-<circle class="dot" cx="360.8" cy="298.0" r="2.5"><title>7f5dd5b 2026-12-22: 896 ms</title></circle>
-<circle class="dot" cx="370.1" cy="358.3" r="2.5"><title>6e585f4 2026-12-22: 619 ms</title></circle>
-<circle class="dot" cx="379.4" cy="309.3" r="2.5"><title>6f3f17e 2026-12-22: 844 ms</title></circle>
-<circle class="dot" cx="388.7" cy="312.8" r="2.5"><title>0cf163f 2026-12-22: 828 ms</title></circle>
-<circle class="dot" cx="398.1" cy="325.4" r="2.5"><title>636ddcf 2026-12-23: 770 ms</title></circle>
-<circle class="dot" cx="407.4" cy="329.7" r="2.5"><title>3d99f00 2026-12-23: 750 ms</title></circle>
-<circle class="dot" cx="416.7" cy="354.9" r="2.5"><title>e72d2bd 2026-12-23: 635 ms</title></circle>
-<circle class="dot" cx="426.0" cy="322.0" r="2.5"><title>0e2cbfe 2026-12-23: 786 ms</title></circle>
+<circle class="dot" cx="81.1" cy="285.2" r="2.5"><title>52efdca 2026-10-17: 954 ms</title></circle>
+<circle class="dot" cx="90.2" cy="357.4" r="2.5"><title>0e597f3 2026-10-20: 623 ms</title></circle>
+<circle class="dot" cx="99.2" cy="280.0" r="2.5"><title>f105be1 2026-10-20: 978 ms</title></circle>
+<circle class="dot" cx="108.3" cy="302.1" r="2.5"><title>149357f 2026-10-20: 877 ms</title></circle>
+<circle class="dot" cx="117.4" cy="326.4" r="2.5"><title>630dd28 2026-10-20: 766 ms</title></circle>
+<circle class="dot" cx="126.5" cy="309.8" r="2.5"><title>6043884 2026-10-21: 842 ms</title></circle>
+<circle class="dot" cx="135.5" cy="359.6" r="2.5"><title>6926091 2026-10-21: 613 ms</title></circle>
+<circle class="dot" cx="144.6" cy="275.3" r="2.5"><title>475a320 2026-10-21: 1000 ms</title></circle>
+<circle class="dot" cx="153.7" cy="274.9" r="2.5"><title>087013d 2026-10-21: 1002 ms</title></circle>
+<circle class="dot" cx="162.8" cy="279.0" r="2.5"><title>f7e1f44 2026-10-21: 983 ms</title></circle>
+<circle class="dot" cx="171.8" cy="278.4" r="2.5"><title>f24ebf9 2026-10-22: 986 ms</title></circle>
+<circle class="dot" cx="180.9" cy="282.6" r="2.5"><title>3f24a57 2026-10-25: 967 ms</title></circle>
+<circle class="dot" cx="190.0" cy="333.3" r="2.5"><title>6827552 2026-10-25: 734 ms</title></circle>
+<circle class="dot" cx="199.1" cy="269.5" r="2.5"><title>e05e41c 2026-11-12: 1027 ms</title></circle>
+<circle class="dot" cx="208.2" cy="360.8" r="2.5"><title>db71ead 2026-12-09: 608 ms</title></circle>
+<circle class="dot" cx="217.2" cy="276.1" r="2.5"><title>95f3c1a 2026-12-10: 996 ms</title></circle>
+<circle class="dot" cx="226.3" cy="276.8" r="2.5"><title>894e5f6 2026-12-16: 993 ms</title></circle>
+<circle class="dot" cx="235.4" cy="281.5" r="2.5"><title>a99e919 2026-12-17: 972 ms</title></circle>
+<circle class="dot" cx="244.5" cy="347.1" r="2.5"><title>c51ef11 2026-12-18: 670 ms</title></circle>
+<circle class="dot" cx="253.5" cy="321.1" r="2.5"><title>3f15676 2026-12-19: 790 ms</title></circle>
+<circle class="dot" cx="262.6" cy="289.6" r="2.5"><title>3ea4f0f 2026-12-19: 934 ms</title></circle>
+<circle class="dot" cx="271.7" cy="295.1" r="2.5"><title>59a5a42 2026-12-19: 909 ms</title></circle>
+<circle class="dot" cx="280.8" cy="350.6" r="2.5"><title>ebdb699 2026-12-20: 654 ms</title></circle>
+<circle class="dot" cx="289.8" cy="325.8" r="2.5"><title>dbd63fb 2026-12-20: 768 ms</title></circle>
+<circle class="dot" cx="298.9" cy="364.5" r="2.5"><title>3bbdc77 2026-12-20: 591 ms</title></circle>
+<circle class="dot" cx="308.0" cy="318.9" r="2.5"><title>ff7a9a8 2026-12-20: 800 ms</title></circle>
+<circle class="dot" cx="317.1" cy="353.9" r="2.5"><title>e21931d 2026-12-20: 639 ms</title></circle>
+<circle class="dot" cx="326.2" cy="269.7" r="2.5"><title>7a2e16c 2026-12-21: 1026 ms</title></circle>
+<circle class="dot" cx="335.2" cy="321.6" r="2.5"><title>0bfecfe 2026-12-21: 788 ms</title></circle>
+<circle class="dot" cx="344.3" cy="361.9" r="2.5"><title>6f06c41 2026-12-21: 603 ms</title></circle>
+<circle class="dot" cx="353.4" cy="298.0" r="2.5"><title>7f5dd5b 2026-12-22: 896 ms</title></circle>
+<circle class="dot" cx="362.5" cy="358.3" r="2.5"><title>6e585f4 2026-12-22: 619 ms</title></circle>
+<circle class="dot" cx="371.5" cy="309.3" r="2.5"><title>6f3f17e 2026-12-22: 844 ms</title></circle>
+<circle class="dot" cx="380.6" cy="312.8" r="2.5"><title>0cf163f 2026-12-22: 828 ms</title></circle>
+<circle class="dot" cx="389.7" cy="325.4" r="2.5"><title>636ddcf 2026-12-23: 770 ms</title></circle>
+<circle class="dot" cx="398.8" cy="329.7" r="2.5"><title>3d99f00 2026-12-23: 750 ms</title></circle>
+<circle class="dot" cx="407.8" cy="354.9" r="2.5"><title>e72d2bd 2026-12-23: 635 ms</title></circle>
+<circle class="dot" cx="416.9" cy="322.0" r="2.5"><title>0e2cbfe 2026-12-23: 786 ms</title></circle>
+<circle class="dot" cx="426.0" cy="284.3" r="2.5"><title>e788b9f 2026-12-23: 958 ms</title></circle>
 <text class="mute" x="72" y="392">967acf9 2026-10-17</text>
-<text class="mute" x="426" y="392" text-anchor="end">0e2cbfe 2026-12-23</text>
+<text class="mute" x="426" y="392" text-anchor="end">e788b9f 2026-12-23</text>
 <rect class="panel" x="460" y="230" width="420" height="170" rx="4"/>
-<text class="fg" x="470" y="248" font-weight="600">sharing - latest 94 ms</text>
+<text class="fg" x="470" y="248" font-weight="600">sharing - latest 91 ms</text>
 <line class="grid" x1="512" x2="866" y1="374.0" y2="374.0"/>
 <text class="mute" x="506" y="378.0" text-anchor="end">80.1</text>
 <line class="grid" x1="512" x2="866" y1="317.0" y2="317.0"/>
 <text class="mute" x="506" y="321.0" text-anchor="end">100</text>
 <line class="grid" x1="512" x2="866" y1="260.0" y2="260.0"/>
 <text class="mute" x="506" y="264.0" text-anchor="end">120</text>
-<polyline class="line" fill="none" stroke-width="2" points="512.0,364.5 521.1,345.7 530.2,326.0 539.2,350.2 548.3,336.3 557.4,338.0 566.5,340.8 575.5,337.4 584.6,318.9 593.7,339.7 602.8,350.2 611.8,330.3 620.9,330.3 630.0,340.8 639.1,350.2 648.2,321.7 657.2,350.2 666.3,360.5 675.4,349.7 684.5,359.7 693.5,352.5 702.6,343.1 711.7,333.7 720.8,269.5 729.8,350.2 738.9,343.4 748.0,335.7 757.1,350.0 766.2,364.5 775.2,331.1 784.3,335.1 793.4,323.7 802.5,362.2 811.5,342.8 820.6,335.7 829.7,336.0 838.8,340.0 847.8,344.8 856.9,347.7 866.0,335.1"/>
-<circle class="dot" cx="512.0" cy="364.5" r="2.5"><title>f105be1 2026-10-20: 83 ms</title></circle>
-<circle class="dot" cx="521.1" cy="345.7" r="2.5"><title>149357f 2026-10-20: 90 ms</title></circle>
-<circle class="dot" cx="530.2" cy="326.0" r="2.5"><title>630dd28 2026-10-20: 97 ms</title></circle>
-<circle class="dot" cx="539.2" cy="350.2" r="2.5"><title>6043884 2026-10-21: 88 ms</title></circle>
-<circle class="dot" cx="548.3" cy="336.3" r="2.5"><title>6926091 2026-10-21: 93 ms</title></circle>
-<circle class="dot" cx="557.4" cy="338.0" r="2.5"><title>475a320 2026-10-21: 93 ms</title></circle>
-<circle class="dot" cx="566.5" cy="340.8" r="2.5"><title>087013d 2026-10-21: 92 ms</title></circle>
-<circle class="dot" cx="575.5" cy="337.4" r="2.5"><title>f7e1f44 2026-10-21: 93 ms</title></circle>
-<circle class="dot" cx="584.6" cy="318.9" r="2.5"><title>f24ebf9 2026-10-22: 99 ms</title></circle>
-<circle class="dot" cx="593.7" cy="339.7" r="2.5"><title>3f24a57 2026-10-25: 92 ms</title></circle>
-<circle class="dot" cx="602.8" cy="350.2" r="2.5"><title>6827552 2026-10-25: 88 ms</title></circle>
-<circle class="dot" cx="611.8" cy="330.3" r="2.5"><title>e05e41c 2026-11-12: 95 ms</title></circle>
-<circle class="dot" cx="620.9" cy="330.3" r="2.5"><title>db71ead 2026-12-09: 95 ms</title></circle>
-<circle class="dot" cx="630.0" cy="340.8" r="2.5"><title>95f3c1a 2026-12-10: 92 ms</title></circle>
-<circle class="dot" cx="639.1" cy="350.2" r="2.5"><title>5541a0f 2026-12-16: 88 ms</title></circle>
-<circle class="dot" cx="648.2" cy="321.7" r="2.5"><title>894e5f6 2026-12-16: 98 ms</title></circle>
-<circle class="dot" cx="657.2" cy="350.2" r="2.5"><title>a99e919 2026-12-17: 88 ms</title></circle>
-<circle class="dot" cx="666.3" cy="360.5" r="2.5"><title>c51ef11 2026-12-18: 85 ms</title></circle>
-<circle class="dot" cx="675.4" cy="349.7" r="2.5"><title>3f15676 2026-12-19: 89 ms</title></circle>
-<circle class="dot" cx="684.5" cy="359.7" r="2.5"><title>ef0793b 2026-12-19: 85 ms</title></circle>
-<circle class="dot" cx="693.5" cy="352.5" r="2.5"><title>3ea4f0f 2026-12-19: 88 ms</title></circle>
-<circle class="dot" cx="702.6" cy="343.1" r="2.5"><title>59a5a42 2026-12-19: 91 ms</title></circle>
-<circle class="dot" cx="711.7" cy="333.7" r="2.5"><title>ebdb699 2026-12-20: 94 ms</title></circle>
-<circle class="dot" cx="720.8" cy="269.5" r="2.5"><title>dbd63fb 2026-12-20: 117 ms</title></circle>
-<circle class="dot" cx="729.8" cy="350.2" r="2.5"><title>3bbdc77 2026-12-20: 88 ms</title></circle>
-<circle class="dot" cx="738.9" cy="343.4" r="2.5"><title>ff7a9a8 2026-12-20: 91 ms</title></circle>
-<circle class="dot" cx="748.0" cy="335.7" r="2.5"><title>e21931d 2026-12-20: 94 ms</title></circle>
-<circle class="dot" cx="757.1" cy="350.0" r="2.5"><title>7a2e16c 2026-12-21: 88 ms</title></circle>
-<circle class="dot" cx="766.2" cy="364.5" r="2.5"><title>0bfecfe 2026-12-21: 83 ms</title></circle>
-<circle class="dot" cx="775.2" cy="331.1" r="2.5"><title>9907fd2 2026-12-21: 95 ms</title></circle>
-<circle class="dot" cx="784.3" cy="335.1" r="2.5"><title>6f06c41 2026-12-21: 94 ms</title></circle>
-<circle class="dot" cx="793.4" cy="323.7" r="2.5"><title>2c64887 2026-12-21: 98 ms</title></circle>
-<circle class="dot" cx="802.5" cy="362.2" r="2.5"><title>7f5dd5b 2026-12-22: 84 ms</title></circle>
-<circle class="dot" cx="811.5" cy="342.8" r="2.5"><title>6e585f4 2026-12-22: 91 ms</title></circle>
-<circle class="dot" cx="820.6" cy="335.7" r="2.5"><title>6f3f17e 2026-12-22: 94 ms</title></circle>
-<circle class="dot" cx="829.7" cy="336.0" r="2.5"><title>0cf163f 2026-12-22: 93 ms</title></circle>
-<circle class="dot" cx="838.8" cy="340.0" r="2.5"><title>636ddcf 2026-12-23: 92 ms</title></circle>
-<circle class="dot" cx="847.8" cy="344.8" r="2.5"><title>3d99f00 2026-12-23: 90 ms</title></circle>
-<circle class="dot" cx="856.9" cy="347.7" r="2.5"><title>e72d2bd 2026-12-23: 89 ms</title></circle>
-<circle class="dot" cx="866.0" cy="335.1" r="2.5"><title>0e2cbfe 2026-12-23: 94 ms</title></circle>
-<text class="mute" x="512" y="392">f105be1 2026-10-20</text>
-<text class="mute" x="866" y="392" text-anchor="end">0e2cbfe 2026-12-23</text>
+<polyline class="line" fill="none" stroke-width="2" points="512.0,345.7 521.1,326.0 530.2,350.2 539.2,336.3 548.3,338.0 557.4,340.8 566.5,337.4 575.5,318.9 584.6,339.7 593.7,350.2 602.8,330.3 611.8,330.3 620.9,340.8 630.0,350.2 639.1,321.7 648.2,350.2 657.2,360.5 666.3,349.7 675.4,359.7 684.5,352.5 693.5,343.1 702.6,333.7 711.7,269.5 720.8,350.2 729.8,343.4 738.9,335.7 748.0,350.0 757.1,364.5 766.2,331.1 775.2,335.1 784.3,323.7 793.4,362.2 802.5,342.8 811.5,335.7 820.6,336.0 829.7,340.0 838.8,344.8 847.8,347.7 856.9,335.1 866.0,344.0"/>
+<circle class="dot" cx="512.0" cy="345.7" r="2.5"><title>149357f 2026-10-20: 90 ms</title></circle>
+<circle class="dot" cx="521.1" cy="326.0" r="2.5"><title>630dd28 2026-10-20: 97 ms</title></circle>
+<circle class="dot" cx="530.2" cy="350.2" r="2.5"><title>6043884 2026-10-21: 88 ms</title></circle>
+<circle class="dot" cx="539.2" cy="336.3" r="2.5"><title>6926091 2026-10-21: 93 ms</title></circle>
+<circle class="dot" cx="548.3" cy="338.0" r="2.5"><title>475a320 2026-10-21: 93 ms</title></circle>
+<circle class="dot" cx="557.4" cy="340.8" r="2.5"><title>087013d 2026-10-21: 92 ms</title></circle>
+<circle class="dot" cx="566.5" cy="337.4" r="2.5"><title>f7e1f44 2026-10-21: 93 ms</title></circle>
+<circle class="dot" cx="575.5" cy="318.9" r="2.5"><title>f24ebf9 2026-10-22: 99 ms</title></circle>
+<circle class="dot" cx="584.6" cy="339.7" r="2.5"><title>3f24a57 2026-10-25: 92 ms</title></circle>
+<circle class="dot" cx="593.7" cy="350.2" r="2.5"><title>6827552 2026-10-25: 88 ms</title></circle>
+<circle class="dot" cx="602.8" cy="330.3" r="2.5"><title>e05e41c 2026-11-12: 95 ms</title></circle>
+<circle class="dot" cx="611.8" cy="330.3" r="2.5"><title>db71ead 2026-12-09: 95 ms</title></circle>
+<circle class="dot" cx="620.9" cy="340.8" r="2.5"><title>95f3c1a 2026-12-10: 92 ms</title></circle>
+<circle class="dot" cx="630.0" cy="350.2" r="2.5"><title>5541a0f 2026-12-16: 88 ms</title></circle>
+<circle class="dot" cx="639.1" cy="321.7" r="2.5"><title>894e5f6 2026-12-16: 98 ms</title></circle>
+<circle class="dot" cx="648.2" cy="350.2" r="2.5"><title>a99e919 2026-12-17: 88 ms</title></circle>
+<circle class="dot" cx="657.2" cy="360.5" r="2.5"><title>c51ef11 2026-12-18: 85 ms</title></circle>
+<circle class="dot" cx="666.3" cy="349.7" r="2.5"><title>3f15676 2026-12-19: 89 ms</title></circle>
+<circle class="dot" cx="675.4" cy="359.7" r="2.5"><title>ef0793b 2026-12-19: 85 ms</title></circle>
+<circle class="dot" cx="684.5" cy="352.5" r="2.5"><title>3ea4f0f 2026-12-19: 88 ms</title></circle>
+<circle class="dot" cx="693.5" cy="343.1" r="2.5"><title>59a5a42 2026-12-19: 91 ms</title></circle>
+<circle class="dot" cx="702.6" cy="333.7" r="2.5"><title>ebdb699 2026-12-20: 94 ms</title></circle>
+<circle class="dot" cx="711.7" cy="269.5" r="2.5"><title>dbd63fb 2026-12-20: 117 ms</title></circle>
+<circle class="dot" cx="720.8" cy="350.2" r="2.5"><title>3bbdc77 2026-12-20: 88 ms</title></circle>
+<circle class="dot" cx="729.8" cy="343.4" r="2.5"><title>ff7a9a8 2026-12-20: 91 ms</title></circle>
+<circle class="dot" cx="738.9" cy="335.7" r="2.5"><title>e21931d 2026-12-20: 94 ms</title></circle>
+<circle class="dot" cx="748.0" cy="350.0" r="2.5"><title>7a2e16c 2026-12-21: 88 ms</title></circle>
+<circle class="dot" cx="757.1" cy="364.5" r="2.5"><title>0bfecfe 2026-12-21: 83 ms</title></circle>
+<circle class="dot" cx="766.2" cy="331.1" r="2.5"><title>9907fd2 2026-12-21: 95 ms</title></circle>
+<circle class="dot" cx="775.2" cy="335.1" r="2.5"><title>6f06c41 2026-12-21: 94 ms</title></circle>
+<circle class="dot" cx="784.3" cy="323.7" r="2.5"><title>2c64887 2026-12-21: 98 ms</title></circle>
+<circle class="dot" cx="793.4" cy="362.2" r="2.5"><title>7f5dd5b 2026-12-22: 84 ms</title></circle>
+<circle class="dot" cx="802.5" cy="342.8" r="2.5"><title>6e585f4 2026-12-22: 91 ms</title></circle>
+<circle class="dot" cx="811.5" cy="335.7" r="2.5"><title>6f3f17e 2026-12-22: 94 ms</title></circle>
+<circle class="dot" cx="820.6" cy="336.0" r="2.5"><title>0cf163f 2026-12-22: 93 ms</title></circle>
+<circle class="dot" cx="829.7" cy="340.0" r="2.5"><title>636ddcf 2026-12-23: 92 ms</title></circle>
+<circle class="dot" cx="838.8" cy="344.8" r="2.5"><title>3d99f00 2026-12-23: 90 ms</title></circle>
+<circle class="dot" cx="847.8" cy="347.7" r="2.5"><title>e72d2bd 2026-12-23: 89 ms</title></circle>
+<circle class="dot" cx="856.9" cy="335.1" r="2.5"><title>0e2cbfe 2026-12-23: 94 ms</title></circle>
+<circle class="dot" cx="866.0" cy="344.0" r="2.5"><title>e788b9f 2026-12-23: 91 ms</title></circle>
+<text class="mute" x="512" y="392">149357f 2026-10-20</text>
+<text class="mute" x="866" y="392" text-anchor="end">e788b9f 2026-12-23</text>
 </svg>
