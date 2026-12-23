@@ -16,8 +16,13 @@ CONFIG = {
     "game_creation": {"map_x": 7, "map_y": 7, "starting_year": 1990, "landscape": "temperate"},
     "difficulty": {"terrain_type": 0, "number_towns": 1, "max_no_competitors": 0, "industry_density": 1, "quantity_sea_lakes": 1},
 }
-BUILD_TOOLS = {"change_loan", "buy_vehicles", "buy_used_vehicle", "build_road", "build_rail", "build_signals", "build_depot",
-               "build_rail_station", "build_road_stop", "build_dock", "build_airport", "buy_land", "clear_tiles", "shape_land"}
+BUILD_TOOLS = {"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot",
+               "build_dock", "build_lock", "build_rail", "build_rail_station", "build_road", "build_road_stop",
+               "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_used_vehicle", "buy_vehicles",
+               "change_loan", "clear_tiles", "clone_vehicle", "convert_rail", "convert_road", "delete_orders",
+               "draw_plan", "edit_order", "refit_vehicles", "remove_plan", "remove_rail", "remove_road",
+               "remove_signals", "remove_station_part", "sell_vehicles", "send_to_depot", "shape_land",
+               "share_or_copy_orders", "start_stop_vehicles"}
 
 
 def find_site(b, w: int, h: int, avoid=()) -> tuple[int, int]:

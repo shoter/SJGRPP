@@ -87,6 +87,9 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddTrainTools(list);
 		McpAddWorldTools(list);
 		McpAddBuildTools(list);
+		McpAddConstructionTools(list);
+		McpAddOperateTools(list);
+		McpAddPlanTools(list);
 		AddEstimateTool(list);
 		return list;
 	}();
@@ -99,21 +102,35 @@ static const McpToolDef *FindTool(std::string_view name)
 	return it == GetTools().end() ? nullptr : &*it;
 }
 
-/** Describe the parameters of a tool as JSON schema. */
-static McpJson MakeInputSchema(const McpToolDef &tool)
-{
-	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string", "object"};
+static McpJson MakeInputSchema(const std::vector<McpParam> &params);
 
+/** Describe a parameter as JSON schema. */
+static McpJson MakeParamSchema(const McpParam &param)
+{
+	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string", "object", "array"};
+
+	McpJson property = {{"type", TYPE_NAMES[to_underlying(param.type)]}};
+	if (!param.description.empty()) property["description"] = param.description;
+	if (param.type == McpParamType::Integer) {
+		property["minimum"] = param.min;
+		property["maximum"] = param.max;
+	}
+	if (param.type == McpParamType::List) {
+		property["minItems"] = param.min;
+		property["maxItems"] = param.max;
+		property["items"] = param.items.front().name.empty() ? MakeParamSchema(param.items.front()) : MakeInputSchema(param.items);
+	}
+	if (!param.values.empty()) property["enum"] = param.values;
+	return property;
+}
+
+/** Describe the parameters of a tool, or the fields of an item of a list, as JSON schema. */
+static McpJson MakeInputSchema(const std::vector<McpParam> &params)
+{
 	McpJson properties = McpJson::object();
 	McpJson required = McpJson::array();
-	for (const McpParam &param : tool.params) {
-		McpJson property = {{"type", TYPE_NAMES[to_underlying(param.type)]}, {"description", param.description}};
-		if (param.type == McpParamType::Integer) {
-			property["minimum"] = param.min;
-			property["maximum"] = param.max;
-		}
-		if (!param.values.empty()) property["enum"] = param.values;
-		properties[std::string{param.name}] = std::move(property);
+	for (const McpParam &param : params) {
+		properties[std::string{param.name}] = MakeParamSchema(param);
 		if (param.required) required.push_back(param.name);
 	}
 
@@ -135,7 +152,7 @@ const McpJson &McpGetToolList()
 				{"name", tool.name},
 				{"title", tool.title},
 				{"description", tool.description},
-				{"inputSchema", MakeInputSchema(tool)},
+				{"inputSchema", MakeInputSchema(tool.params)},
 				{"annotations", {{"readOnlyHint", !tool.act}, {"destructiveHint", tool.destructive}, {"idempotentHint", !tool.act}, {"openWorldHint", false}}},
 			});
 		}
@@ -155,44 +172,73 @@ bool McpIsGameReadable()
 	return !HasModalProgress() && (_game_mode == GameMode::Normal || _game_mode == GameMode::Editor);
 }
 
-/** Check the arguments of a call against the parameters of the tool. */
-static void CheckArguments(const McpToolDef &tool, const nlohmann::json &arguments)
+static void CheckArguments(const std::vector<McpParam> &params, const nlohmann::json &arguments, const std::string &where = {});
+
+/**
+ * Check a value against a parameter.
+ * @param key What the value is called in errors.
+ */
+static void CheckArgument(const McpParam &param, const nlohmann::json &value, const std::string &key)
+{
+	switch (param.type) {
+		case McpParamType::Integer:
+			if (!value.is_number_integer()) throw McpToolError{fmt::format("Argument '{}' must be an integer", key)};
+			if ((value.is_number_unsigned() && value.get<uint64_t>() > static_cast<uint64_t>(param.max)) || value.get<int64_t>() < param.min || value.get<int64_t>() > param.max) {
+				throw McpToolError{fmt::format("Argument '{}' must be from {} to {}", key, param.min, param.max)};
+			}
+			break;
+
+		case McpParamType::Boolean:
+			if (!value.is_boolean()) throw McpToolError{fmt::format("Argument '{}' must be true or false", key)};
+			break;
+
+		case McpParamType::String:
+			if (!value.is_string()) throw McpToolError{fmt::format("Argument '{}' must be a string", key)};
+			if (!param.values.empty() && std::ranges::find(param.values, value.get_ref<const std::string &>()) == param.values.end()) {
+				throw McpToolError{fmt::format("Argument '{}' must be one of: {}", key, JoinNames(param.values))};
+			}
+			break;
+
+		case McpParamType::Object:
+			if (!value.is_object()) throw McpToolError{fmt::format("Argument '{}' must be an object", key)};
+			break;
+
+		case McpParamType::List:
+			if (!value.is_array()) throw McpToolError{fmt::format("Argument '{}' must be a list", key)};
+			if (static_cast<int64_t>(value.size()) < param.min || static_cast<int64_t>(value.size()) > param.max) {
+				throw McpToolError{fmt::format("Argument '{}' must have from {} to {} items", key, param.min, param.max)};
+			}
+			for (size_t i = 0; i < value.size(); i++) {
+				const std::string item = fmt::format("{}[{}]", key, i);
+				if (param.items.front().name.empty()) {
+					CheckArgument(param.items.front(), value[i], item);
+				} else {
+					if (!value[i].is_object()) throw McpToolError{fmt::format("Argument '{}' must be an object", item)};
+					CheckArguments(param.items, value[i], item + ".");
+				}
+			}
+			break;
+	}
+}
+
+/**
+ * Check the arguments of a call against the parameters of the tool.
+ * @param where Text before the names in errors, for the fields of an item of a list.
+ */
+static void CheckArguments(const std::vector<McpParam> &params, const nlohmann::json &arguments, const std::string &where)
 {
 	for (const auto &[key, value] : arguments.items()) {
-		auto it = std::ranges::find(tool.params, key, &McpParam::name);
-		if (it == tool.params.end()) {
+		auto it = std::ranges::find(params, key, &McpParam::name);
+		if (it == params.end()) {
 			std::string names;
-			for (const McpParam &param : tool.params) names += fmt::format("{}{}", names.empty() ? "" : ", ", param.name);
-			throw McpToolError{fmt::format("Unknown argument '{}', this tool has: {}", key, names.empty() ? "no arguments" : names)};
+			for (const McpParam &param : params) names += fmt::format("{}{}", names.empty() ? "" : ", ", param.name);
+			throw McpToolError{fmt::format("Unknown argument '{}{}', {} has: {}", where, key, where.empty() ? "this tool" : "it", names.empty() ? "no arguments" : names)};
 		}
-
-		switch (it->type) {
-			case McpParamType::Integer:
-				if (!value.is_number_integer()) throw McpToolError{fmt::format("Argument '{}' must be an integer", key)};
-				if ((value.is_number_unsigned() && value.get<uint64_t>() > static_cast<uint64_t>(it->max)) || value.get<int64_t>() < it->min || value.get<int64_t>() > it->max) {
-					throw McpToolError{fmt::format("Argument '{}' must be from {} to {}", key, it->min, it->max)};
-				}
-				break;
-
-			case McpParamType::Boolean:
-				if (!value.is_boolean()) throw McpToolError{fmt::format("Argument '{}' must be true or false", key)};
-				break;
-
-			case McpParamType::String:
-				if (!value.is_string()) throw McpToolError{fmt::format("Argument '{}' must be a string", key)};
-				if (!it->values.empty() && std::ranges::find(it->values, value.get_ref<const std::string &>()) == it->values.end()) {
-					throw McpToolError{fmt::format("Argument '{}' must be one of: {}", key, JoinNames(it->values))};
-				}
-				break;
-
-			case McpParamType::Object:
-				if (!value.is_object()) throw McpToolError{fmt::format("Argument '{}' must be an object", key)};
-				break;
-		}
+		CheckArgument(*it, value, where + key);
 	}
 
-	for (const McpParam &param : tool.params) {
-		if (param.required && !arguments.contains(param.name)) throw McpToolError{fmt::format("Argument '{}' is missing", param.name)};
+	for (const McpParam &param : params) {
+		if (param.required && !arguments.contains(param.name)) throw McpToolError{fmt::format("Argument '{}{}' is missing", where, param.name)};
 	}
 }
 
@@ -209,7 +255,7 @@ static McpToolResult EstimateCost(const McpArgs &args)
 	const std::string name = args.Str("tool");
 	const McpToolDef *tool = FindTool(name);
 	assert(tool != nullptr && tool->act);
-	CheckArguments(*tool, args.Object("arguments"));
+	CheckArguments(tool->params, args.Object("arguments"));
 	CheckCanAct();
 	return McpEstimateAction(tool->act(McpArgs{args.Object("arguments")}));
 }
@@ -241,7 +287,7 @@ McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments)
 	const McpToolDef *tool = FindTool(name);
 	assert(tool != nullptr);
 
-	CheckArguments(*tool, arguments);
+	CheckArguments(tool->params, arguments);
 	if (tool->needs_game && !McpIsGameReadable()) {
 		throw McpToolError{HasModalProgress() ? "The game is busy generating or loading a map, try again later" : "No game is running, only the main menu is open"};
 	}

@@ -468,7 +468,7 @@ bool DoCommandPImplementation(Commands cmd, TileIndex tile, const CommandPayload
 		CheckCaches(true, nullptr, flags);
 	}
 
-	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) McpOnOwnCommand(cmd, tile, res);
+	if (!estimate_only && !only_sending && !(intl_flags & DCIF_NOT_MY_CMD)) McpOnOwnCommand(cmd, tile, *use_payload, res);
 
 	bool quiet = false; // The cost is shown with the cost of the whole paste.
 	if ((intl_flags & (DCIF_NETWORK_COMMAND | DCIF_NOT_MY_CMD)) == DCIF_NETWORK_COMMAND) {
