@@ -38,6 +38,9 @@ def run(ctx):
 
     client = McpClient(port)
     client.initialize()
+    info = client.tool("get_game_info")
+    ctx.check_eq(info["multiplayer"], "client", "the client says that it is connected to a server")
+    ctx.check_eq(info.get("server_address"), f"127.0.0.1:{cluster.server_port}", "and gives the address of that server")
     companies = client.tool("list_companies")["companies"]
     ctx.check_eq(sorted(c["id"] for c in companies), sorted(server.objs("company")), "the client gives the companies of all players")
     other = second.info()["local_company"]
@@ -72,5 +75,11 @@ def run(ctx):
     first.console("part")
     first.wait_until(lambda b: not b.info()["networking"], timeout=30, what="client left")
     ctx.check("No game" in (client.tool_error("get_company", company=0) or ""), "in the main menu the tools say that no game runs")
+    ctx.check("server_address" not in client.tool("get_game_info"), "and no address of a server is given")
+    first.console("newgame")
+    first.wait_until(lambda b: b.info()["game_mode"] == "normal" and not b.info()["networking"], timeout=60, what="single player game")
+    info = client.tool("get_game_info")
+    ctx.check_eq(info["multiplayer"], "no", "the client plays alone now")
+    ctx.check("server_address" not in info, "the address of the server which it left is not given in a game of its own")
     problems = [p for p in cluster.health() if "client1" not in p]
     ctx.check(not problems, "no desync/disconnect messages: " + "; ".join(problems[:5]))

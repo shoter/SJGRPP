@@ -26,7 +26,7 @@ Two copies of the game on one computer need different ports.
 
 | Tool | |
 | --- | --- |
-| `get_game_info` | Date, map, currency and units of all other results, own company, economy settings. |
+| `get_game_info` | Name and address of the server when connected to one, date, map, currency and units of all other results, own company, economy settings. |
 | `list_companies`, `get_company` | Finances, performance rating, infrastructure and its cost, fees for sharing it. |
 | `list_vehicles`, `get_vehicle` | Position, status, cargo, profit, years until the maximum age, average load; all units, orders, timetable, former owners, trips on car ferries. |
 | `summarize_vehicles` | Numbers, profits, running costs, ages and loads of many vehicles, by company, type, cargo, model, group or status. |
