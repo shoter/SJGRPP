@@ -1,1 +1,1 @@
-AI assistants such as Claude can read your running game through a built-in local MCP server.
+AI assistants can calculate cargo payments and search for used vehicles, prices and nearby places.

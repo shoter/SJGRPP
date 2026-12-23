@@ -11,6 +11,7 @@
 #define CARGO_PAYMENT_CALC_H
 
 #include "core/math_func.hpp"
+#include "cargo_type.h"
 #include "date_type.h"
 #include "economy_type.h"
 #include "vehicle_type.h"
@@ -103,5 +104,32 @@ inline uint GetCargoCalcRateShare(int64_t income, int64_t full_income)
 	if (income >= full_income) return 100;
 	return static_cast<uint>((static_cast<uint64_t>(income) * 100 + static_cast<uint64_t>(full_income) / 2) / static_cast<uint64_t>(full_income));
 }
+
+/** What the cargo payment calculator is asked, and its answer. */
+struct CargoPaymentCalculation {
+	CargoType cargo = INVALID_CARGO;               ///< Cargo which is delivered.
+	VehicleType vehicle_type = VehicleType::Train; ///< Type of the vehicle.
+	uint amount = 100;                             ///< Amount of cargo.
+	uint distance = 100;                           ///< Distance between the stations, which is paid for.
+	uint travelled = 100;                          ///< Distance travelled by the vehicle, when it is not the distance between the stations.
+	bool same_distance = true;                     ///< The distance travelled is the distance between the stations.
+	uint speed = 100;                              ///< Speed of the vehicle, in the velocity unit of the game.
+
+	uint speed_kmhish = 0;                         ///< Result: the speed in km-ish/h.
+	uint ticks = 0;                                ///< Result: the time in transit.
+	uint16_t periods = 0;                          ///< Result: the cargo aging periods in transit.
+	Money income = 0;                              ///< Result: the income of the delivery.
+	Money income_per_tile = 0;                     ///< Result: the income per tile travelled.
+	uint rate_share = 0;                           ///< Result: the share of the full payment rate, in percent.
+
+	/** Get the distance travelled by the vehicle. */
+	uint Travelled() const
+	{
+		return this->same_distance ? this->distance : this->travelled;
+	}
+
+	void ValidateCargo();
+	void Calculate();
+};
 
 #endif /* CARGO_PAYMENT_CALC_H */

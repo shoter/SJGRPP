@@ -11,13 +11,16 @@
 #include "mcp_tools_internal.h"
 #include "cargotype.h"
 #include "company_base.h"
+#include "company_func.h"
 #include "date_func.h"
+#include "economy_func.h"
 #include "industry.h"
 #include "map_func.h"
 #include "newgrf_airport.h"
 #include "overseas.h"
 #include "sector_func.h"
 #include "station_base.h"
+#include "station_func.h"
 #include "strings_func.h"
 #include "tilearea_type.h"
 #include "town.h"
@@ -28,6 +31,7 @@
 #include "table/strings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 
 #include "safeguards.h"
@@ -59,6 +63,37 @@ static McpJson StationsNear(const StationList &stations)
 
 /* ---- Towns ---- */
 
+/** Get what a town thinks of a company, in the words of the town window. */
+static std::string RatingName(const Town *t, CompanyID company)
+{
+	if (!t->have_ratings.Test(company)) return "none yet";
+	const int rating = t->ratings[company];
+	if (rating > RATING_EXCELLENT) return McpText(STR_CARGO_RATING_OUTSTANDING);
+	if (rating > RATING_VERYGOOD) return McpText(STR_CARGO_RATING_EXCELLENT);
+	if (rating > RATING_GOOD) return McpText(STR_CARGO_RATING_VERY_GOOD);
+	if (rating > RATING_MEDIOCRE) return McpText(STR_CARGO_RATING_GOOD);
+	if (rating > RATING_POOR) return McpText(STR_CARGO_RATING_MEDIOCRE);
+	if (rating > RATING_VERYPOOR) return McpText(STR_CARGO_RATING_POOR);
+	if (rating > RATING_APPALLING) return McpText(STR_CARGO_RATING_VERY_POOR);
+	return McpText(STR_CARGO_RATING_APPALLING);
+}
+
+/** Describe what the company of the player can pay the authority of a town for. */
+static McpJson TownActionsToJson(const Town *t)
+{
+	static constexpr std::string_view NAMES[] = {
+		"small_advertising_campaign", "medium_advertising_campaign", "large_advertising_campaign", "road_reconstruction", "statue", "fund_new_buildings", "exclusive_transport_rights", "bribe",
+	};
+	static_assert(lengthof(NAMES) == to_underlying(TownAction::End));
+	const TownActions available = GetMaskOfTownActions(_local_company, t);
+	McpJson list = McpJson::array();
+	for (size_t i = 0; i < lengthof(NAMES); i++) {
+		const TownAction action = static_cast<TownAction>(i);
+		list.push_back({{"action", NAMES[i]}, {"price", McpMoney(_price[Price::TownAction] * GetTownActionCost(action) >> 8)}, {"available_now", available.Test(action)}});
+	}
+	return list;
+}
+
 static McpJson TownBrief(const Town *t)
 {
 	McpJson json = {
@@ -83,17 +118,26 @@ static McpJson TownBrief(const Town *t)
 
 static McpToolResult ListTowns(const McpArgs &args)
 {
+	const McpNear near(args);
+	const CompanyID own_sectors = McpOwnSectorsArg(args);
 	std::vector<const Town *> towns;
 	for (const Town *t : Town::Iterate()) {
+		if (!near.Contains(t->xy)) continue;
+		if (own_sectors != CompanyID::Invalid() && !CompanyHasSectorRightsInArea(TileArea(t->xy, 1, 1), own_sectors)) continue;
 		if (args.Has("min_population") && t->cache.population < args.Int("min_population", 0)) continue;
 		if (args.Has("sector_id") && GetTileSector(t->xy).base() != args.Int("sector_id", 0)) continue;
 		if (!McpNameMatches(args, McpCleanText(GetString(STR_TOWN_NAME, t->index)))) continue;
 		towns.push_back(t);
 	}
-	if (args.Str("sort_by", "population") == "population") {
-		std::ranges::stable_sort(towns, std::ranges::greater{}, [](const Town *t) { return t->cache.population; });
-	}
-	return McpPage(args, "towns", towns, 50, TownBrief);
+	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "population");
+	if (sort == "population") McpSort(towns, true, [](const Town *t) { return t->cache.population; });
+	if (sort == "distance") McpSort(towns, false, [&](const Town *t) { return near.Distance(t->xy); });
+	return McpPage(args, "towns", towns, 50, [&](const Town *t) {
+		McpJson json = TownBrief(t);
+		near.AddDistance(json, t->xy);
+		if (Company::IsValidID(_local_company)) json["rating_of_own_company"] = RatingName(t, _local_company);
+		return json;
+	});
 }
 
 static McpToolResult GetTown(const McpArgs &args)
@@ -136,12 +180,13 @@ static McpToolResult GetTown(const McpArgs &args)
 	McpJson ratings = McpJson::array();
 	for (const Company *c : Company::Iterate()) {
 		if (!t->have_ratings.Test(c->index)) continue;
-		McpJson rating = {{"company", c->index.base()}, {"rating", t->ratings[c->index]}};
+		McpJson rating = {{"company", c->index.base()}, {"rating", t->ratings[c->index]}, {"meaning", RatingName(t, c->index)}};
 		if (t->statues.Test(c->index)) rating["statue"] = true;
 		if (t->unwanted[c->index] != 0) rating["unwanted_months"] = t->unwanted[c->index];
 		ratings.push_back(std::move(rating));
 	}
 	json["company_ratings"] = {{"scale", "-1000 (appalling) to 1000 (outstanding)"}, {"ratings", std::move(ratings)}};
+	if (Company::IsValidID(_local_company)) json["actions_for_own_company"] = TownActionsToJson(t);
 	if (t->exclusivity != CompanyID::Invalid()) json["exclusive_rights"] = {{"company", McpOwner(t->exclusivity)}, {"months_left", t->exclusive_counter}};
 	json["stations_near"] = StationsNear(t->stations_near);
 	if (!t->text.empty()) json["text"] = McpCleanText(t->text.GetDecodedString());
@@ -182,10 +227,27 @@ static McpToolResult ListIndustries(const McpArgs &args)
 	const std::optional<CargoType> produces = args.Has("produces") ? std::optional<CargoType>{McpFindCargo(args.Str("produces"))} : std::nullopt;
 	const std::optional<CargoType> accepts = args.Has("accepts") ? std::optional<CargoType>{McpFindCargo(args.Str("accepts"))} : std::nullopt;
 
+	const McpNear near(args);
+	const CompanyID own_sectors = McpOwnSectorsArg(args);
+
+	/* What an industry produced last month and how much of it was left, of the cargo in 'produces' or of all. */
+	auto production = [&](const Industry *i) {
+		std::pair<uint, uint> sum{};
+		for (const auto &p : i->Produced()) {
+			if (!IsValidCargoType(p.cargo) || (produces.has_value() && p.cargo != *produces)) continue;
+			sum.first += p.history[LAST_MONTH].production;
+			sum.second += p.history[LAST_MONTH].production - std::min(p.history[LAST_MONTH].production, p.history[LAST_MONTH].transported);
+		}
+		return sum;
+	};
+
 	std::vector<const Industry *> industries;
 	for (const Industry *i : Industry::Iterate()) {
 		if (produces.has_value() && !i->IsCargoProduced(*produces)) continue;
 		if (accepts.has_value() && !i->IsCargoAccepted(*accepts)) continue;
+		if (!near.Contains(i->location.tile)) continue;
+		if (own_sectors != CompanyID::Invalid() && !CompanyHasSectorRightsInArea(i->location, own_sectors)) continue;
+		if (args.Has("min_production") && production(i).first < args.Int("min_production", 0)) continue;
 		if (args.Has("sector_id") && GetTileSector(i->location.tile).base() != args.Int("sector_id", 0)) continue;
 		if (args.Bool("not_served", false)) {
 			bool produces_cargo = false;
@@ -200,7 +262,15 @@ static McpToolResult ListIndustries(const McpArgs &args)
 		if (!McpNameMatches(args, McpCleanText(i->GetCachedName()))) continue;
 		industries.push_back(i);
 	}
-	return McpPage(args, "industries", industries, 50, IndustryBrief);
+	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
+	if (sort == "distance") McpSort(industries, false, [&](const Industry *i) { return near.Distance(i->location.tile); });
+	if (sort == "production") McpSort(industries, true, [&](const Industry *i) { return production(i).first; });
+	if (sort == "not_transported") McpSort(industries, true, [&](const Industry *i) { return production(i).second; });
+	return McpPage(args, "industries", industries, 50, [&](const Industry *i) {
+		McpJson json = IndustryBrief(i);
+		near.AddDistance(json, i->location.tile);
+		return json;
+	});
 }
 
 static McpToolResult GetIndustry(const McpArgs &args)
@@ -243,6 +313,42 @@ static McpJson Facilities(const BaseStation *st)
 	return list;
 }
 
+/** Get how full the storage of a station is, in percent. Overseas stations have their own limit. */
+static uint StoragePercent(const Station *st)
+{
+	return st->IsOverseas() ? 0 : static_cast<uint>(static_cast<uint64_t>(st->GetTotalCargoWaiting()) * 100 / std::max<uint>(1, st->GetCargoCapacity()));
+}
+
+/** Get the lowest rating of a station, 256 if it has none. */
+static uint LowestRating(const Station *st)
+{
+	uint lowest = 256;
+	for (const GoodsEntry &ge : st->goods) {
+		if (ge.HasRating()) lowest = std::min<uint>(lowest, ge.rating);
+	}
+	return lowest;
+}
+
+/** Describe how the rating of a cargo comes about, like the tooltip of the rating in the station window. */
+static McpJson RatingParts(const Station *st, const CargoSpec *cs, const GoodsEntry &ge)
+{
+	auto percent = [](int rating) { return static_cast<int>(std::lround(rating * 100.0 / 255)); };
+	auto part = [&](int rating, int max) { return McpJson{{"percent", percent(rating)}, {"max_percent", percent(max)}}; };
+
+	McpJson json = {{"moves_towards_percent", percent(GetTargetRating(st, cs, &ge))}};
+	int newgrf_rating = 0;
+	if (cs->callback_mask.Test(CargoCallbackMask::StationRatingCalc) && GetNewGrfRating(st, cs, &ge, &newgrf_rating)) {
+		json["calculated_by_newgrf"] = {{"percent", percent(newgrf_rating)}};
+	} else {
+		json["speed_of_last_vehicle"] = part(GetSpeedRating(&ge), 42);
+		json["time_since_last_pickup"] = part(GetWaitTimeRating(cs, &ge), 130);
+		json["waiting_cargo"] = part(GetWaitingCargoRating(st, &ge), 40);
+	}
+	json["statue"] = part(GetStatueRating(st), 26);
+	json["age_of_last_vehicle"] = part(GetVehicleAgeRating(&ge), 33);
+	return json;
+}
+
 static McpJson StationBrief(const BaseStation *base)
 {
 	McpJson json = {
@@ -266,6 +372,7 @@ static McpJson StationBrief(const BaseStation *base)
 		cargoes[McpText(cs->name)] = std::move(entry);
 	}
 	json["cargo"] = std::move(cargoes);
+	if (!st->IsOverseas()) json["storage"] = {{"used", st->GetTotalCargoWaiting()}, {"capacity", st->GetCargoCapacity()}, {"percent", StoragePercent(st)}};
 	return json;
 }
 
@@ -275,10 +382,15 @@ static McpToolResult ListStations(const McpArgs &args)
 	const std::optional<CargoType> cargo = McpCargoArg(args);
 	const std::string facility = args.Str("facility");
 
+	const McpNear near(args);
+	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
+
 	std::vector<const BaseStation *> stations;
 	for (const BaseStation *st : BaseStation::Iterate()) {
 		const bool waypoint = Waypoint::IsExpected(st);
 		if (waypoint && !args.Bool("include_waypoints", false)) continue;
+		if (!near.Contains(st->xy)) continue;
+		if (args.Bool("full_only", false) && (waypoint || StoragePercent(Station::From(st)) < 100)) continue;
 		if (company.has_value() && st->owner != *company) continue;
 		if (args.Has("town_id") && (st->town == nullptr || st->town->index.base() != args.Int("town_id", 0))) continue;
 		if (args.Has("sector_id") && GetTileSector(st->xy).base() != args.Int("sector_id", 0)) continue;
@@ -290,7 +402,23 @@ static McpToolResult ListStations(const McpArgs &args)
 		if (!McpNameMatches(args, McpCleanText(st->GetCachedName()))) continue;
 		stations.push_back(st);
 	}
-	return McpPage(args, "stations", stations, 50, StationBrief);
+	if (sort == "distance") McpSort(stations, false, [&](const BaseStation *st) { return near.Distance(st->xy); });
+	if (sort == "waiting") McpSort(stations, true, [&](const BaseStation *st) -> uint {
+		if (!Station::IsExpected(st)) return 0;
+		return cargo.has_value() ? Station::From(st)->goods[*cargo].CargoTotalCount() : Station::From(st)->GetTotalCargoWaiting();
+	});
+	if (sort == "storage") McpSort(stations, true, [](const BaseStation *st) { return Station::IsExpected(st) ? StoragePercent(Station::From(st)) : 0; });
+	if (sort == "lowest_rating") McpSort(stations, false, [&](const BaseStation *st) -> uint {
+		if (!Station::IsExpected(st)) return 256;
+		if (!cargo.has_value()) return LowestRating(Station::From(st));
+		const GoodsEntry &ge = Station::From(st)->goods[*cargo];
+		return ge.HasRating() ? ge.rating : 256;
+	});
+	return McpPage(args, "stations", stations, 50, [&](const BaseStation *st) {
+		McpJson json = StationBrief(st);
+		near.AddDistance(json, st->xy);
+		return json;
+	});
 }
 
 /** Describe amounts by station, largest first. */
@@ -355,9 +483,10 @@ static McpToolResult GetStation(const McpArgs &args)
 
 		McpJson &entry = json["cargo"][name];
 		if (ge.HasVehicleEverTriedLoading()) {
-			entry["days_since_last_pickup"] = ge.time_since_pickup * STATION_RATING_TICKS / DAY_TICKS;
+			entry["days_of_74_ticks_since_last_pickup"] = ge.time_since_pickup * STATION_RATING_TICKS / DAY_TICKS;
 			entry["age_of_last_vehicle_years"] = ge.last_age;
 		}
+		if (ge.HasRating() && !st->IsOverseas()) entry["rating_parts"] = RatingParts(st, cs, ge);
 		std::map<StationID, uint> by_origin;
 		std::map<StationID, uint> by_next_hop;
 		for (const auto &[next, packets] : *ge.ConstCargoList().Packets()) {
@@ -388,7 +517,9 @@ static McpToolResult GetStation(const McpArgs &args)
 
 void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 {
-	static const std::vector<std::string_view> TOWN_SORTS{"population", "id"};
+	static const std::vector<std::string_view> TOWN_SORTS{"population", "id", "distance"};
+	static const std::vector<std::string_view> INDUSTRY_SORTS{"id", "distance", "production", "not_transported"};
+	static const std::vector<std::string_view> STATION_SORTS{"id", "distance", "waiting", "storage", "lowest_rating"};
 	static const std::vector<std::string_view> FACILITIES{"train", "truck", "bus", "airport", "dock"};
 	const McpParam sector{"sector_id", McpParamType::Integer, "Only those in this sector", false, {}, 0, UINT8_MAX};
 
@@ -398,10 +529,12 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 		sector,
 		{"sort_by", McpParamType::String, "Order of the results, largest population first by default", false, TOWN_SORTS},
 	};
+	town_params.push_back(McpOwnSectorsParam());
+	McpAddNearParams(town_params);
 	McpAddPageParams(town_params, 50, 200);
 	tools.push_back({"list_towns", "Towns", "List the towns with position, population, houses and the cargo produced and transported last month.", std::move(town_params), ListTowns});
 	tools.push_back({"get_town", "Town details",
-			"Get everything about one town: growth and the cargo it needs to grow, ratings of the companies, deliveries, stations near. The history of its cargo is in get_graph.",
+			"Get everything about one town: growth and the cargo it needs to grow, ratings of the companies, prices of what its authority offers (advertising, statue, ...), deliveries, stations near. The history of its cargo is in get_graph.",
 			{McpIdParam("Id of the town, from list_towns")}, GetTown});
 
 	std::vector<McpParam> industry_params{
@@ -411,6 +544,10 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 		{"not_served", McpParamType::Boolean, "Only industries which produce cargo, but from which nothing was transported last month"},
 		sector,
 	};
+	industry_params.push_back({"min_production", McpParamType::Integer, "Only industries which produced at least this much last month, of the cargo in 'produces' or of all cargoes"});
+	industry_params.push_back({"sort_by", McpParamType::String, "Order of the results: production and not_transported (amount left over last month) with the largest first, distance with the closest first", false, INDUSTRY_SORTS});
+	industry_params.push_back(McpOwnSectorsParam());
+	McpAddNearParams(industry_params);
 	McpAddPageParams(industry_params, 50, 200);
 	tools.push_back({"list_industries", "Industries", "List the industries (mines, factories, power stations, ...) with position and the cargo they produce and accept.", std::move(industry_params), ListIndustries});
 	tools.push_back({"get_industry", "Industry details",
@@ -426,9 +563,12 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 		sector,
 		{"include_waypoints", McpParamType::Boolean, "Also list waypoints and buoys"},
 	};
+	station_params.push_back({"full_only", McpParamType::Boolean, "Only stations whose storage is full; those reject new cargo and lose rating"});
+	station_params.push_back({"sort_by", McpParamType::String, "Order of the results: waiting (amount of the cargo in 'cargo' or of all) and storage (part in use) with the largest first, lowest_rating with the worst first", false, STATION_SORTS});
+	McpAddNearParams(station_params);
 	McpAddPageParams(station_params, 50, 200);
-	tools.push_back({"list_stations", "Stations", "List the stations with position, facilities, waiting cargo and ratings.", std::move(station_params), ListStations});
+	tools.push_back({"list_stations", "Stations", "List the stations with position, facilities, waiting cargo, ratings and how full the storage is. The storage is shared by all cargoes; a full station rejects new cargo and loses rating.", std::move(station_params), ListStations});
 	tools.push_back({"get_station", "Station details",
-			"Get everything about one station: accepted cargo, waiting cargo by origin and next station, links to other stations with their capacity and usage, loading vehicles, industries in the catchment area. The history of its waiting cargo is in get_graph.",
+			"Get everything about one station: accepted cargo, ratings and what they consist of, waiting cargo by origin and next station, links to other stations with their capacity and usage, loading vehicles, industries in the catchment area. The history of its waiting cargo is in get_graph.",
 			{McpIdParam("Id of the station, from list_stations")}, GetStation});
 }

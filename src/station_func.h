@@ -56,6 +56,18 @@ void FreeTrainStationPlatformReservation(const Train *v);
 Money StationMaintenanceCost(uint32_t num);
 Money AirportMaintenanceCost(Owner owner);
 
+struct CargoSpec;
+struct GoodsEntry;
+
+/* The parts of the rating of a station, out of 255. */
+bool GetNewGrfRating(const Station *st, const CargoSpec *cs, const GoodsEntry *ge, int *new_grf_rating);
+int GetSpeedRating(const GoodsEntry *ge);
+int GetWaitTimeRating(const CargoSpec *cs, const GoodsEntry *ge);
+int GetWaitingCargoRating(const Station *st, const GoodsEntry *ge);
+int GetStatueRating(const Station *st);
+int GetVehicleAgeRating(const GoodsEntry *ge);
+int GetTargetRating(const Station *st, const CargoSpec *cs, const GoodsEntry *ge);
+
 bool ShouldShowBaseStationViewportLabel(const BaseStation *bst);
 
 #endif /* STATION_FUNC_H */
