@@ -6,10 +6,10 @@
  */
 
 /**
- * @file mcp_server.h MCP (Model Context Protocol) server, with which AI assistants can read the state of the running game.
+ * @file mcp_server.h MCP (Model Context Protocol) server, with which AI assistants can read the state of the running game, and play it if the player allows that.
  *
  * The server is off unless the player enables it in the settings (gui.mcp_server), and only listens on 127.0.0.1.
- * It only reads: no tool changes the game or sends anything to a multiplayer server.
+ * Tools only change the game when the player allows it (gui.mcp_server_build), and then only with commands, as a player does.
  * See docs/mcp_server.md.
  */
 
