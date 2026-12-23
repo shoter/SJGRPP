@@ -26,15 +26,21 @@ Two copies of the game on one computer need different ports.
 | Tool | |
 | --- | --- |
 | `get_game_info` | Date, map, currency and units of all other results, own company, economy settings. |
-| `list_companies`, `get_company` | Finances, performance rating, infrastructure. |
-| `list_vehicles`, `get_vehicle` | Position, status, cargo, profit, age; all units, orders, timetable. |
-| `list_towns`, `get_town` | Population, growth, cargo, ratings of the companies. |
+| `list_companies`, `get_company` | Finances, performance rating, infrastructure and its cost, fees for sharing it. |
+| `list_vehicles`, `get_vehicle` | Position, status, cargo, profit, years until the maximum age, average load; all units, orders, timetable, former owners. |
+| `list_towns`, `get_town` | Population, growth, cargo, ratings of the companies, prices of what the authority offers. |
 | `list_industries`, `get_industry` | Production, transported cargo, stockpiles. |
-| `list_stations`, `get_station` | Waiting cargo and where it comes from, ratings, links to other stations, overseas countries. |
+| `list_stations`, `get_station` | Waiting cargo and where it comes from, how full the storage is, ratings and what they consist of, links to other stations, overseas countries. |
 | `get_graph` | The data of the graph windows: operating profit, income, delivered cargo, performance, company value, growth, cargo payment rates, cargo of industries, towns and stations, inflation. |
+| `calculate_cargo_payment` | Income of a delivery from amount, distance and speed, like the calculator of the Cargo Payment Rates window; compares all cargoes. |
+| `list_used_vehicles` | The used vehicles for sale: age, price, discount, reliability, former owners. |
 | `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. |
 | `find_tiles`, `get_map_overview` | Search the whole map for tiles; a coarse map with terrain, heights and built-up areas. |
 | `list_cargoes`, `list_engines`, `list_subsidies`, `list_sectors` | Payment, vehicles which can be bought, subsidies, sectors. |
+
+The lists of towns, industries, stations and vehicles can be limited to the surroundings of a tile (`near_x`, `near_y`,
+`max_distance`), which also gives the distance to each. Towns, industries and subsidies can be limited to the sectors in
+which the company of the player may build (`own_sectors_only`).
 
 Long lists come in pages (`offset`, `limit`).
 

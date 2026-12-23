@@ -14,6 +14,7 @@
 #include "cargo_type.h"
 #include "company_type.h"
 #include "date_type.h"
+#include "engine_type.h"
 #include "map_type.h"
 #include "money_type.h"
 #include "strings_type.h"
@@ -22,7 +23,10 @@
 #include "vehicle_type.h"
 
 #include <functional>
+#include <algorithm>
+#include <climits>
 #include <optional>
+#include <utility>
 #include <vector>
 
 /** Type of a parameter of a tool. */
@@ -73,6 +77,7 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools);
 void McpAddPlaceTools(std::vector<McpToolDef> &tools);
 void McpAddGraphTools(std::vector<McpToolDef> &tools);
 void McpAddTileTools(std::vector<McpToolDef> &tools);
+void McpAddEconomyTools(std::vector<McpToolDef> &tools);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
@@ -80,6 +85,7 @@ extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
 std::string McpText(StringID str);
 std::string McpDate(CalTime::Date date);
 int64_t McpMoney(Money money);
+double McpMoneyFract(Money money);
 McpJson McpOwner(Owner owner);
 McpJson McpCompanyName(CompanyID company);
 McpJson McpCompanies(CompanyMask companies);
@@ -88,6 +94,7 @@ McpJson McpCargoNames(CargoTypes cargoes);
 CargoType McpFindCargo(const std::string &name);
 std::optional<CargoType> McpCargoArg(const McpArgs &args);
 std::optional<CompanyID> McpCompanyArg(const McpArgs &args);
+uint McpEngineCapacity(const Engine *e, CargoType cargo);
 std::string_view McpVehicleTypeName(VehicleType type);
 std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args);
 uint McpSpeed(uint speed, VehicleType type);
@@ -100,6 +107,48 @@ McpParam McpCargoParam(std::string description);
 McpParam McpNameParam();
 McpParam McpIdParam(std::string description);
 void McpAddPageParams(std::vector<McpParam> &params, int def, int max);
+McpParam McpOwnSectorsParam();
+void McpAddNearParams(std::vector<McpParam> &params);
+
+/** The place given in the arguments near_x, near_y and max_distance. */
+class McpNear {
+	TileIndex centre = INVALID_TILE; ///< The place, INVALID_TILE when there is none.
+	uint max_distance = UINT_MAX;    ///< Largest distance.
+
+public:
+	McpNear(const McpArgs &args);
+
+	/** Whether a place was given. */
+	bool IsGiven() const { return this->centre != INVALID_TILE; }
+
+	uint Distance(TileIndex tile) const;
+
+	/** Whether a tile is close enough to the place; always when no place was given. */
+	bool Contains(TileIndex tile) const { return !this->IsGiven() || this->Distance(tile) <= this->max_distance; }
+
+	/** Add the distance to the description of a thing at a tile. */
+	void AddDistance(McpJson &json, TileIndex tile) const { if (this->IsGiven() && tile != INVALID_TILE) json["distance"] = this->Distance(tile); }
+};
+
+CompanyID McpOwnSectorsArg(const McpArgs &args);
+
+/**
+ * Sort the results of a tool.
+ * @param items The results.
+ * @param descending Whether the largest value comes first.
+ * @param value Function which gets the value of a result.
+ */
+template <typename T, typename F>
+void McpSort(std::vector<T> &items, bool descending, F value)
+{
+	using Value = decltype(value(items.front()));
+	/* Getting a value can be slow, so do it only once for each. */
+	std::vector<std::pair<Value, T>> sorted;
+	sorted.reserve(items.size());
+	for (const T &item : items) sorted.emplace_back(value(item), item);
+	std::ranges::stable_sort(sorted, [descending](const auto &a, const auto &b) { return descending ? a.first > b.first : a.first < b.first; });
+	for (size_t i = 0; i < items.size(); i++) items[i] = sorted[i].second;
+}
 
 /**
  * Make the result of a tool which lists things.

@@ -2169,63 +2169,6 @@ void ShowCargoPaymentRates()
 /* CARGO PAYMENT CALCULATOR */
 /****************************/
 
-/** What the cargo payment calculator is asked, and its answer. The choices are kept while the game runs. */
-struct CargoPaymentCalculation {
-	CargoType cargo = INVALID_CARGO;               ///< Cargo which is delivered.
-	VehicleType vehicle_type = VehicleType::Train; ///< Type of the vehicle.
-	uint amount = 100;                             ///< Amount of cargo.
-	uint distance = 100;                           ///< Distance between the stations, which is paid for.
-	uint travelled = 100;                          ///< Distance travelled by the vehicle, when it is not the distance between the stations.
-	bool same_distance = true;                     ///< The distance travelled is the distance between the stations.
-	uint speed = 100;                              ///< Speed of the vehicle, in the velocity unit of the game.
-
-	uint speed_kmhish = 0;                         ///< Result: the speed in km-ish/h.
-	uint ticks = 0;                                ///< Result: the time in transit.
-	uint16_t periods = 0;                          ///< Result: the cargo aging periods in transit.
-	Money income = 0;                              ///< Result: the income of the delivery.
-	Money income_per_tile = 0;                     ///< Result: the income per tile travelled.
-	uint rate_share = 0;                           ///< Result: the share of the full payment rate, in percent.
-
-	/** Get the distance travelled by the vehicle. */
-	uint Travelled() const
-	{
-		return this->same_distance ? this->distance : this->travelled;
-	}
-
-	/** Choose the first cargo when the chosen one does not exist (any more). */
-	void ValidateCargo()
-	{
-		if (IsValidCargoType(this->cargo) && CargoSpec::Get(this->cargo)->IsValid()) return;
-		this->cargo = _sorted_standard_cargo_specs.empty() ? INVALID_CARGO : _sorted_standard_cargo_specs.front()->Index();
-	}
-
-	/** Calculate the results. */
-	void Calculate()
-	{
-		this->ValidateCargo();
-
-		/* The speed is typed in whole units, also when the unit is shown with decimals. */
-		const uint whole = ConvertSpeedToUnitDisplaySpeed(1 << 16, this->vehicle_type);
-		const uint scale = whole == 0 ? 1 : std::max<uint>(1, (ConvertSpeedToDisplaySpeed(1 << 16, this->vehicle_type) + whole / 2) / whole);
-		const uint display = ClampTo<uint>(static_cast<uint64_t>(this->speed) * scale);
-		this->speed_kmhish = ConvertDisplaySpeedToKmhishSpeed(display, this->vehicle_type);
-		/* The conversion rounds: take the slowest vehicle which is shown with the typed speed. */
-		for (uint i = 0; i < 16 && ConvertKmhishSpeedToDisplaySpeed(this->speed_kmhish, this->vehicle_type) < display; i++) this->speed_kmhish++;
-
-		this->ticks = GetCargoCalcTransitTicks(this->vehicle_type, this->Travelled(), this->speed_kmhish, _settings_game.vehicle.plane_speed);
-		this->periods = GetCargoCalcTransitPeriods(this->ticks);
-		auto income = [this](uint16_t periods) {
-			if (!IsValidCargoType(this->cargo)) return Money(0);
-			return GetCargoCalcIncome(this->amount, this->distance, [this, periods](uint part) {
-				return GetTransportedGoodsIncome(part, this->distance, periods, this->cargo);
-			});
-		};
-		this->income = income(this->periods);
-		this->income_per_tile = GetCargoCalcIncomePerTile(static_cast<int64_t>(this->income), this->Travelled());
-		this->rate_share = GetCargoCalcRateShare(static_cast<int64_t>(this->income), static_cast<int64_t>(income(0)));
-	}
-};
-
 static CargoPaymentCalculation _cargo_payment_calculation;
 
 /**

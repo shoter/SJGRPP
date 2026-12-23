@@ -25,12 +25,14 @@
 #include "station_base.h"
 #include "strings_func.h"
 #include "train.h"
+#include "used_vehicle.h"
 #include "vehicle_base.h"
 #include "waypoint_base.h"
 
 #include "table/strings.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 
 #include "safeguards.h"
@@ -137,6 +139,20 @@ static McpJson GroupToJson(const Vehicle *v)
 	return {{"id", g->index.base()}, {"name", McpCleanText(GetString(STR_GROUP_NAME, g->index))}};
 }
 
+/** Get the years until a vehicle reaches its maximum age, negative when it is older. */
+static double YearsLeft(const Vehicle *v)
+{
+	return std::round((v->max_age - v->age).base() * 10.0 / DAYS_IN_YEAR) / 10;
+}
+
+/** Get how full a vehicle leaves its stations on average, if that is known. */
+static std::optional<uint> AverageLoad(const Vehicle *v)
+{
+	/* 0 and 1 are for unknown averages, the percentages start at 16. */
+	const uint8_t occupancy = v->GetOrderOccupancyAverage();
+	return occupancy >= 16 ? std::optional<uint>{occupancy - 16} : std::nullopt;
+}
+
 static McpJson VehicleBrief(const Vehicle *v)
 {
 	McpJson json = {
@@ -156,6 +172,8 @@ static McpJson VehicleBrief(const Vehicle *v)
 	json["profit_this_year"] = McpMoney(v->GetDisplayProfitThisYear());
 	json["profit_last_year"] = McpMoney(v->GetDisplayProfitLastYear());
 	json["age_years"] = DateDeltaToYearDelta(v->age).base();
+	json["years_left"] = YearsLeft(v);
+	if (const std::optional<uint> load = AverageLoad(v); load.has_value()) json["average_load_percent"] = *load;
 	json["reliability_percent"] = ToPercent16(v->reliability);
 	return json;
 }
@@ -184,6 +202,8 @@ static int64_t SortValue(const Vehicle *v, std::string_view sort)
 	if (sort == "age") return v->age.base();
 	if (sort == "reliability") return v->reliability;
 	if (sort == "max_speed") return v->GetDisplayMaxSpeed();
+	if (sort == "years_left") return (v->max_age - v->age).base();
+	if (sort == "average_load") return AverageLoad(v).value_or(UINT8_MAX);
 	return v->index.base();
 }
 
@@ -195,6 +215,8 @@ static McpToolResult ListVehicles(const McpArgs &args)
 	const std::optional<int64_t> group = args.OptInt("group_id");
 	const std::optional<int64_t> station = args.OptInt("station_id");
 	const std::string status = args.Str("status");
+	const McpNear near(args);
+	auto position = [](const Vehicle *v) { return v->IsOverseas() ? INVALID_TILE : v->tile; };
 
 	std::vector<const Vehicle *> vehicles;
 	for (const Vehicle *v : Vehicle::IterateFrontOnly()) {
@@ -209,18 +231,19 @@ static McpToolResult ListVehicles(const McpArgs &args)
 			if (u == nullptr) continue;
 		}
 		if (!status.empty() && VehicleStatus(v).find(status) == std::string_view::npos) continue;
+		if (!near.Contains(position(v))) continue;
+		if (args.Has("max_years_left") && YearsLeft(v) > args.Int("max_years_left", 0)) continue;
 		if (args.Has("name") && !McpNameMatches(args, VehicleName(v))) continue;
 		vehicles.push_back(v);
 	}
 
-	const std::string sort = args.Str("sort_by", "id");
-	const bool descending = args.Bool("descending", false);
-	std::ranges::stable_sort(vehicles, [&](const Vehicle *a, const Vehicle *b) {
-		const int64_t value_a = SortValue(a, sort);
-		const int64_t value_b = SortValue(b, sort);
-		return descending ? value_a > value_b : value_a < value_b;
+	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
+	McpSort(vehicles, args.Bool("descending", false), [&](const Vehicle *v) { return sort == "distance" ? int64_t{near.Distance(position(v))} : SortValue(v, sort); });
+	return McpPage(args, "vehicles", vehicles, 50, [&](const Vehicle *v) {
+		McpJson json = VehicleBrief(v);
+		near.AddDistance(json, position(v));
+		return json;
 	});
-	return McpPage(args, "vehicles", vehicles, 50, VehicleBrief);
 }
 
 static McpToolResult GetVehicle(const McpArgs &args)
@@ -239,6 +262,13 @@ static McpToolResult GetVehicle(const McpArgs &args)
 	json["days_since_last_service"] = (EconTime::CurDate() - v->date_of_last_service).base();
 	json["service_interval"] = {{"value", v->GetServiceInterval()}, {"unit", v->vehicle_flags.Test(VehicleFlag::ServiceIntervalIsPercent) ? "percent" : "days"}};
 
+	if (const VehicleOwnerInfo *info = GetVehicleOwnerInfo(v->index); info != nullptr && !info->history.empty()) {
+		McpJson owners = McpJson::array();
+		for (const VehicleOwnerRecord &record : info->history) {
+			owners.push_back({{"company", McpCleanText(record.GetCompanyName())}, {"from", McpDate(record.start)}, {"until", McpDate(record.end)}});
+		}
+		json["former_owners"] = std::move(owners);
+	}
 	if (v->IsOverseas()) {
 		if (const Station *st = Station::GetIfValid(v->overseas_station); st != nullptr && st->IsOverseas()) {
 			json["overseas_trip"] = {{"station_id", st->index.base()}, {"country", McpText(GetOverseasCountry(st->overseas->country).name)}, {"days_left", GetOverseasDaysLeft(v)}};
@@ -283,6 +313,9 @@ static McpToolResult GetVehicle(const McpArgs &args)
 		/* The format of the export of orders, see docs/order_list_serialisation_reference.md. */
 		McpJson orders = McpJson::parse(OrderListToJSONString(v->orders));
 		json["orders"] = orders.contains("orders") ? std::move(orders["orders"]) : McpJson::array();
+		for (McpJson &order : json["orders"]) {
+			if (auto it = order.find("max-speed"); it != order.end() && it->is_number_unsigned()) *it = McpSpeed(it->get<uint>(), v->type);
+		}
 		if (orders.contains("schedules")) json["dispatch_schedules"] = std::move(orders["schedules"]);
 		json["current_order_index"] = v->cur_real_order_index;
 
@@ -302,7 +335,7 @@ static McpToolResult GetVehicle(const McpArgs &args)
 
 void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 {
-	static const std::vector<std::string_view> SORTS{"id", "profit_this_year", "profit_last_year", "age", "reliability", "max_speed"};
+	static const std::vector<std::string_view> SORTS{"id", "profit_this_year", "profit_last_year", "age", "reliability", "max_speed", "years_left", "average_load"};
 
 	std::vector<McpParam> params{
 		McpCompanyParam("Only vehicles of this company"),
@@ -312,12 +345,15 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 		{"group_id", McpParamType::Integer, "Only vehicles in this group or its subgroups", false, {}, 0, UINT16_MAX},
 		{"status", McpParamType::String, "Only vehicles whose status contains this text, for example 'stopped', 'broken down', 'crashed', 'loading', 'cannot find', 'no orders', 'free path', 'routing restriction'"},
 		McpNameParam(),
+		{"max_years_left", McpParamType::Integer, "Only vehicles which reach their maximum age in this many years or have reached it, 0 for only the latter", false, {}, 0, 1000},
 		{"sort_by", McpParamType::String, "Order of the results, by id by default", false, SORTS},
 		{"descending", McpParamType::Boolean, "Largest value first"},
 	};
+	McpAddNearParams(params);
 	McpAddPageParams(params, 50, 200);
 	tools.push_back({"list_vehicles", "Vehicles",
-			"List the trains, road vehicles, ships and aircraft of all companies or a selection of them, with position, status, destination, cargo, profit, age and reliability. "
+			"List the trains, road vehicles, ships and aircraft of all companies or a selection of them, with position, status, destination, cargo, profit, age, years until the maximum age, average load and reliability. "
+			"The profit of last year is 0 for new vehicles and only of a part of the year for vehicles built in it. "
 			"A train is one result; wagons standing in a depot without an engine are not listed.",
 			std::move(params), ListVehicles});
 

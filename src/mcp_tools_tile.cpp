@@ -160,6 +160,7 @@ static void AddTypeDetails(McpJson &json, TileIndex tile)
 			if (transport < lengthof(TRANSPORT)) json["transport"] = TRANSPORT[transport];
 			json["other_end"] = McpJson::object();
 			McpSetTile(json["other_end"], GetOtherTunnelBridgeEnd(tile));
+			if (GetTunnelBridgeTransportType(tile) == TransportType::Rail) json["signals"] = IsTunnelBridgeWithSignalSimulation(tile);
 			break;
 		}
 

@@ -24,6 +24,7 @@
 #include "dropdown_type.h"
 #include "dropdown_func.h"
 #include "station_base.h"
+#include "station_func.h"
 #include "station_cmd.h"
 #include "waypoint_base.h"
 #include "tilehighlight_func.h"
@@ -3081,13 +3082,6 @@ static WindowDesc _station_rating_tooltip_desc(__FILE__, __LINE__,
 	{},
 	_nested_station_rating_tooltip_widgets
 	);
-
-bool GetNewGrfRating(const Station *st, const CargoSpec *cs, const GoodsEntry *ge, int *new_grf_rating);
-int GetSpeedRating(const GoodsEntry *ge);
-int GetWaitTimeRating(const CargoSpec *cs, const GoodsEntry *ge);
-int GetWaitingCargoRating(const Station *st, const GoodsEntry *ge);
-int GetStatueRating(const Station *st);
-int GetVehicleAgeRating(const GoodsEntry *ge);
 
 static const TextColour _rate_colours[] = { TextColour::Orange, TextColour::Gold, TextColour::Yellow, TextColour::Green };
 
