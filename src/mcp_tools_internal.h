@@ -78,6 +78,8 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools);
 void McpAddGraphTools(std::vector<McpToolDef> &tools);
 void McpAddTileTools(std::vector<McpToolDef> &tools);
 void McpAddEconomyTools(std::vector<McpToolDef> &tools);
+void McpAddGroupTools(std::vector<McpToolDef> &tools);
+void McpAddInfoTools(std::vector<McpToolDef> &tools);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
@@ -94,6 +96,7 @@ McpJson McpCargoNames(CargoTypes cargoes);
 CargoType McpFindCargo(const std::string &name);
 std::optional<CargoType> McpCargoArg(const McpArgs &args);
 std::optional<CompanyID> McpCompanyArg(const McpArgs &args);
+std::string McpEngineName(EngineID engine);
 uint McpEngineCapacity(const Engine *e, CargoType cargo);
 std::string_view McpVehicleTypeName(VehicleType type);
 std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args);

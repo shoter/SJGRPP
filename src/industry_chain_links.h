@@ -85,6 +85,7 @@ struct IndustryChainSelection {
 	void Restrict(const IndustryChainLinks &links);
 };
 
+IndustryChainSource MakeIndustryChainSource(const struct Industry *i);
 uint IndustryChainDistance(const IndustryChainSource &a, const IndustryChainSource &b);
 IndustryChainLinks BuildIndustryChainLinks(const IndustryChainSource &self, std::span<const CargoType> accepted, std::span<const CargoType> produced, std::span<const IndustryChainSource> others, uint max_distance);
 
