@@ -74,8 +74,7 @@ static McpGameAction DrawPlan(const McpArgs &args)
 	std::vector<std::vector<TileIndex>> lines;
 	for (const auto &line : args.List("lines")) lines.push_back(ParseLine(line.get<std::string>()));
 
-	const std::string name = StrMakeValid(args.Str("name"));
-	if (Utf8StringLength(name) >= MAX_LENGTH_PLAN_NAME_CHARS) throw McpToolError{fmt::format("The name can have at most {} characters", MAX_LENGTH_PLAN_NAME_CHARS - 1)};
+	const std::string name = McpNewNameArg(args, MAX_LENGTH_PLAN_NAME_CHARS);
 	std::optional<Colours> colour;
 	if (args.Has("colour")) colour = static_cast<Colours>(McpIndexOf(COLOURS, args.Str("colour")));
 	std::optional<bool> show_to_others;

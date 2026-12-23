@@ -463,6 +463,12 @@ static McpToolResult GetVehicle(const McpArgs &args)
 		if (!shared.empty()) json["orders_shared_with_vehicles"] = std::move(shared);
 
 		json["timetable"] = {{"complete", v->orders->IsCompleteTimetable()}, {"started", v->vehicle_flags.Test(VehicleFlag::TimetableStarted)}, {"late_ticks", v->lateness_counter}};
+		McpJson &timetable = json["timetable"];
+		timetable["automated"] = v->vehicle_flags.Test(VehicleFlag::AutomateTimetable);
+		timetable["keeps_vehicles_apart"] = v->vehicle_flags.Test(VehicleFlag::TimetableSeparation);
+		timetable["autofill_running"] = v->vehicle_flags.Test(VehicleFlag::AutofillTimetable);
+		timetable["scheduled_dispatch"] = v->vehicle_flags.Test(VehicleFlag::ScheduledDispatch);
+		if (!v->vehicle_flags.Test(VehicleFlag::TimetableStarted) && v->timetable_start > _state_ticks) timetable["starts_in_ticks"] = (v->timetable_start - _state_ticks).base();
 		if (v->orders->IsCompleteTimetable()) json["timetable"]["duration_ticks"] = v->orders->GetTimetableTotalDuration();
 	} else {
 		json["orders"] = McpJson::array();

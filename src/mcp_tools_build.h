@@ -11,6 +11,7 @@
 #define MCP_TOOLS_BUILD_H
 
 #include "mcp_tools_internal.h"
+#include "order_type.h"
 #include "rail_type.h"
 #include "road_type.h"
 #include "station_type.h"
@@ -19,7 +20,32 @@
 
 static constexpr std::string_view MCP_DIRECTION_HELP = "north-east is towards smaller x, south-west towards larger x, north-west towards smaller y, south-east towards larger y";
 
+static constexpr int64_t MCP_MAX_VEHICLES = 100; ///< Largest number of vehicles for one call.
+
 extern const std::vector<std::string_view> MCP_TRACKS;
+
+/** A choice of a parameter, and its value in the game. */
+template <typename T>
+struct McpChoice {
+	std::string_view name;
+	T value;
+};
+
+/** Get the allowed values of a parameter. */
+template <typename T, size_t N>
+std::vector<std::string_view> McpChoiceNames(const McpChoice<T> (&choices)[N])
+{
+	std::vector<std::string_view> names;
+	for (const McpChoice<T> &choice : choices) names.push_back(choice.name);
+	return names;
+}
+
+/** Get the value of an argument, which was already checked to be one of the names. */
+template <typename T, size_t N>
+T McpChoiceArg(const McpChoice<T> (&choices)[N], const std::string &name)
+{
+	return std::ranges::find(choices, name, &McpChoice<T>::name)->value;
+}
 
 /* Arguments. */
 size_t McpIndexOf(const std::vector<std::string_view> &values, const std::string &value);
@@ -31,6 +57,11 @@ RailType McpRailTypeArg(const McpArgs &args);
 RoadType McpRoadTypeArg(const McpArgs &args);
 Track McpTrackArg(const McpArgs &args, TileIndex start, TileIndex end);
 TileIndex McpDepotArg(const McpArgs &args, VehicleType vehicle_type, const std::string &name);
+Vehicle *McpOwnVehicle(int64_t id, bool unit = false);
+Vehicle *McpVehicleArg(const McpArgs &args, const char *name = "vehicle_id");
+std::vector<VehicleID> McpVehiclesArg(const McpArgs &args, bool unit = false);
+VehicleOrderID McpOrderArg(const McpArgs &args, const char *name, const Vehicle *v);
+std::string McpNewNameArg(const McpArgs &args, uint max_length_chars, const char *key = "name");
 
 /** Whether a new station part joins an existing station, as in the commands. */
 struct McpJoinArg {
@@ -46,8 +77,11 @@ std::vector<McpParam> McpTileParams(std::string description, std::vector<McpPara
 std::vector<McpParam> McpLineParams(std::string from, std::string to, bool to_required, std::vector<McpParam> more = {});
 McpParam McpRailTypeParam();
 McpParam McpRoadTypeParam();
+McpParam McpVehicleIdsParam(std::string description, bool required = true);
 
 void McpAddActTool(std::vector<McpToolDef> &tools, std::string_view name, std::string_view title, std::string description, std::vector<McpParam> params, std::function<McpGameAction(const McpArgs &)> act, bool destructive = false);
 void McpDescribeStation(McpJson &json, const TileArea &area);
+void McpDescribeNewVehicles(McpJson &json, const std::vector<CommandCost> &results);
+std::string McpWhatVehicle(VehicleID id);
 
 #endif /* MCP_TOOLS_BUILD_H */

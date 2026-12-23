@@ -1,1 +1,1 @@
-AI assistants can run your vehicles, build bridges and tunnels, and draw plans on the map.
+AI assistants can manage groups, autoreplace, timetables and towns for you.

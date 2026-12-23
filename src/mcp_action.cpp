@@ -156,11 +156,27 @@ struct ActionJob final : McpToolJob {
 
 	~ActionJob() override
 	{
+		this->CleanUp();
 		if (!this->waiting) return;
 		if (_networking && !_waiting_command->result.has_value()) {
 			_abandoned_commands.push_back({std::move(_waiting_command->key), this->client, std::chrono::steady_clock::now()});
 		}
 		_waiting_command.reset();
+	}
+
+	/** Clean up, if that is still needed. */
+	void CleanUp()
+	{
+		auto clean_up = std::exchange(this->action.clean_up, nullptr);
+		if (!clean_up || !McpIsGameReadable() || !this->IsSamePlayer()) return;
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		clean_up(this->done);
+	}
+
+	/** Whether the player still has the company for which the action was started. */
+	bool IsSamePlayer() const
+	{
+		return _local_company == this->company && Company::IsValidID(_local_company) && _networking == this->networking && _network_own_client_id == this->client;
 	}
 
 	/**
@@ -170,6 +186,11 @@ struct ActionJob final : McpToolJob {
 	 */
 	void Finish(const std::string &error)
 	{
+		if (error.empty()) {
+			this->action.clean_up = nullptr;
+		} else {
+			this->CleanUp();
+		}
 		if (this->done.empty() && (!error.empty() || this->not_needed == 0)) throw McpToolError{error.empty() ? "Nothing was done" : error};
 
 		this->result = {{"done", error.empty()}};
@@ -231,7 +252,7 @@ struct ActionJob final : McpToolJob {
 				continue;
 			}
 			std::optional<std::string> error;
-			if (_local_company != this->company || !Company::IsValidID(_local_company) || _networking != this->networking || _network_own_client_id != this->client) {
+			if (!this->IsSamePlayer()) {
 				error = "The player changed the company or left the game";
 			} else if (!this->waiting && !_settings_client.gui.mcp_server_build) {
 				error = "The player does not allow this any more";

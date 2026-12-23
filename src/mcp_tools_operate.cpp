@@ -26,40 +26,17 @@
 
 #include "safeguards.h"
 
-static constexpr int64_t MAX_VEHICLES = 100; ///< Largest number of vehicles for one call.
-static constexpr int64_t MAX_ORDERS = 100;   ///< Largest number of orders for one call.
+static constexpr int64_t MAX_ORDERS = 100; ///< Largest number of orders for one call.
 
-/** A choice of a parameter, and its value in the game. */
-template <typename T>
-struct Choice {
-	std::string_view name;
-	T value;
-};
-
-static constexpr Choice<OrderLoadType> LOAD_CHOICES[] = {
+static constexpr McpChoice<OrderLoadType> LOAD_CHOICES[] = {
 	{"if available", OrderLoadType::LoadIfPossible}, {"full load of all cargoes", OrderLoadType::FullLoad}, {"full load of any cargo", OrderLoadType::FullLoadAny}, {"none", OrderLoadType::NoLoad},
 };
-static constexpr Choice<OrderUnloadType> UNLOAD_CHOICES[] = {
+static constexpr McpChoice<OrderUnloadType> UNLOAD_CHOICES[] = {
 	{"if accepted", OrderUnloadType::UnloadIfPossible}, {"unload all", OrderUnloadType::Unload}, {"transfer", OrderUnloadType::Transfer}, {"none", OrderUnloadType::NoUnload},
 };
-static constexpr Choice<OrderDepotAction> DEPOT_CHOICES[] = {
+static constexpr McpChoice<OrderDepotAction> DEPOT_CHOICES[] = {
 	{"always go", DA_ALWAYS_GO}, {"service if needed", DA_SERVICE}, {"stop", DA_STOP}, {"unbunch", DA_UNBUNCH}, {"sell", DA_SELL},
 };
-
-template <typename T, size_t N>
-static std::vector<std::string_view> ChoiceNames(const Choice<T> (&choices)[N])
-{
-	std::vector<std::string_view> names;
-	for (const Choice<T> &choice : choices) names.push_back(choice.name);
-	return names;
-}
-
-/** Get the value of an argument, which was already checked to be one of the names. */
-template <typename T, size_t N>
-static T ChoiceArg(const Choice<T> (&choices)[N], const std::string &name)
-{
-	return std::ranges::find(choices, name, &Choice<T>::name)->value;
-}
 
 /* ---- Vehicles ---- */
 
@@ -68,7 +45,7 @@ static T ChoiceArg(const Choice<T> (&choices)[N], const std::string &name)
  * @param id Id of the vehicle.
  * @param unit Whether it can also be a part of a train or a free wagon.
  */
-static Vehicle *GetOwnVehicle(int64_t id, bool unit = false)
+Vehicle *McpOwnVehicle(int64_t id, bool unit)
 {
 	Vehicle *v = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(id)));
 	if (v == nullptr || !IsCompanyBuildableVehicleType(v) || v->owner != _local_company || (v->type == VehicleType::Train && Train::From(v)->IsVirtual())) {
@@ -80,17 +57,17 @@ static Vehicle *GetOwnVehicle(int64_t id, bool unit = false)
 	return v;
 }
 
-static Vehicle *VehicleArg(const McpArgs &args, const char *name = "vehicle_id")
+Vehicle *McpVehicleArg(const McpArgs &args, const char *name)
 {
-	return GetOwnVehicle(args.Int(name, 0));
+	return McpOwnVehicle(args.Int(name, 0));
 }
 
 /** Get the ids of the vehicles in a list. */
-static std::vector<VehicleID> VehiclesArg(const McpArgs &args, bool unit = false)
+std::vector<VehicleID> McpVehiclesArg(const McpArgs &args, bool unit)
 {
 	std::vector<VehicleID> ids;
 	for (const auto &item : args.List("vehicle_ids")) {
-		const VehicleID id = GetOwnVehicle(item.get<int64_t>(), unit)->index;
+		const VehicleID id = McpOwnVehicle(item.get<int64_t>(), unit)->index;
 		if (std::ranges::find(ids, id) != ids.end()) throw McpToolError{fmt::format("The vehicle {} is in the list twice", id.base())};
 		ids.push_back(id);
 	}
@@ -98,7 +75,7 @@ static std::vector<VehicleID> VehiclesArg(const McpArgs &args, bool unit = false
 }
 
 /** Name a vehicle in errors, as only one of many can be the reason. */
-static std::string WhatVehicle(VehicleID id)
+std::string McpWhatVehicle(VehicleID id)
 {
 	return fmt::format("Vehicle {}", id.base());
 }
@@ -141,8 +118,8 @@ static Order MakeOrder(const McpArgs &args, const Vehicle *v)
 		const StationID id(static_cast<uint16_t>(args.Int("station_id", 0)));
 		if (!Station::IsValidID(id)) throw McpToolError{fmt::format("There is no station with id {}, use list_stations", id.base())};
 		order.MakeGoToStation(id);
-		order.SetLoadType(ChoiceArg(LOAD_CHOICES, args.Str("load", "if available")));
-		order.SetUnloadType(ChoiceArg(UNLOAD_CHOICES, args.Str("unload", "if accepted")));
+		order.SetLoadType(McpChoiceArg(LOAD_CHOICES, args.Str("load", "if available")));
+		order.SetUnloadType(McpChoiceArg(UNLOAD_CHOICES, args.Str("unload", "if accepted")));
 		order.SetNonStopType(non_stop ? ONSF_NO_STOP_AT_INTERMEDIATE_STATIONS : ONSF_STOP_EVERYWHERE);
 		order.SetStopLocation(v->type == VehicleType::Train ? _settings_client.gui.stop_location : OrderStopLocation::FarEnd);
 		return order;
@@ -157,7 +134,7 @@ static Order MakeOrder(const McpArgs &args, const Vehicle *v)
 	}
 
 	DestinationID destination = nearest ? DestinationID(DepotID::Invalid()) : GetDepotDestinationIndex(McpDepotArg(args, v->type, fmt::format("vehicle {}", v->index.base())));
-	const OrderDepotAction depot_action = ChoiceArg(DEPOT_CHOICES, args.Str("depot_action", "always go"));
+	const OrderDepotAction depot_action = McpChoiceArg(DEPOT_CHOICES, args.Str("depot_action", "always go"));
 	OrderDepotTypeFlags type{OrderDepotTypeFlag::PartOfOrders};
 	OrderDepotActionFlags action = nearest ? ODATFB_NEAREST_DEPOT : ODATF_SERVICE_ONLY;
 	switch (depot_action) {
@@ -182,7 +159,7 @@ static void DescribeOrders(McpJson &json, VehicleID id)
 
 static McpGameAction AddOrders(const McpArgs &args)
 {
-	const Vehicle *v = VehicleArg(args);
+	const Vehicle *v = McpVehicleArg(args);
 	const int64_t position = args.Int("position", v->GetNumOrders());
 	if (position > v->GetNumOrders()) throw McpToolError{fmt::format("The vehicle has {} orders, so the position can be at most {}", v->GetNumOrders(), v->GetNumOrders())};
 
@@ -202,7 +179,7 @@ static McpGameAction AddOrders(const McpArgs &args)
 }
 
 /** Get the index of an order of a vehicle. */
-static VehicleOrderID OrderArg(const McpArgs &args, const char *name, const Vehicle *v)
+VehicleOrderID McpOrderArg(const McpArgs &args, const char *name, const Vehicle *v)
 {
 	const int64_t index = args.Int(name, 0);
 	if (index >= v->GetNumOrders()) throw McpToolError{fmt::format("The vehicle has {} orders, and the first one has the index 0", v->GetNumOrders())};
@@ -211,9 +188,9 @@ static VehicleOrderID OrderArg(const McpArgs &args, const char *name, const Vehi
 
 static McpGameAction EditOrder(const McpArgs &args)
 {
-	const Vehicle *v = VehicleArg(args);
+	const Vehicle *v = McpVehicleArg(args);
 	const VehicleID id = v->index;
-	const VehicleOrderID index = OrderArg(args, "order_index", v);
+	const VehicleOrderID index = McpOrderArg(args, "order_index", v);
 	const Order *order = v->GetOrder(index);
 
 	McpGameAction action;
@@ -234,17 +211,17 @@ static McpGameAction EditOrder(const McpArgs &args)
 	}
 	/* The command refuses to set what is already set. */
 	if (only_for("unload", OT_GOTO_STATION, "stations")) {
-		const OrderUnloadType unload = ChoiceArg(UNLOAD_CHOICES, args.Str("unload"));
+		const OrderUnloadType unload = McpChoiceArg(UNLOAD_CHOICES, args.Str("unload"));
 		modify(MOF_UNLOAD, to_underlying(unload), "unload");
 		action.steps.back().needed = [id, index, unload]() {
 			const Vehicle *v = Vehicle::GetIfValid(id);
 			return v == nullptr || index >= v->GetNumOrders() || v->GetOrder(index)->GetUnloadType() != unload;
 		};
 	}
-	if (only_for("load", OT_GOTO_STATION, "stations")) modify(MOF_LOAD, to_underlying(ChoiceArg(LOAD_CHOICES, args.Str("load"))), "load");
-	if (only_for("depot_action", OT_GOTO_DEPOT, "depots")) modify(MOF_DEPOT_ACTION, ChoiceArg(DEPOT_CHOICES, args.Str("depot_action")), "depot_action");
+	if (only_for("load", OT_GOTO_STATION, "stations")) modify(MOF_LOAD, to_underlying(McpChoiceArg(LOAD_CHOICES, args.Str("load"))), "load");
+	if (only_for("depot_action", OT_GOTO_DEPOT, "depots")) modify(MOF_DEPOT_ACTION, McpChoiceArg(DEPOT_CHOICES, args.Str("depot_action")), "depot_action");
 	if (args.Has("move_to")) {
-		const VehicleOrderID target = OrderArg(args, "move_to", v);
+		const VehicleOrderID target = McpOrderArg(args, "move_to", v);
 		if (target != index) {
 			action.Add<Commands::MoveOrder>(TileIndex{0}, false, id, index, target, uint16_t{1});
 			action.steps.back().what = "move_to";
@@ -257,21 +234,21 @@ static McpGameAction EditOrder(const McpArgs &args)
 
 static McpGameAction DeleteOrders(const McpArgs &args)
 {
-	const Vehicle *v = VehicleArg(args);
+	const Vehicle *v = McpVehicleArg(args);
 	const bool all = args.Bool("all", false);
 	if (all == args.Has("order_index")) throw McpToolError{"Give either 'order_index' or 'all'"};
 
 	McpGameAction action;
-	action.Add<Commands::DeleteOrder>(TileIndex{0}, false, v->index, all ? INVALID_VEH_ORDER_ID : OrderArg(args, "order_index", v));
+	action.Add<Commands::DeleteOrder>(TileIndex{0}, false, v->index, all ? INVALID_VEH_ORDER_ID : McpOrderArg(args, "order_index", v));
 	action.describe = [id = v->index](McpJson &json, const std::vector<CommandCost> &) { DescribeOrders(json, id); };
 	return action;
 }
 
 static McpGameAction ShareOrCopyOrders(const McpArgs &args)
 {
-	const Vehicle *from = VehicleArg(args, "from_vehicle_id");
+	const Vehicle *from = McpVehicleArg(args, "from_vehicle_id");
 	const bool share = args.Str("action") == "share";
-	const std::vector<VehicleID> ids = VehiclesArg(args);
+	const std::vector<VehicleID> ids = McpVehiclesArg(args);
 
 	McpGameAction action;
 	for (VehicleID id : ids) {
@@ -279,7 +256,7 @@ static McpGameAction ShareOrCopyOrders(const McpArgs &args)
 		if (v == from) throw McpToolError{"A vehicle cannot get its own orders: take 'from_vehicle_id' out of 'vehicle_ids'"};
 		if (v->type != from->type) throw McpToolError{fmt::format("Vehicle {} is of another type", id.base())};
 		action.Add<Commands::CloneOrder>(TileIndex{0}, false, share ? CO_SHARE : CO_COPY, id, from->index);
-		action.steps.back().what = WhatVehicle(id);
+		action.steps.back().what = McpWhatVehicle(id);
 		if (share) {
 			action.steps.back().needed = [id, from_id = from->index]() {
 				const Vehicle *v = Vehicle::GetIfValid(id);
@@ -297,12 +274,12 @@ static McpGameAction ShareOrCopyOrders(const McpArgs &args)
 static McpGameAction StartStopVehicles(const McpArgs &args)
 {
 	const bool stop = args.Str("action") == "stop";
-	const std::vector<VehicleID> ids = VehiclesArg(args);
+	const std::vector<VehicleID> ids = McpVehiclesArg(args);
 
 	McpGameAction action;
 	for (VehicleID id : ids) {
 		action.Add<Commands::StartStopVehicle>(TileIndex{0}, false, id, false);
-		action.steps.back().what = WhatVehicle(id);
+		action.steps.back().what = McpWhatVehicle(id);
 		/* The command changes from one to the other, so it must not be given to a vehicle which is already as wanted. */
 		action.steps.back().needed = [id, stop]() {
 			const Vehicle *v = Vehicle::GetIfValid(id);
@@ -315,7 +292,7 @@ static McpGameAction StartStopVehicles(const McpArgs &args)
 
 static McpGameAction CloneVehicle(const McpArgs &args)
 {
-	const Vehicle *v = VehicleArg(args);
+	const Vehicle *v = McpVehicleArg(args);
 	const TileIndex depot = McpDepotArg(args, v->type, fmt::format("vehicle {}", v->index.base()));
 
 	McpGameAction action;
@@ -336,7 +313,7 @@ static McpGameAction CloneVehicle(const McpArgs &args)
 static void AddSale(McpGameAction &action, const Vehicle *v, bool whole)
 {
 	action.Add<Commands::SellVehicle>(v->tile, false, v->index, SellVehicleFlags::ToUsedMarket | (whole ? SellVehicleFlags::SellChain : SellVehicleFlags::None), ClientID::Invalid);
-	action.steps.back().what = WhatVehicle(v->index);
+	action.steps.back().what = McpWhatVehicle(v->index);
 }
 
 static McpGameAction SendToDepot(const McpArgs &args)
@@ -345,7 +322,7 @@ static McpGameAction SendToDepot(const McpArgs &args)
 	const bool cancel = name == "cancel";
 	const bool specific = args.Has("depot_x") || args.Has("depot_y");
 	if (specific && cancel) throw McpToolError{"'cancel' has no depot"};
-	const std::vector<VehicleID> ids = VehiclesArg(args);
+	const std::vector<VehicleID> ids = McpVehiclesArg(args);
 
 	DepotCommandFlags flags{cancel ? DepotCommandFlag::Cancel : DepotCommandFlag::DontCancel};
 	OrderDepotActionFlags wanted = ODATFB_HALT;
@@ -367,7 +344,7 @@ static McpGameAction SendToDepot(const McpArgs &args)
 			continue;
 		}
 		action.Add<Commands::SendVehicleToDepot>(TileIndex{0}, false, id, flags, depot);
-		action.steps.back().what = WhatVehicle(id);
+		action.steps.back().what = McpWhatVehicle(id);
 		action.steps.back().needed = [id, cancel, specific, wanted]() {
 			const Vehicle *v = Vehicle::GetIfValid(id);
 			if (v == nullptr) return true;
@@ -386,7 +363,7 @@ static McpGameAction SellVehicles(const McpArgs &args)
 	const bool single = args.Bool("only_these_units", false);
 
 	McpGameAction action;
-	for (VehicleID id : VehiclesArg(args, true)) {
+	for (VehicleID id : McpVehiclesArg(args, true)) {
 		const Vehicle *v = Vehicle::Get(id);
 		if (!single && v != v->First()) throw McpToolError{fmt::format("{} is a part of the train {}: give 'only_these_units' to sell this part alone, or the id of the train to sell all of it", id.base(), v->First()->index.base())};
 		AddSale(action, v, !single);
@@ -401,7 +378,7 @@ static McpGameAction SellVehicles(const McpArgs &args)
 static McpGameAction RefitVehicles(const McpArgs &args)
 {
 	const CargoType cargo = *McpCargoArg(args);
-	const std::vector<VehicleID> ids = VehiclesArg(args);
+	const std::vector<VehicleID> ids = McpVehiclesArg(args);
 
 	McpGameAction action;
 	for (VehicleID id : ids) {
@@ -409,7 +386,7 @@ static McpGameAction RefitVehicles(const McpArgs &args)
 		for (const Vehicle *u = Vehicle::Get(id); u != nullptr && !possible; u = u->Next()) possible = McpEngineCapacity(u->GetEngine(), cargo) != 0;
 		if (!possible) throw McpToolError{fmt::format("No part of the vehicle {} can carry {}", id.base(), McpCargoName(cargo))};
 		action.Add<Commands::RefitVehicle>(TileIndex{0}, false, id, cargo, uint8_t{0}, false, false, uint8_t{0});
-		action.steps.back().what = WhatVehicle(id);
+		action.steps.back().what = McpWhatVehicle(id);
 	}
 	action.describe = [ids, cargo](McpJson &json, const std::vector<CommandCost> &) {
 		McpJson vehicles = McpJson::array();
@@ -438,11 +415,11 @@ static McpJson TrainToJson(const Vehicle *front)
 
 static McpGameAction ArrangeTrain(const McpArgs &args)
 {
-	const Vehicle *unit = GetOwnVehicle(args.Int("unit_id", 0), true);
+	const Vehicle *unit = McpOwnVehicle(args.Int("unit_id", 0), true);
 	if (unit->type != VehicleType::Train) throw McpToolError{fmt::format("{} is not a part of a train", unit->index.base())};
 	const Vehicle *after = nullptr;
 	if (args.Has("after_unit_id")) {
-		after = GetOwnVehicle(args.Int("after_unit_id", 0), true);
+		after = McpOwnVehicle(args.Int("after_unit_id", 0), true);
 		if (after->type != VehicleType::Train) throw McpToolError{fmt::format("{} is not a part of a train", after->index.base())};
 		if (after->First()->tile != unit->First()->tile) throw McpToolError{"Both have to be in the same depot"};
 		if (after == unit) throw McpToolError{"A unit cannot be put behind itself"};
@@ -462,15 +439,18 @@ static McpGameAction ArrangeTrain(const McpArgs &args)
 
 /* ---- List of tools ---- */
 
+/** The parameter which #McpVehiclesArg reads. */
+McpParam McpVehicleIdsParam(std::string description, bool required)
+{
+	return {"vehicle_ids", McpParamType::List, std::move(description), required, {}, 1, MCP_MAX_VEHICLES, {{"", McpParamType::Integer, ""}}};
+}
+
 void McpAddOperateTools(std::vector<McpToolDef> &tools)
 {
 	const McpParam vehicle_id{"vehicle_id", McpParamType::Integer, "Id of the vehicle", true};
-	auto vehicle_ids = [](std::string description) {
-		return McpParam{"vehicle_ids", McpParamType::List, std::move(description), true, {}, 1, MAX_VEHICLES, {{"", McpParamType::Integer, ""}}};
-	};
-	const McpParam load{"load", McpParamType::String, "How to load at a station, 'if available' by default. A full load waits until the vehicle is full", false, ChoiceNames(LOAD_CHOICES)};
-	const McpParam unload{"unload", McpParamType::String, "How to unload at a station, 'if accepted' by default. 'transfer' leaves the cargo there for other vehicles", false, ChoiceNames(UNLOAD_CHOICES)};
-	const McpParam depot_action{"depot_action", McpParamType::String, "What to do at a depot, 'always go' (for a service) by default. 'unbunch' waits there to spread the vehicles with the same orders", false, ChoiceNames(DEPOT_CHOICES)};
+	const McpParam load{"load", McpParamType::String, "How to load at a station, 'if available' by default. A full load waits until the vehicle is full", false, McpChoiceNames(LOAD_CHOICES)};
+	const McpParam unload{"unload", McpParamType::String, "How to unload at a station, 'if accepted' by default. 'transfer' leaves the cargo there for other vehicles", false, McpChoiceNames(UNLOAD_CHOICES)};
+	const McpParam depot_action{"depot_action", McpParamType::String, "What to do at a depot, 'always go' (for a service) by default. 'unbunch' waits there to spread the vehicles with the same orders", false, McpChoiceNames(DEPOT_CHOICES)};
 	const McpParam non_stop{"non_stop", McpParamType::Boolean, "Pass other stations on the way without stopping, only for trains and road vehicles; by default as in the settings of the player"};
 	const McpParam depot_x = McpCoordinateParam("depot_x", "Tile of the depot or hangar", true);
 	const McpParam depot_y = McpCoordinateParam("depot_y", "See depot_x", true);
@@ -513,7 +493,7 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 	McpAddActTool(tools, "share_or_copy_orders", "Share or copy orders",
 			"Give vehicles the orders of another vehicle of the same type, in place of their own orders. When shared, a later change is a change for all of them.",
 			{
-				vehicle_ids("Ids of the vehicles which get the orders"),
+				McpVehicleIdsParam("Ids of the vehicles which get the orders"),
 				{"from_vehicle_id", McpParamType::Integer, "Id of the vehicle which has the orders", true},
 				{"action", McpParamType::String, "What to do", true, {"share", "copy"}},
 			}, ShareOrCopyOrders, true);
@@ -521,7 +501,7 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 	McpAddActTool(tools, "start_stop_vehicles", "Start or stop vehicles",
 			"Start or stop vehicles, in a depot or on their way. Vehicles which are already started or stopped stay so.",
 			{
-				vehicle_ids("Ids of the vehicles"),
+				McpVehicleIdsParam("Ids of the vehicles"),
 				{"action", McpParamType::String, "What to do", true, {"start", "stop"}},
 			}, StartStopVehicles);
 
@@ -529,14 +509,14 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 			"Buy new vehicles which are like an existing one, with the same units, cargo and orders. The easiest way to put more vehicles on a route.",
 			{
 				vehicle_id, depot_x, depot_y,
-				{"count", McpParamType::Integer, "Number of new vehicles, 1 by default", false, {}, 1, MAX_VEHICLES},
+				{"count", McpParamType::Integer, "Number of new vehicles, 1 by default", false, {}, 1, MCP_MAX_VEHICLES},
 				{"share_orders", McpParamType::Boolean, "Share the orders with the existing vehicle, true by default; otherwise they are copied"},
 			}, CloneVehicle);
 
 	McpAddActTool(tools, "send_to_depot", "Send vehicles to a depot",
 			"Send vehicles to the nearest depot or to a certain one. They arrive after some time; get_vehicle tells the status.",
 			{
-				vehicle_ids("Ids of the vehicles"),
+				McpVehicleIdsParam("Ids of the vehicles"),
 				{"action", McpParamType::String, "What they do there, 'stop' by default: wait there stopped, only get a service, or be sold on arrival. 'cancel' lets them go on with their orders", false, {"stop", "service", "sell", "cancel"}},
 				McpCoordinateParam("depot_x", "Tile of a certain depot or hangar", false),
 				McpCoordinateParam("depot_y", "See depot_x", false),
@@ -545,13 +525,13 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 	McpAddActTool(tools, "sell_vehicles", "Sell vehicles",
 			"Sell vehicles which are stopped in a depot. A train is sold with all its wagons.",
 			{
-				vehicle_ids("Ids of the vehicles, of units of trains, or of free wagons"),
+				McpVehicleIdsParam("Ids of the vehicles, of units of trains, or of free wagons"),
 				{"only_these_units", McpParamType::Boolean, "Of trains, sell only the engines and wagons with these ids instead of whole trains"},
 			}, SellVehicles, true);
 
 	McpAddActTool(tools, "refit_vehicles", "Refit vehicles",
 			"Refit vehicles, which are stopped in a depot, to another cargo. In a train all units which can carry it are refitted.",
-			{vehicle_ids("Ids of the vehicles"), std::move(cargo)}, RefitVehicles);
+			{McpVehicleIdsParam("Ids of the vehicles"), std::move(cargo)}, RefitVehicles);
 
 	McpAddActTool(tools, "arrange_train", "Arrange the units of a train",
 			"Move an engine or a wagon to another place in its train or into another train in the same depot, where both have to be stopped. get_vehicle lists the units.",

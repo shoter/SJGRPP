@@ -38,6 +38,9 @@ struct McpGameAction {
 	 */
 	std::function<void(McpGameAction &, const std::vector<CommandCost> &)> then;
 
+	/** Called when the action ends before all commands were given, with the results of those which succeeded, to clean up what is only needed on the way. */
+	std::function<void(const std::vector<CommandCost> &)> clean_up;
+
 	/** Adds to an estimate what the test of the commands has found out. Only called when the action is possible. */
 	std::function<void(McpJson &)> describe_estimate;
 

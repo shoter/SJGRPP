@@ -279,10 +279,12 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 
 	/* Assistants may ask the player before they use these, so a tool which changes the game must not be missing here. */
 	CHECK(acting == std::set<std::string>{"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot", "build_dock", "build_lock",
-			"build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_used_vehicle",
-			"buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle", "convert_rail", "convert_road", "delete_orders", "draw_plan", "edit_order", "refit_vehicles",
-			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "sell_vehicles", "send_to_depot", "shape_land", "share_or_copy_orders",
-			"start_stop_vehicles"});
+			"build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_trains_from_template",
+			"buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle", "control_timetable", "convert_rail", "convert_road",
+			"create_dispatch_schedule", "create_group", "create_train_template", "delete_dispatch_schedule", "delete_group", "delete_orders", "delete_train_template",
+			"draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
+			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename", "sell_vehicles", "send_to_depot", "set_autoreplace",
+			"shape_land", "share_or_copy_orders", "start_stop_vehicles", "use_train_template"});
 	for (const McpJson &tool : McpGetToolList()) {
 		if (tool["name"] == "estimate_cost") CHECK(tool["inputSchema"]["properties"]["tool"]["enum"].size() == acting.size());
 	}
@@ -444,6 +446,17 @@ TEST_CASE("McpRunTool - building has to be allowed")
 	CHECK(orders(5) == "Argument 'orders[0]' must be an object");
 	CHECK(orders({{"station_id", 1}, {"load", "a lot"}}).find("Argument 'orders[0].load' must be one of") != std::string::npos);
 	CHECK(orders({{"place", 1}}).find("Unknown argument 'orders[0].place'") != std::string::npos);
+
+	auto units = [&estimate](const nlohmann::json &unit) { return estimate("create_train_template", {{"units", nlohmann::json::array({unit})}}); };
+	CHECK(units({{"engine_id", 1}, {"count", 5}}) == "The player has no company");
+	CHECK(units({{"count", 5}}) == "Argument 'units[0].engine_id' is missing");
+	CHECK(units({{"engine_id", 1}, {"count", 0}}) == "Argument 'units[0].count' must be from 1 to 100");
+	auto times = [&estimate](const nlohmann::json &order) { return estimate("edit_timetable", {{"vehicle_id", 1}, {"orders", nlohmann::json::array({order})}}); };
+	CHECK(times({{"order_index", 0}, {"wait_ticks", -1}}) == "The player has no company");
+	CHECK(times({{"order_index", 0}, {"wait_ticks", -2}}).find("Argument 'orders[0].wait_ticks' must be from -1 to") != std::string::npos);
+	CHECK(estimate("pay_town", {{"town_id", 0}, {"action", "bribe"}}) == "The player has no company");
+	CHECK(estimate("pay_town", {{"town_id", 0}, {"action", "threat"}}).find("must be one of: small_advertising_campaign") != std::string::npos);
+	CHECK(estimate("rename", {{"what", "industry"}, {"name", "x"}}).find("must be one of: vehicle") != std::string::npos);
 
 	_settings_client.gui.mcp_server_build = old_build;
 	_game_mode = old_mode;

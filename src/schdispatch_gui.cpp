@@ -167,7 +167,11 @@ static int CalculateMaxRequiredVehicle(Ticks timetable_duration, uint32_t schedu
 	return vehicle_count;
 }
 
-void AddNewScheduledDispatchSchedule(VehicleID vindex)
+/**
+ * Get the start and the duration which a new schedule has by default.
+ * @return The start tick and the duration in ticks.
+ */
+std::pair<StateTicks, uint32_t> GetDefaultDispatchScheduleTimes()
 {
 	StateTicks start_tick;
 	uint32_t duration;
@@ -192,6 +196,12 @@ void AddNewScheduledDispatchSchedule(VehicleID vindex)
 		duration = (EconTime::UsingWallclockUnits() ? EconTime::DAYS_IN_ECONOMY_WALLCLOCK_YEAR : DAYS_IN_YEAR) * DAY_TICKS;
 	}
 
+	return {start_tick, duration};
+}
+
+void AddNewScheduledDispatchSchedule(VehicleID vindex)
+{
+	const auto [start_tick, duration] = GetDefaultDispatchScheduleTimes();
 	Command<Commands::SchDispatchAddNewSchedule>::Post(STR_ERROR_CAN_T_TIMETABLE_VEHICLE, CommandCallback::AddNewSchDispatchSchedule, vindex, start_tick, duration);
 }
 

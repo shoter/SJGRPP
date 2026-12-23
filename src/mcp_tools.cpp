@@ -90,6 +90,9 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddConstructionTools(list);
 		McpAddOperateTools(list);
 		McpAddPlanTools(list);
+		McpAddManageTools(list);
+		McpAddTimetableTools(list);
+		McpAddTownTools(list);
 		AddEstimateTool(list);
 		return list;
 	}();
@@ -549,7 +552,11 @@ static McpToolResult GetGameInfo(const McpArgs &)
 	json["time"] = {
 		{"economy_uses_real_time", EconTime::UsingWallclockUnits()},
 		{"ticks_per_economy_day", DAY_TICKS * DayLengthFactor()},
+		{"timetable_unit", _settings_time.time_in_minutes ? "minute" : (EconTime::UsingWallclockUnits() ? "second" : "day")},
+		{"ticks_per_timetable_unit", TimetableDisplayUnitSize()},
+		{"current_tick", _state_ticks.base()},
 	};
+	if (_settings_time.time_in_minutes) json["time"]["clock"] = fmt::format("{:02}:{:02}", _settings_time.NowInTickMinutes().ClockHour(), _settings_time.NowInTickMinutes().ClockMinute());
 	json["map"] = {{"size_x", Map::SizeX()}, {"size_y", Map::SizeY()}, {"landscape", LANDSCAPES[to_underlying(_settings_game.game_creation.landscape)]}};
 	if (_settings_game.game_creation.landscape == LandscapeType::Arctic) json["map"]["snow_line_height"] = GetSnowLine();
 

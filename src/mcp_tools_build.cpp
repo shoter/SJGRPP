@@ -56,7 +56,6 @@ static const std::vector<std::string_view> AXES{"x", "y"};                      
 const std::vector<std::string_view> MCP_TRACKS{"x", "y", "upper", "lower", "left", "right"};                   ///< In the order of #Track.
 
 static constexpr int64_t MAX_ACTION_TILES = 128 * 128; ///< Largest area for one call.
-static constexpr int64_t MAX_VEHICLES = 100;           ///< Largest number of vehicles for one call.
 
 /* ---- Arguments ---- */
 
@@ -178,6 +177,17 @@ static CargoType RefitArg(const McpArgs &args, const Engine *e)
 	return *cargo;
 }
 
+/**
+ * Get a name for something in the game.
+ * @param max_length_chars Maximum length of such names, including the end.
+ */
+std::string McpNewNameArg(const McpArgs &args, uint max_length_chars, const char *key)
+{
+	std::string name = StrMakeValid(args.Str(key));
+	if (Utf8StringLength(name) >= max_length_chars) throw McpToolError{fmt::format("The name can have at most {} characters", max_length_chars - 1)};
+	return name;
+}
+
 /* ---- Results ---- */
 
 /** Describe the station which is now in an area. */
@@ -194,7 +204,7 @@ void McpDescribeStation(McpJson &json, const TileArea &area)
 }
 
 /** Add the ids of the vehicles which were bought. */
-static void DescribeVehicles(McpJson &json, const std::vector<CommandCost> &results)
+void McpDescribeNewVehicles(McpJson &json, const std::vector<CommandCost> &results)
 {
 	McpJson ids = McpJson::array();
 	for (const CommandCost &result : results) {
@@ -272,7 +282,7 @@ static McpGameAction BuyVehicles(const McpArgs &args)
 	McpGameAction action;
 	action.Add<Commands::BuildVehicle>(depot, false, engine, args.Bool("use_free_wagons", true), RefitArg(args, e), ClientID::Invalid);
 	action.repeat = static_cast<uint>(args.Int("count", 1));
-	action.describe = DescribeVehicles;
+	action.describe = McpDescribeNewVehicles;
 	return action;
 }
 
@@ -291,7 +301,7 @@ static McpGameAction BuyUsedVehicle(const McpArgs &args)
 
 	McpGameAction action;
 	action.Add<Commands::BuyUsedVehicle>(depot, false, id, options, ClientID::Invalid);
-	action.describe = DescribeVehicles;
+	action.describe = McpDescribeNewVehicles;
 	return action;
 }
 
@@ -621,7 +631,7 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 			{
 				{"engine_id", McpParamType::Integer, "Id of the model, from list_engines", true, {}, 0, UINT16_MAX},
 				McpCoordinateParam("depot_x", "Tile of the depot or hangar", true), McpCoordinateParam("depot_y", "See depot_x", true),
-				{"count", McpParamType::Integer, "Number of vehicles, 1 by default", false, {}, 1, MAX_VEHICLES},
+				{"count", McpParamType::Integer, "Number of vehicles, 1 by default", false, {}, 1, MCP_MAX_VEHICLES},
 				McpCargoParam("Refit the vehicles to this cargo"),
 				{"use_free_wagons", McpParamType::Boolean, "Whether an engine takes the free wagons in the depot, true by default"},
 			}, BuyVehicles);
