@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from graph_growth import GRMN_INCOME_GRAPH, GRMN_OPERATING_PROFIT_GRAPH, amounts  # noqa: E402
 from mcp_client import STATELESS_VERSION, VERSION, McpClient, port_open  # noqa: E402
+from mcp_server_build import BUILD_TOOLS  # noqa: E402
 from ottd import free_port  # noqa: E402
 from transport import Builder  # noqa: E402
 
@@ -92,7 +93,7 @@ def check_protocol(ctx, client: McpClient) -> None:
     names = {t["name"] for t in tools}
     ctx.note(f"tools: {', '.join(sorted(names))}")
     acting = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
-    ctx.check(acting and all(n.split("_")[0] in ("build", "buy", "change", "clear", "shape") for n in acting), f"only the tools which build or buy are not read only ({sorted(acting)})")
+    ctx.check_eq(acting, BUILD_TOOLS, "only the tools which change the game are not read only")
     discovered = client.stateless("server/discover")
     ctx.check(STATELESS_VERSION in discovered["supportedVersions"], "a client without a handshake can connect")
     ctx.check(client.stateless("tools/list")["tools"] == tools, "both get the same tools")

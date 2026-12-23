@@ -14,6 +14,7 @@
 #include "mcp_tools.h"
 
 #include <functional>
+#include <string>
 #include <vector>
 
 /** A command of an action. */
@@ -22,12 +23,23 @@ struct McpActionStep {
 	TileIndex tile;                      ///< Tile of the command.
 	CommandPayloadBaseUniquePtr payload; ///< Payload of the command.
 	bool optional;                       ///< The action goes on when this command fails.
+	std::function<bool()> needed{};      ///< Whether the command still has to be given, checked just before; empty for always.
+	std::string what{};                  ///< What the command is about, put before the reason when it fails.
 };
 
 /** What a tool does in the game: one or more commands, which are given one after the other. */
 struct McpGameAction {
 	std::vector<McpActionStep> steps; ///< The commands.
 	uint repeat = 1;                  ///< How often all of them are given.
+
+	/**
+	 * Called once after all commands were given, to add commands which need the results of the first ones, such as the id of
+	 * what was made. Not used for estimates. Only for actions without repetitions.
+	 */
+	std::function<void(McpGameAction &, const std::vector<CommandCost> &)> then;
+
+	/** Adds to an estimate what the test of the commands has found out. Only called when the action is possible. */
+	std::function<void(McpJson &)> describe_estimate;
 
 	/** Adds to the result what was made. Gets the results of all commands which succeeded; only called when there is one. */
 	std::function<void(McpJson &, const std::vector<CommandCost> &)> describe;
@@ -44,11 +56,18 @@ struct McpGameAction {
 		using Payload = CmdPayload<Tcmd>;
 		this->steps.push_back({Tcmd, tile, Payload::Make(std::move(args)...).Clone(), optional});
 	}
+
+	/** Add a command whose payload is not a simple list of fields. */
+	template <Commands Tcmd>
+	void AddPayload(TileIndex tile, bool optional, const CmdPayload<Tcmd> &payload)
+	{
+		this->steps.push_back({Tcmd, tile, payload.Clone(), optional});
+	}
 };
 
 McpJson McpEstimateAction(const McpGameAction &action);
 std::unique_ptr<McpToolJob> McpStartAction(McpGameAction &&action);
 
-void McpOnOwnCommand(Commands cmd, TileIndex tile, const CommandCost &result);
+void McpOnOwnCommand(Commands cmd, TileIndex tile, const CommandPayloadBase &payload, const CommandCost &result);
 
 #endif /* MCP_ACTION_H */

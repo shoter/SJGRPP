@@ -324,12 +324,16 @@ add_files(
     mcp_tools.cpp
     mcp_tools.h
     mcp_tools_build.cpp
+    mcp_tools_build.h
+    mcp_tools_construction.cpp
     mcp_tools_economy.cpp
     mcp_tools_graph.cpp
     mcp_tools_group.cpp
     mcp_tools_info.cpp
     mcp_tools_internal.h
+    mcp_tools_operate.cpp
     mcp_tools_place.cpp
+    mcp_tools_plan.cpp
     mcp_tools_route.cpp
     mcp_tools_tile.cpp
     mcp_tools_train.cpp

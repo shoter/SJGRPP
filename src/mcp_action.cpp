@@ -14,6 +14,7 @@
 #include "company_base.h"
 #include "company_func.h"
 #include "core/backup_type.hpp"
+#include "core/serialisation.hpp"
 #include "openttd.h"
 #include "settings_type.h"
 #include "strings_func.h"
@@ -30,34 +31,76 @@
 /** Time to wait for the server of a network game to execute a command. */
 static constexpr std::chrono::seconds ACTION_TIMEOUT{30};
 
-/** A command which was given and whose result is not known yet. */
-struct WaitingCommand {
+/** Time after which a command is forgotten whose result nobody waits for any more. */
+static constexpr std::chrono::minutes ABANDONED_TIMEOUT{5};
+
+/** What tells a command from the other ones of this player. */
+struct CommandKey {
 	Commands cmd;
 	TileIndex tile;
+	std::vector<uint8_t> payload; ///< The payload, as it is when the command is executed.
+
+	CommandKey(Commands cmd, TileIndex tile, const CommandPayloadBase &payload) : cmd(cmd), tile(tile)
+	{
+		CommandPayloadBaseUniquePtr copy = payload.Clone();
+		/* An empty id is filled in like this before the command is executed or sent, also by the client of a network game. */
+		if (GetCommandFlags(cmd).Test(CommandFlag::ClientID)) SetPreCheckedCommandPayloadClientID(cmd, *copy, ClientID::Server);
+		copy->SanitiseStrings({});
+		copy->Serialise(BufferSerialisationRef(this->payload));
+	}
+
+	bool operator==(const CommandKey &) const = default;
+};
+
+/** A command which was given and whose result is not known yet. */
+struct WaitingCommand {
+	CommandKey key;
 	std::optional<CommandCost> result; ///< The result, once it is known.
+};
+
+/** A command whose action ended before the server has sent it back. */
+struct AbandonedCommand {
+	CommandKey key;
+	ClientID client;                                ///< The client which gave it.
+	std::chrono::steady_clock::time_point given_up; ///< When the action ended.
 };
 
 /** The command an action waits for. There is only one: the next action has to wait until it is done. */
 static std::optional<WaitingCommand> _waiting_command;
 
+/** Commands which can still come back from the server, oldest first. Their results must not be taken for those of a new try. */
+static std::vector<AbandonedCommand> _abandoned_commands;
+
 /**
  * A command of this player was executed.
- * Called for every one of them, so this only compares a value when no action is running.
+ * Called for every one of them, so this only compares two values when no action is running.
  */
-void McpOnOwnCommand(Commands cmd, TileIndex tile, const CommandCost &result)
+void McpOnOwnCommand(Commands cmd, TileIndex tile, const CommandPayloadBase &payload, const CommandCost &result)
 {
-	if (!_waiting_command.has_value() || _waiting_command->result.has_value()) return;
-	if (_waiting_command->cmd == cmd && _waiting_command->tile == tile) _waiting_command->result = result;
+	const bool waiting = _waiting_command.has_value() && !_waiting_command->result.has_value();
+	if (!waiting && _abandoned_commands.empty()) return;
+
+	const CommandKey key(cmd, tile, payload);
+	/* The server keeps the order of the commands, so an abandoned one comes back before the same command of a new try. */
+	std::erase_if(_abandoned_commands, [oldest = std::chrono::steady_clock::now() - ABANDONED_TIMEOUT](const AbandonedCommand &c) {
+		return !_networking || c.client != _network_own_client_id || c.given_up < oldest;
+	});
+	if (auto it = std::ranges::find(_abandoned_commands, key, &AbandonedCommand::key); it != _abandoned_commands.end()) {
+		_abandoned_commands.erase(it);
+		return;
+	}
+	if (waiting && _waiting_command->key == key) _waiting_command->result = result;
 }
 
 /** Get why a command failed, in the words of the error window. */
-static std::string FailureReason(CommandCost &result)
+static std::string FailureReason(const McpActionStep &step, CommandCost &result)
 {
+	const std::string prefix = step.what.empty() ? "" : step.what + ": ";
 	std::string text = McpCleanText(result.GetEncodedMessage().empty() ? GetEncodedStringIfValid(result.GetErrorMessage()).GetDecodedString() : result.GetEncodedMessage().GetDecodedString());
 	if (const std::string extra = McpCleanText(GetEncodedStringIfValid(result.GetExtraErrorMessage()).GetDecodedString()); !extra.empty()) text += (text.empty() ? "" : " ") + extra;
-	if (text.empty()) return "The game refuses this without giving a reason; check the place and the other arguments";
+	if (text.empty()) return prefix + "The game refuses this without giving a reason; check the place and the other arguments";
 	if (Company::IsValidID(result.GetErrorOwner())) text += fmt::format(" (company {})", result.GetErrorOwner().base());
-	return text;
+	return prefix + text;
 }
 
 /** Test a command without executing it, like holding shift. */
@@ -78,10 +121,11 @@ McpJson McpEstimateAction(const McpGameAction &action)
 	Money cost = 0;
 	bool differs = false;
 	for (const McpActionStep &step : action.steps) {
+		if (step.needed && !step.needed()) continue;
 		CommandCost result = TestStep(step);
 		if (result.Failed()) {
 			if (step.optional) continue;
-			return {{"possible", false}, {"reason", FailureReason(result)}};
+			return {{"possible", false}, {"reason", FailureReason(step, result)}};
 		}
 		cost += result.GetCost() * action.repeat;
 		if (GetCommandFlags(step.cmd).Test(CommandFlag::NoTest)) differs = true;
@@ -89,7 +133,8 @@ McpJson McpEstimateAction(const McpGameAction &action)
 
 	const Money available = GetAvailableMoneyForCommand();
 	McpJson json = {{"possible", true}, {"cost", McpMoney(cost)}, {"money", McpMoney(Company::Get(_local_company)->money)}, {"affordable", cost <= 0 || cost <= available}};
-	if (differs) json["note"] = "The real cost can differ, because tiles of the area influence each other; tiles where it is not possible are left out";
+	if (differs) json["note"] = "The real cost can differ, because the parts of the action influence each other; in an area, tiles where it is not possible are left out";
+	if (action.describe_estimate) action.describe_estimate(json);
 	return json;
 }
 
@@ -104,10 +149,19 @@ struct ActionJob final : McpToolJob {
 	std::chrono::steady_clock::time_point give_up{};    ///< Time at which to stop waiting for it.
 	Money cost = 0;                                     ///< Cost of the commands which are done.
 	std::vector<CommandCost> done;                      ///< Results of the commands which succeeded.
+	uint not_needed = 0;                                ///< Number of commands which did not have to be given.
 	uint rounds = 0;                                    ///< Number of repetitions which are complete.
 
 	ActionJob(McpGameAction &&action) : action(std::move(action)) {}
-	~ActionJob() override { if (this->waiting) _waiting_command.reset(); }
+
+	~ActionJob() override
+	{
+		if (!this->waiting) return;
+		if (_networking && !_waiting_command->result.has_value()) {
+			_abandoned_commands.push_back({std::move(_waiting_command->key), this->client, std::chrono::steady_clock::now()});
+		}
+		_waiting_command.reset();
+	}
 
 	/**
 	 * End the action.
@@ -116,7 +170,7 @@ struct ActionJob final : McpToolJob {
 	 */
 	void Finish(const std::string &error)
 	{
-		if (this->done.empty()) throw McpToolError{error};
+		if (this->done.empty() && (!error.empty() || this->not_needed == 0)) throw McpToolError{error.empty() ? "Nothing was done" : error};
 
 		this->result = {{"done", error.empty()}};
 		if (!error.empty()) this->result["error"] = error;
@@ -134,7 +188,7 @@ struct ActionJob final : McpToolJob {
 			this->cost += result.GetCost();
 			this->done.push_back(result);
 		} else if (!step.optional) {
-			return FailureReason(result);
+			return FailureReason(step, result);
 		}
 		this->next++;
 		this->rounds = static_cast<uint>(this->next / this->action.steps.size());
@@ -145,6 +199,11 @@ struct ActionJob final : McpToolJob {
 	std::optional<std::string> GiveCommand()
 	{
 		const McpActionStep &step = this->action.steps[this->next % this->action.steps.size()];
+		if (step.needed && !step.needed()) {
+			this->not_needed++;
+			this->next++;
+			return std::nullopt;
+		}
 		if (_pause_mode.Any() && !IsCommandAllowedWhilePaused(step.cmd)) return "The game is paused, and its settings do not allow this while it is";
 
 		AutoRestoreBackup cur_company(_current_company, _local_company);
@@ -152,7 +211,7 @@ struct ActionJob final : McpToolJob {
 		if (test.Succeeded() && !GetCommandFlags(step.cmd).Test(CommandFlag::NoTest)) CheckCompanyHasMoney(test);
 		if (test.Failed()) return this->TakeResult(test);
 
-		_waiting_command = WaitingCommand{step.cmd, step.tile, std::nullopt};
+		_waiting_command = WaitingCommand{CommandKey(step.cmd, step.tile, *step.payload), std::nullopt};
 		this->waiting = true;
 		this->give_up = std::chrono::steady_clock::now() + ACTION_TIMEOUT;
 		if (!DoCommandPImplementation(step.cmd, step.tile, *step.payload, static_cast<StringID>(0), CommandCallback::None, 0, DCIF_TYPE_CHECKED | DCIF_NO_ESTIMATE) &&
@@ -165,8 +224,12 @@ struct ActionJob final : McpToolJob {
 	bool Step(std::chrono::steady_clock::time_point) override
 	{
 		/* The result of a command is there at once in single player, else when the server has sent it back. */
-		const size_t total = this->action.steps.size() * this->action.repeat;
-		while (this->next < total) {
+		for (;;) {
+			if (this->next >= this->action.steps.size() * this->action.repeat) {
+				if (!this->action.then) break;
+				std::exchange(this->action.then, nullptr)(this->action, this->done);
+				continue;
+			}
 			std::optional<std::string> error;
 			if (_local_company != this->company || !Company::IsValidID(_local_company) || _networking != this->networking || _network_own_client_id != this->client) {
 				error = "The player changed the company or left the game";
@@ -191,7 +254,7 @@ struct ActionJob final : McpToolJob {
 				return true;
 			}
 		}
-		this->Finish(this->done.empty() ? "Nothing was done" : "");
+		this->Finish({});
 		return true;
 	}
 };

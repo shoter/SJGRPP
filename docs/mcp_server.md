@@ -2,7 +2,7 @@
 
 The game can run a small [MCP](https://modelcontextprotocol.io) server, with which AI assistants such as Claude read the state of the running game: "Which of my trains lose money?", "Where is a coal mine nobody serves?", "Why did my income fall last year?".
 
-By default the assistant can only read. If you allow it, it can also build and spend the money of your company.
+By default the assistant can only read. If you allow it, it can also build, operate your vehicles and spend the money of your company.
 
 ## Turning it on
 
@@ -68,10 +68,19 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `estimate_cost` | What one of the other tools would cost and whether it is possible, without doing it, like holding Shift in the game. Also works while the setting is off. |
 | `change_loan` | Take or repay a loan. |
 | `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed. They stay there, stopped and without orders. |
+| `clone_vehicle` | Buy more vehicles like an existing one, with shared or copied orders. |
+| `add_orders`, `edit_order`, `delete_orders`, `share_or_copy_orders` | Orders to stations, waypoints and depots: loading, unloading, non-stop, what to do at a depot, their sequence. Not conditional orders or timetables. |
+| `start_stop_vehicles`, `send_to_depot` | Start and stop vehicles; send them to a depot to stop, for a service or to be sold, or cancel that. |
+| `sell_vehicles`, `refit_vehicles`, `arrange_train` | Sell and refit vehicles in a depot, move engines and wagons within and between trains. |
 | `build_road`, `build_rail`, `build_signals` | Straight roads and tram tracks, straight and diagonal railways with curves, signals along a railway. |
+| `build_bridge`, `build_tunnel` | Bridges and tunnels for trains and road vehicles, aqueducts. The estimate lists the types of bridges and where a tunnel ends. |
+| `build_waypoint`, `build_canal`, `build_lock` | Waypoints, buoys, canals and locks. |
+| `remove_rail`, `remove_road`, `remove_signals`, `remove_station_part` | Remove exactly this, and nothing else on the same tiles. |
+| `convert_rail`, `convert_road` | Change the type of railways, roads and tram tracks in an area. |
 | `build_depot` | Depots for trains, road vehicles and ships. |
 | `build_rail_station`, `build_road_stop`, `build_dock`, `build_airport` | Stations, on their own or as a part of an existing one. |
 | `buy_land`, `clear_tiles`, `shape_land` | Buy, clear, raise, lower and level land. |
+| `draw_plan`, `remove_plan` | Draw lines on the map, so that you see a proposal before it costs anything. |
 
 There is no undo. When an action consists of several commands (such as five vehicles) and one fails, the result tells what was done until then and why it stopped.
 
@@ -87,7 +96,7 @@ While the setting is off, the game checks two variables per frame and does nothi
 
 * The server only listens on 127.0.0.1, so other computers cannot reach it.
 * Requests of web pages (with an `Origin` or `Host` which is not this computer) are refused.
-* There is no password: every program on this computer can read the game while the server is on, and build and spend money while that is allowed.
+* There is no password: every program on this computer can read the game while the server is on, and build, sell and spend money while that is allowed.
 * Names of companies, towns, stations and vehicles are written by players. An assistant reads them as part of the results, so in games with strangers think twice before you let it build.
 
 ## For developers
@@ -99,7 +108,7 @@ Streamable HTTP without sessions or server-sent events: each `POST /mcp` with a 
 | `src/mcp_server.cpp` | Sockets, called from `InputLoop()` once per frame. |
 | `src/mcp_protocol.cpp` | HTTP and JSON-RPC, without any state of the game. |
 | `src/mcp_tools.cpp` | List of tools, checks of arguments, tools about companies and the economy. |
-| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`. |
+| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_operate.cpp` and `mcp_tools_plan.cpp`. |
 | `src/mcp_action.cpp` | Tests and gives the commands of these tools, and waits for their results. |
 
 Tests: `src/tests/mcp_protocol.cpp`, and the scenarios `mcp_server*.py` and `mp_mcp_server*.py` of the [debug harness](debug_harness.md). `-d net=3` logs each call.

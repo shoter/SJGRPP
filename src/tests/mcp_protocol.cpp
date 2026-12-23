@@ -278,12 +278,26 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 	CHECK(names.contains("get_game_info"));
 
 	/* Assistants may ask the player before they use these, so a tool which changes the game must not be missing here. */
-	CHECK(acting == std::set<std::string>{"build_airport", "build_depot", "build_dock", "build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals",
-			"buy_land", "buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "shape_land"});
+	CHECK(acting == std::set<std::string>{"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot", "build_dock", "build_lock",
+			"build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_used_vehicle",
+			"buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle", "convert_rail", "convert_road", "delete_orders", "draw_plan", "edit_order", "refit_vehicles",
+			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "sell_vehicles", "send_to_depot", "shape_land", "share_or_copy_orders",
+			"start_stop_vehicles"});
 	for (const McpJson &tool : McpGetToolList()) {
 		if (tool["name"] == "estimate_cost") CHECK(tool["inputSchema"]["properties"]["tool"]["enum"].size() == acting.size());
 	}
 	CHECK_FALSE(McpHasTool("no_such_tool"));
+
+	/* Lists say what their items are. */
+	for (const McpJson &tool : McpGetToolList()) {
+		const std::string name = tool["name"];
+		CAPTURE(name);
+		for (const auto &[key, property] : tool["inputSchema"]["properties"].items()) {
+			CAPTURE(key);
+			CHECK((property["type"] == "array") == property.contains("items"));
+			if (property["type"] == "array") CHECK(property["items"].contains("type"));
+		}
+	}
 }
 
 TEST_CASE("McpSort - stable, both directions, each value read once")
@@ -417,6 +431,19 @@ TEST_CASE("McpRunTool - building has to be allowed")
 	CHECK(error("estimate_cost", {{"tool", "get_company"}, {"arguments", loan}}).find("must be one of") != std::string::npos);
 	CHECK(error("estimate_cost", {{"tool", "change_loan"}, {"arguments", {{"action", "steal"}}}}).find("must be one of") != std::string::npos);
 	CHECK(error("estimate_cost", {{"tool", "change_loan"}, {"arguments", "all"}}).find("must be an object") != std::string::npos);
+
+	/* Lists: their size, their items, and the fields of their items. */
+	auto estimate = [&error](std::string_view tool, const nlohmann::json &args) { return error("estimate_cost", {{"tool", tool}, {"arguments", args}}); };
+	const nlohmann::json start = {{"action", "start"}, {"vehicle_ids", {1, 2}}};
+	CHECK(estimate("start_stop_vehicles", start) == "The player has no company");
+	CHECK(estimate("start_stop_vehicles", {{"action", "start"}, {"vehicle_ids", 1}}).find("must be a list") != std::string::npos);
+	CHECK(estimate("start_stop_vehicles", {{"action", "start"}, {"vehicle_ids", nlohmann::json::array()}}).find("must have from 1 to 100 items") != std::string::npos);
+	CHECK(estimate("start_stop_vehicles", {{"action", "start"}, {"vehicle_ids", {1, "two"}}}) == "Argument 'vehicle_ids[1]' must be an integer");
+	auto orders = [&estimate](const nlohmann::json &order) { return estimate("add_orders", {{"vehicle_id", 1}, {"orders", nlohmann::json::array({order})}}); };
+	CHECK(orders({{"station_id", 1}, {"load", "none"}}) == "The player has no company");
+	CHECK(orders(5) == "Argument 'orders[0]' must be an object");
+	CHECK(orders({{"station_id", 1}, {"load", "a lot"}}).find("Argument 'orders[0].load' must be one of") != std::string::npos);
+	CHECK(orders({{"place", 1}}).find("Unknown argument 'orders[0].place'") != std::string::npos);
 
 	_settings_client.gui.mcp_server_build = old_build;
 	_game_mode = old_mode;
