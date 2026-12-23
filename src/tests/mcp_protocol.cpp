@@ -282,9 +282,9 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 			"build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_trains_from_template",
 			"buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle", "control_timetable", "convert_rail", "convert_road",
 			"create_dispatch_schedule", "create_group", "create_train_template", "delete_dispatch_schedule", "delete_group", "delete_orders", "delete_train_template",
-			"draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
-			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename", "sell_vehicles", "send_to_depot", "set_autoreplace",
-			"shape_land", "share_or_copy_orders", "start_stop_vehicles", "use_train_template"});
+			"draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_order_list", "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
+			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename", "replace_destination", "sell_vehicles", "send_to_depot", "set_autoreplace",
+			"shape_land", "share_or_copy_orders", "skip_to_order", "start_stop_vehicles", "use_train_template"});
 	for (const McpJson &tool : McpGetToolList()) {
 		if (tool["name"] == "estimate_cost") CHECK(tool["inputSchema"]["properties"]["tool"]["enum"].size() == acting.size());
 	}
@@ -446,6 +446,14 @@ TEST_CASE("McpRunTool - building has to be allowed")
 	CHECK(orders(5) == "Argument 'orders[0]' must be an object");
 	CHECK(orders({{"station_id", 1}, {"load", "a lot"}}).find("Argument 'orders[0].load' must be one of") != std::string::npos);
 	CHECK(orders({{"place", 1}}).find("Unknown argument 'orders[0].place'") != std::string::npos);
+
+	/* The fields of an object. */
+	auto condition = [&orders](const nlohmann::json &condition) { return orders({{"jump_to", 0}, {"condition", condition}}); };
+	CHECK(condition({{"variable", "always"}}) == "The player has no company");
+	CHECK(condition("always") == "Argument 'orders[0].condition' must be an object");
+	CHECK(condition({{"value", 1}}) == "Argument 'orders[0].condition.variable' is missing");
+	CHECK(condition({{"variable", "weather"}}).find("Argument 'orders[0].condition.variable' must be one of") != std::string::npos);
+	CHECK(condition({{"variable", "always"}, {"when", 1}}).find("Unknown argument 'orders[0].condition.when'") != std::string::npos);
 
 	auto units = [&estimate](const nlohmann::json &unit) { return estimate("create_train_template", {{"units", nlohmann::json::array({unit})}}); };
 	CHECK(units({{"engine_id", 1}, {"count", 5}}) == "The player has no company");

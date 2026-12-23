@@ -4402,8 +4402,10 @@ CommandCost CmdMassChangeOrder(DoCommandFlags flags, DestinationID from_dest, Ve
 	if (flags.Test(DoCommandFlag::Execute)) {
 		for (Vehicle *v : Vehicle::IterateTypeFrontOnly(vehtype)) {
 			if (v->IsPrimaryVehicle() && CheckOwnership(v->owner).Succeeded() && cargo_filter.Matches(v)) {
-				uint index = 0;
-				for (const Order *order : v->Orders()) {
+				/* By index, as inserting an order can move all orders to another place in memory. */
+				const VehicleOrderID count = v->GetNumOrders();
+				for (VehicleOrderID index = 0; index < count; index++) {
+					const Order *order = v->GetOrder(index);
 					if (order->GetDestination() == from_dest && order->IsType(order_type) &&
 							!(order_type == OT_GOTO_DEPOT && order->GetDepotActionType() & ODATFB_NEAREST_DEPOT)) {
 						Order new_order(*order);
@@ -4412,7 +4414,6 @@ CommandCost CmdMassChangeOrder(DoCommandFlags flags, DestinationID from_dest, Ve
 							Command<Commands::DeleteOrder>::Do(flags, v->index, index);
 						}
 					}
-					index++;
 				}
 			}
 		}

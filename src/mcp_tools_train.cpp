@@ -62,7 +62,10 @@ static McpJson SlotToJson(const TraceRestrictSlot *slot)
 		{"occupied", slot->occupants.size()},
 		{"room_for", slot->max_occupancy},
 	};
-	if (const TraceRestrictSlotGroup *group = TraceRestrictSlotGroup::GetIfValid(slot->parent_group); group != nullptr) json["slot_group"] = McpCleanText(group->name);
+	if (const TraceRestrictSlotGroup *group = TraceRestrictSlotGroup::GetIfValid(slot->parent_group); group != nullptr) {
+		json["slot_group"] = McpCleanText(group->name);
+		json["slot_group_id"] = group->index.base();
+	}
 	McpJson vehicles = McpJson::array();
 	for (VehicleID id : slot->occupants) {
 		if (const Vehicle *v = Vehicle::GetIfValid(id); v != nullptr) vehicles.push_back({{"id", id.base()}, {"name", McpCleanText(GetString(STR_VEHICLE_NAME, v->index))}, {"status", McpVehicleStatus(v)}});

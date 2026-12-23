@@ -41,7 +41,7 @@ Two copies of the game on one computer need different ports.
 | `list_news` | News since the game was started or loaded. |
 | `find_routes` | New routes for the whole map, ranked by an estimate of the yearly profit, with the vehicle to buy. |
 | `explain_train` | Why a train waits: signals, routing restrictions, slots and the trains in the way. |
-| `list_slots`, `list_counters` | Slots and counters of routing restrictions. |
+| `list_slots`, `list_counters` | Slots and counters of routing restrictions and orders. |
 | `list_departures` | Next departures and arrivals of a station. |
 | `get_settings` | Settings of the game and of the own company; never those of the computer or the network. |
 | `get_script_info` | Goals, story book and league tables of a game script. |
@@ -70,7 +70,9 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `change_loan` | Take or repay a loan. |
 | `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed. They stay there, stopped and without orders. |
 | `clone_vehicle` | Buy more vehicles like an existing one, with shared or copied orders. |
-| `add_orders`, `edit_order`, `delete_orders`, `share_or_copy_orders` | Orders to stations, waypoints and depots: loading, unloading, non-stop, what to do at a depot, their sequence. Not conditional orders. |
+| `add_orders`, `edit_order`, `delete_orders` | Orders to stations, waypoints and depots with everything they can have, such as loading by cargo, refits and car ferries; conditional orders with all conditions; orders which change slots and counters; labels. |
+| `share_or_copy_orders`, `edit_order_list`, `skip_to_order` | Share, copy or insert the orders of another vehicle; reverse or duplicate orders, add the way back; let a vehicle go on with another order. |
+| `replace_destination` | Another station, waypoint or depot in the orders of all vehicles. |
 | `start_stop_vehicles`, `send_to_depot` | Start and stop vehicles; send them to a depot to stop, for a service or to be sold, or cancel that. |
 | `sell_vehicles`, `refit_vehicles`, `arrange_train` | Sell and refit vehicles in a depot, move engines and wagons within and between trains. |
 | `create_group`, `edit_group`, `move_to_group`, `delete_group` | Vehicle groups, also inside each other, and which vehicles are in them. |
@@ -119,7 +121,7 @@ Streamable HTTP without sessions or server-sent events: each `POST /mcp` with a 
 | `src/mcp_server.cpp` | Sockets, called from `InputLoop()` once per frame. |
 | `src/mcp_protocol.cpp` | HTTP and JSON-RPC, without any state of the game. |
 | `src/mcp_tools.cpp` | List of tools, checks of arguments, tools about companies and the economy. |
-| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_manage.cpp`, `mcp_tools_operate.cpp`, `mcp_tools_plan.cpp`, `mcp_tools_timetable.cpp` and `mcp_tools_town.cpp`. |
+| `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_manage.cpp`, `mcp_tools_operate.cpp`, `mcp_tools_order.cpp`, `mcp_tools_plan.cpp`, `mcp_tools_timetable.cpp` and `mcp_tools_town.cpp`. |
 | `src/mcp_action.cpp` | Tests and gives the commands of these tools, and waits for their results. |
 
 Tests: `src/tests/mcp_protocol.cpp`, and the scenarios `mcp_server*.py` and `mp_mcp_server*.py` of the [debug harness](debug_harness.md). `-d net=3` logs each call.

@@ -81,7 +81,14 @@ static McpGameAction EditTimetable(const McpArgs &args)
 		const std::string where = fmt::format("orders[{}]", number++);
 		const VehicleOrderID index = McpOrderArg(entry, "order_index", v);
 		const Order *order = v->GetOrder(index);
-		if (order->IsType(OT_IMPLICIT) || order->IsType(OT_CONDITIONAL) || order->HasNoTimetableTimes()) throw McpToolError{fmt::format("{}: this kind of order has no times", where)};
+		if (order->IsType(OT_IMPLICIT) || order->HasNoTimetableTimes()) throw McpToolError{fmt::format("{}: this kind of order has no times", where)};
+		const bool jump = order->IsType(OT_CONDITIONAL);
+		for (const char *name : {"travel_ticks", "wait_ticks", "max_speed", "keep_travel_time", "keep_wait_time", "leave"}) {
+			if (jump && entry.Has(name)) throw McpToolError{fmt::format("{}: a conditional order only has 'jump_ticks' and 'keep_jump_time', not '{}'", where, name)};
+		}
+		for (const char *name : {"jump_ticks", "keep_jump_time"}) {
+			if (!jump && entry.Has(name)) throw McpToolError{fmt::format("{}: only conditional orders have '{}'", where, name)};
+		}
 
 		const size_t before = action.steps.size();
 		auto modify = [&](const char *name, ModifyTimetableFlags what, uint32_t value, bool clear = false) {
@@ -96,6 +103,9 @@ static McpGameAction EditTimetable(const McpArgs &args)
 		};
 		time("travel_ticks", MTF_TRAVEL_TIME, "keep_travel_time", order->IsTravelFixed());
 		time("wait_ticks", MTF_WAIT_TIME, "keep_wait_time", order->IsWaitFixed());
+		/* The game keeps the time of a jump as the wait time. */
+		time("jump_ticks", MTF_WAIT_TIME, "keep_jump_time", order->IsWaitFixed());
+		if (entry.Has("keep_jump_time")) modify("keep_jump_time", MTF_SET_WAIT_FIXED, entry.Bool("keep_jump_time", false));
 		if (entry.Has("keep_travel_time")) modify("keep_travel_time", MTF_SET_TRAVEL_FIXED, entry.Bool("keep_travel_time", false));
 		if (entry.Has("keep_wait_time")) modify("keep_wait_time", MTF_SET_WAIT_FIXED, entry.Bool("keep_wait_time", false));
 		if (entry.Has("max_speed")) {
@@ -383,6 +393,8 @@ void McpAddTimetableTools(std::vector<McpToolDef> &tools)
 					{"max_speed", McpParamType::Integer, "Do not travel faster than this, in the unit of the player, 0 for no limit", false, {}, 0, UINT16_MAX},
 					{"keep_travel_time", McpParamType::Boolean, "Whether an automated timetable leaves the travel time as it is"},
 					{"keep_wait_time", McpParamType::Boolean, "Whether an automated timetable leaves the wait time as it is"},
+					{"jump_ticks", McpParamType::Integer, "Of a conditional order: time to travel to the next destination when the vehicle jumps, -1 for none", false, {}, -1, MAX_TIME},
+					{"keep_jump_time", McpParamType::Boolean, "Whether an automated timetable leaves jump_ticks as it is"},
 					{"leave", McpParamType::String, "When to leave, 'when timetabled' by default", false, McpChoiceNames(LEAVE_CHOICES)},
 				}},
 			}, EditTimetable);
