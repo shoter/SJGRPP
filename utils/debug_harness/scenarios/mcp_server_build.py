@@ -24,10 +24,10 @@ BUILD_TOOLS = {"add_orders", "arrange_train", "build_airport", "build_bridge", "
                "buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle",
                "control_timetable", "convert_rail", "convert_road", "create_dispatch_schedule", "create_group",
                "create_train_template", "delete_dispatch_schedule", "delete_group", "delete_orders",
-               "delete_train_template", "draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order",
+               "delete_train_template", "draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_order_list",
                "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
-               "remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename",
-               "sell_vehicles", "send_to_depot", "set_autoreplace", "shape_land", "share_or_copy_orders",
+               "remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename", "replace_destination",
+               "sell_vehicles", "send_to_depot", "set_autoreplace", "shape_land", "share_or_copy_orders", "skip_to_order",
                "start_stop_vehicles", "use_train_template"}
 
 

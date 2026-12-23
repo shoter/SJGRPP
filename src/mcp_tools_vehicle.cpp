@@ -444,11 +444,8 @@ static McpToolResult GetVehicle(const McpArgs &args)
 		/* The format of the export of orders, see docs/order_list_serialisation_reference.md. */
 		McpJson orders = McpJson::parse(OrderListToJSONString(v->orders));
 		json["orders"] = orders.contains("orders") ? std::move(orders["orders"]) : McpJson::array();
-		if (v->type == VehicleType::Road && json["orders"].size() == v->GetNumOrders()) {
-			for (VehicleOrderID i = 0; i < v->GetNumOrders(); i++) {
-				const FerryAction action = v->GetOrder(i)->GetFerryAction();
-				if (action != FerryAction::None) json["orders"][i]["car_ferry"] = action == FerryAction::Board ? "wait here and board a ferry" : "leave the ferry here";
-			}
+		if (json["orders"].size() == v->GetNumOrders()) {
+			for (VehicleOrderID i = 0; i < v->GetNumOrders(); i++) McpAddOrderDetails(json["orders"][i], *v->GetOrder(i), v);
 		}
 		for (McpJson &order : json["orders"]) {
 			if (auto it = order.find("max-speed"); it != order.end() && it->is_number_unsigned()) *it = McpSpeed(it->get<uint>(), v->type);
@@ -511,6 +508,6 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 			std::move(params), ListVehicles});
 
 	tools.push_back({"get_vehicle", "Vehicle details",
-			"Get everything about one vehicle: all its units (engines and wagons) with their cargo, orders, timetable, vehicles with shared orders, costs, value, service and power. Times in orders are in ticks; cargo ids in orders are those of list_cargoes.",
+			"Get everything about one vehicle: all its units (engines and wagons) with their cargo, orders, timetable, vehicles with shared orders, costs, value, service and power. Times in orders are in ticks; cargo ids in orders are those of list_cargoes. Orders which jump to another one have jump_to_index and the condition as add_orders takes it.",
 			{McpIdParam("Id of the vehicle, from list_vehicles")}, GetVehicle});
 }

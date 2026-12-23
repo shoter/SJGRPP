@@ -32,12 +32,14 @@
 #include <utility>
 #include <vector>
 
+struct Order;
+
 /** Type of a parameter of a tool. */
 enum class McpParamType : uint8_t {
 	Integer,
 	Boolean,
 	String,
-	Object, ///< Any JSON object; the tool checks what is in it.
+	Object, ///< JSON object with the fields in McpParam::items; without these any object, and the tool checks what is in it.
 	List,   ///< List of what McpParam::items describes.
 };
 
@@ -50,7 +52,7 @@ struct McpParam {
 	std::vector<std::string_view> values{}; ///< Allowed values of a string, empty for any.
 	int64_t min = 0;                      ///< Smallest integer.
 	int64_t max = INT32_MAX;              ///< Largest integer, or largest number of items of a list.
-	std::vector<McpParam> items{};        ///< What the items of a list are: a single one without a name for plain values, otherwise the fields of an object.
+	std::vector<McpParam> items{};        ///< What the items of a list are: a single one without a name for plain values, otherwise the fields of an object. Also the fields of an object.
 };
 
 /** The arguments of a call of a tool, already checked against the parameters of the tool. */
@@ -96,6 +98,7 @@ void McpAddWorldTools(std::vector<McpToolDef> &tools);
 void McpAddBuildTools(std::vector<McpToolDef> &tools);
 void McpAddConstructionTools(std::vector<McpToolDef> &tools);
 void McpAddOperateTools(std::vector<McpToolDef> &tools);
+void McpAddOrderTools(std::vector<McpToolDef> &tools);
 void McpAddPlanTools(std::vector<McpToolDef> &tools);
 void McpAddManageTools(std::vector<McpToolDef> &tools);
 void McpAddTimetableTools(std::vector<McpToolDef> &tools);
@@ -104,6 +107,7 @@ void McpAddTownTools(std::vector<McpToolDef> &tools);
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
 extern const std::vector<std::string_view> MCP_TOWN_ACTIONS;
+extern const std::vector<std::string_view> MCP_COLOURS;
 
 std::string McpText(StringID str);
 std::string McpDate(CalTime::Date date);
@@ -126,6 +130,7 @@ uint McpEngineCapacity(const Engine *e, CargoType cargo);
 std::string_view McpVehicleTypeName(VehicleType type);
 std::string_view McpVehicleStatus(const Vehicle *v);
 McpJson McpSignals(TileIndex tile);
+void McpAddOrderDetails(McpJson &json, const Order &order, const Vehicle *v);
 std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args);
 uint McpSpeed(uint speed, VehicleType type);
 void McpSetTile(McpJson &json, TileIndex tile);

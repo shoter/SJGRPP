@@ -89,6 +89,7 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddBuildTools(list);
 		McpAddConstructionTools(list);
 		McpAddOperateTools(list);
+		McpAddOrderTools(list);
 		McpAddPlanTools(list);
 		McpAddManageTools(list);
 		McpAddTimetableTools(list);
@@ -113,6 +114,7 @@ static McpJson MakeParamSchema(const McpParam &param)
 	static constexpr std::string_view TYPE_NAMES[] = {"integer", "boolean", "string", "object", "array"};
 
 	McpJson property = {{"type", TYPE_NAMES[to_underlying(param.type)]}};
+	if (param.type == McpParamType::Object && !param.items.empty()) property = MakeInputSchema(param.items);
 	if (!param.description.empty()) property["description"] = param.description;
 	if (param.type == McpParamType::Integer) {
 		property["minimum"] = param.min;
@@ -204,6 +206,7 @@ static void CheckArgument(const McpParam &param, const nlohmann::json &value, co
 
 		case McpParamType::Object:
 			if (!value.is_object()) throw McpToolError{fmt::format("Argument '{}' must be an object", key)};
+			if (!param.items.empty()) CheckArguments(param.items, value, key + ".");
 			break;
 
 		case McpParamType::List:

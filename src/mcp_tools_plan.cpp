@@ -21,7 +21,7 @@
 #include "safeguards.h"
 
 /** Names of colours, in the order of #Colours. */
-static const std::vector<std::string_view> COLOURS{"dark blue", "pale green", "pink", "yellow", "red", "light blue", "green", "dark green",
+const std::vector<std::string_view> MCP_COLOURS{"dark blue", "pale green", "pink", "yellow", "red", "light blue", "green", "dark green",
 		"blue", "cream", "mauve", "purple", "orange", "brown", "grey", "white"};
 
 static constexpr int64_t MAX_PLAN_LINES = 200;  ///< Largest number of lines for one call.
@@ -76,7 +76,7 @@ static McpGameAction DrawPlan(const McpArgs &args)
 
 	const std::string name = McpNewNameArg(args, MAX_LENGTH_PLAN_NAME_CHARS);
 	std::optional<Colours> colour;
-	if (args.Has("colour")) colour = static_cast<Colours>(McpIndexOf(COLOURS, args.Str("colour")));
+	if (args.Has("colour")) colour = static_cast<Colours>(McpIndexOf(MCP_COLOURS, args.Str("colour")));
 	std::optional<bool> show_to_others;
 	if (args.Has("show_to_others")) show_to_others = args.Bool("show_to_others", false);
 
@@ -135,7 +135,7 @@ void McpAddPlanTools(std::vector<McpToolDef> &tools)
 			{
 				{"lines", McpParamType::List, "The lines", true, {}, 1, MAX_PLAN_LINES, {{"", McpParamType::String, "Points as x,y with a space between them, joined by straight lines: '10,20 10,35 22,35'"}}},
 				{"name", McpParamType::String, "Name of the plan"},
-				{"colour", McpParamType::String, "Colour of all lines of the plan, white by default", false, COLOURS},
+				{"colour", McpParamType::String, "Colour of all lines of the plan, white by default", false, MCP_COLOURS},
 				{"show_to_others", McpParamType::Boolean, "Whether other companies can see the plan; by default only the own one can"},
 				{plan_id.name, plan_id.type, "Add the lines to this plan of the company instead of making a new one", false, {}, plan_id.min, plan_id.max},
 			}, DrawPlan);
