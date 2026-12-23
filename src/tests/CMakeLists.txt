@@ -31,6 +31,7 @@ add_test_files(
     variable_inflation.cpp
     vehicle_list_cargo_filter.cpp
     vehicle_colour_override.cpp
+    vehicle_tile_occupancy.cpp
     string_consumer.cpp
     string_func.cpp
     strings_func.cpp
