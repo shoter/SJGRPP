@@ -27,6 +27,7 @@ Two copies of the game on one computer need different ports.
 | Tool | |
 | --- | --- |
 | `get_game_info` | Name and address of the server when connected to one, date, map, currency and units of all other results, own company, economy settings. |
+| `get_last_disconnect` | Why the connection to a server was lost, or why joining failed: reason, message, details, when, and how long the server had been silent. Since the game was started; also works in the main menu. |
 | `list_companies`, `get_company` | Finances, performance rating, infrastructure and its cost, fees for sharing it. |
 | `list_vehicles`, `get_vehicle` | Position, status, cargo, profit, years until the maximum age, average load; all units, orders, timetable, former owners, trips on car ferries. |
 | `summarize_vehicles` | Numbers, profits, running costs, ages and loads of many vehicles, by company, type, cargo, model, group or status. |
@@ -69,12 +70,13 @@ The tools give the details of **all** companies, also in multiplayer, and more t
 
 ## What the assistant can do
 
-These tools need the setting *Let AI assistants build and spend money*. They act for the company of the player, with the same rules and prices as for a player.
+These tools need the setting *Let AI assistants build and spend money*. They act for the company of the player, with the same rules and prices as for a player. `join_last_game` needs it too, although it does not spend anything.
 
 | Tool | |
 | --- | --- |
 | `estimate_cost` | What one of the other tools would cost and whether it is possible, without doing it, like holding Shift in the game. Also works while the setting is off. |
 | `estimate_batch`, `execute_batch` | Several actions with one call. Later ones can use results of earlier ones, such as `$2.station_id`; the estimate assumes that what they need is there. Stops at the first error or at `max_cost`, and tells what was done. |
+| `join_last_game` | Go back to the last server and to the own company there, like *Join Last* in the main menu, and wait until the player is in the game. Only from the main menu, so it never closes another game. |
 | `change_loan` | Take or repay a loan. |
 | `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed. They stay there, stopped and without orders. |
 | `clone_vehicle` | Buy more vehicles like an existing one, with shared or copied orders. |
@@ -110,6 +112,8 @@ There is no undo. When an action consists of several commands (such as five vehi
 
 The server runs in the game of a player: single player, a client, or the player who hosts a game. It works in the game of one player without the others having it, and does not change what is sent over the network: what an assistant builds is sent as the same commands as those of a player. Dedicated servers ignore the setting.
 
+After a lost connection the MCP server keeps running in the main menu, so an assistant can look up the reason with `get_last_disconnect` and return with `join_last_game`. When the server asks for a password which the game does not remember, the player has to type it. When the server restarts, the game joins it again by itself, as spectator.
+
 ## Performance
 
 While the setting is off, the game checks two variables per frame and does nothing else. While it is on, at most one tool runs per frame, and tools which read the whole map work for about 3 ms per frame until they are done.
@@ -131,6 +135,7 @@ Streamable HTTP without sessions or server-sent events: each `POST /mcp` with a 
 | `src/mcp_protocol.cpp` | HTTP and JSON-RPC, without any state of the game. |
 | `src/mcp_tools.cpp` | List of tools, checks of arguments, tools about companies and the economy. |
 | `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_batch.cpp`, `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_manage.cpp`, `mcp_tools_operate.cpp`, `mcp_tools_order.cpp`, `mcp_tools_plan.cpp`, `mcp_tools_road.cpp`, `mcp_tools_timetable.cpp` and `mcp_tools_town.cpp`. |
+| `src/mcp_tools_network.cpp`, `src/network/network_disconnect.cpp` | The tools about the connection to a server, and remembering why it was lost. |
 | `src/mcp_action.cpp` | Tests and gives the commands of these tools, and waits for their results. |
 | `src/mcp_path_search.h`, `src/mcp_batch.h` | Search for ways and references between the steps of a batch, without any state of the game. |
 

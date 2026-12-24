@@ -42,6 +42,7 @@ private:
 	std::optional<FileHandle> desync_log_file;
 	std::string server_desync_log;
 	bool emergency_save_done = false;
+	bool disconnect_recorded = false; ///< Whether it is already noted why this connection ended.
 
 	NetworkGameKeys intl_keys;
 
@@ -50,6 +51,7 @@ private:
 protected:
 	friend void NetworkExecuteLocalCommandQueue();
 	friend void NetworkClose(bool close_admins);
+	friend void NetworkClientConnectionLost(const NetworkGameSocketHandler *handler);
 	static ClientNetworkGameSocketHandler *my_client; ///< This is us!
 
 	NetworkRecvStatus ReceiveServerFull(Packet &p) override;
@@ -102,6 +104,7 @@ public:
 
 	NetworkRecvStatus CloseConnection(NetworkRecvStatus status) override;
 	void ClientError(NetworkRecvStatus res);
+	void RecordDisconnect(std::string_view reason, StringID message, std::string_view detail = {}, std::string_view log_file = {});
 
 	std::string GetDebugInfo() const override;
 

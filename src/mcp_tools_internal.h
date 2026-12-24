@@ -86,9 +86,13 @@ struct McpToolDef {
 	std::function<McpGameAction(const McpArgs &)> act{};    ///< Instead of #run: makes the commands with which the tool changes the game.
 	bool destructive = false;                           ///< The tool can destroy things.
 	std::function<McpToolResult(const McpArgs &)> estimate{}; ///< For tools which change the game in #run: finds out what that would cost.
+	bool read_only = true;                              ///< Whether a tool which does not change the game leaves everything else alone too.
 
 	/** Whether the tool changes the game. */
 	bool Acts() const { return this->act || this->estimate; }
+
+	/** Whether calling the tool changes nothing at all. */
+	bool IsReadOnly() const { return this->read_only && !this->Acts(); }
 };
 
 /* The tools, by file. */
@@ -109,6 +113,7 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools);
 void McpAddOrderTools(std::vector<McpToolDef> &tools);
 void McpAddPlanTools(std::vector<McpToolDef> &tools);
 void McpAddManageTools(std::vector<McpToolDef> &tools);
+void McpAddNetworkTools(std::vector<McpToolDef> &tools);
 void McpAddTimetableTools(std::vector<McpToolDef> &tools);
 void McpAddTownTools(std::vector<McpToolDef> &tools);
 void McpAddRoadTools(std::vector<McpToolDef> &tools);

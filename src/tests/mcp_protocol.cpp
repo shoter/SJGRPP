@@ -278,6 +278,10 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 		}
 	}
 	CHECK(names.contains("get_game_info"));
+	CHECK(names.contains("get_last_disconnect"));
+
+	/* This one does something to the program of the player, but nothing in the game: it has no cost to estimate. */
+	CHECK(acting.erase("join_last_game") == 1);
 
 	/* Assistants may ask the player before they use these, so a tool which changes the game must not be missing here. */
 	CHECK(acting == std::set<std::string>{"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot", "build_dock", "build_lock",

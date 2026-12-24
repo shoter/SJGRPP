@@ -28,6 +28,7 @@
 #include "network.h"
 #include "network_base.h"
 #include "network_client.h"
+#include "network_disconnect.h"
 #include "network_gamelist.h"
 #include "network_join_last.h"
 #include "../core/backup_type.hpp"
@@ -218,6 +219,47 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::CloseConnection(NetworkRecvSta
 }
 
 /**
+ * Remember why this connection ends, to be able to tell it later.
+ * Only the first call for a connection counts, as that one knows most about the cause.
+ * @param reason Short English name of the reason, a text which stays valid.
+ * @param message What the player is told.
+ * @param detail More about it.
+ * @param log_file Name of the log written about it.
+ */
+void ClientNetworkGameSocketHandler::RecordDisconnect(std::string_view reason, StringID message, std::string_view detail, std::string_view log_file)
+{
+	if (this->disconnect_recorded) return;
+	this->disconnect_recorded = true;
+
+	NetworkDisconnectInfo info;
+	info.reason = reason;
+	info.message = GetString(message);
+	info.detail = detail;
+	info.log_file = log_file;
+	info.server_address = this->connection_string;
+	if (this->status >= ServerStatus::Authorized) info.server_name = _network_server_name;
+	info.in_game = this->status == ServerStatus::Active;
+	info.join_status = _network_join_status;
+	if (info.in_game) {
+		info.company = _local_company;
+		info.date = CalTime::CurDate();
+	}
+	info.silence = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - this->last_packet);
+	if (this->last_pkt_type != PacketGameType::End) info.last_packet = GetPacketGameTypeName(this->last_pkt_type);
+	NetworkRecordDisconnect(std::move(info));
+}
+
+/**
+ * The connection to the server broke, or something was received which makes no sense.
+ * @param handler The connection, which can also be one that only queries a server.
+ */
+void NetworkClientConnectionLost(const NetworkGameSocketHandler *handler)
+{
+	if (MyClient::my_client == nullptr || MyClient::my_client != handler) return;
+	MyClient::my_client->RecordDisconnect("connection lost", STR_NETWORK_ERROR_LOSTCONNECTION, handler->close_cause);
+}
+
+/**
  * Handle an error coming from the client side.
  * @param res The "error" that happened.
  */
@@ -233,6 +275,17 @@ void ClientNetworkGameSocketHandler::ClientError(NetworkRecvStatus res)
 
 		CloseWindowById(WindowClass::NetworkStatus, NetworkStatusWindowNumber::Join);
 		return;
+	}
+
+	/* Often the cause is noted already, with more details. */
+	switch (res) {
+		case NetworkRecvStatus::Desync: this->RecordDisconnect("desync", STR_NETWORK_ERROR_DESYNC); break;
+		case NetworkRecvStatus::Savegame: this->RecordDisconnect("map could not be loaded", STR_NETWORK_ERROR_SAVEGAMEERROR); break;
+		case NetworkRecvStatus::NewGRFMismatch: this->RecordDisconnect("NewGRF mismatch", STR_NETWORK_ERROR_NEWGRF_MISMATCH); break;
+		case NetworkRecvStatus::MalformedPacket: this->RecordDisconnect("invalid packet", STR_NETWORK_ERROR_LOSTCONNECTION, "the last packet of the server was not valid or not expected"); break;
+		case NetworkRecvStatus::ServerFull: this->RecordDisconnect("server full", STR_NETWORK_ERROR_SERVER_FULL); break;
+		case NetworkRecvStatus::ServerBanned: this->RecordDisconnect("banned", STR_NETWORK_ERROR_SERVER_BANNED); break;
+		default: this->RecordDisconnect("connection lost", STR_NETWORK_ERROR_LOSTCONNECTION); break;
 	}
 
 	/* Send a CLIENT_ERROR to the server, so it knows we are disconnected (and why!) */
@@ -335,6 +388,12 @@ void ClientNetworkGameSocketHandler::ClientError(NetworkRecvStatus res)
 				info.log_file = &(my_client->desync_log_file);
 				info.defer_savegame_write = &deferred_save;
 				CrashLog::DesyncCrashLog(nullptr, &desync_log, info);
+
+				std::string_view differs = "the random numbers and the checksum of the game state";
+				if (!(info.flags & DesyncExtraInfo::DEIF_STATE)) differs = "the random numbers";
+				if (!(info.flags & DesyncExtraInfo::DEIF_RAND)) differs = "the checksum of the game state";
+				my_client->RecordDisconnect("desync", STR_NETWORK_ERROR_DESYNC, fmt::format("{} differed from the server", differs),
+						deferred_save.name_buffer.empty() ? std::string{} : deferred_save.name_buffer + ".log");
 				my_client->SendDesyncLog(desync_log);
 				my_client->SendDesyncSyncData();
 				my_client->ClientError(NetworkRecvStatus::Desync);
@@ -974,10 +1033,13 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerError(Packet &p)
 	StringID err = GetLongNetworkErrorString(error);
 	/* In case of kicking a client, we assume there is a kick message in the packet if we can read one byte */
 	if (error == NetworkErrorCode::Kicked && p.CanReadFromPacket(1)) {
+		std::string kick_message = p.Recv_string(NETWORK_CHAT_LENGTH);
+		this->RecordDisconnect(GetNetworkErrorName(error), err, kick_message);
 		ShowErrorMessage(GetEncodedString(err),
-			GetEncodedString(STR_NETWORK_ERROR_KICK_MESSAGE, p.Recv_string(NETWORK_CHAT_LENGTH)),
+			GetEncodedString(STR_NETWORK_ERROR_KICK_MESSAGE, std::move(kick_message)),
 			WarningLevel::Critical);
 	} else {
+		this->RecordDisconnect(GetNetworkErrorName(error), err);
 		ShowErrorMessage(GetEncodedString(err), {}, WarningLevel::Critical);
 	}
 
@@ -1000,6 +1062,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerCheckNewGRFs(Pack
 	uint grf_count = p.Recv_uint32();
 	if (grf_count > MAX_NON_STATIC_GRF_COUNT) return NetworkRecvStatus::MalformedPacket;
 	NetworkRecvStatus ret = NetworkRecvStatus::Okay;
+	std::string missing;
 
 	/* Check all GRFs */
 	for (; grf_count > 0; grf_count--) {
@@ -1011,6 +1074,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerCheckNewGRFs(Pack
 		if (f == nullptr) {
 			/* We do not know this GRF, bail out of initialization */
 			Debug(grf, 0, "NewGRF {} not found; checksum {}", c.grfid, c.md5sum);
+			missing += fmt::format("{}{}", missing.empty() ? "missing NewGRFs: " : ", ", c.grfid);
 			ret = NetworkRecvStatus::NewGRFMismatch;
 		}
 	}
@@ -1021,6 +1085,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerCheckNewGRFs(Pack
 	}
 
 	/* NewGRF mismatch, bail out */
+	this->RecordDisconnect("NewGRF mismatch", STR_NETWORK_ERROR_NEWGRF_MISMATCH, missing);
 	ShowErrorMessage(GetEncodedString(STR_NETWORK_ERROR_NEWGRF_MISMATCH), {}, WarningLevel::Critical);
 	return ret;
 }
@@ -1209,6 +1274,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerMapDone(Packet &)
 	this->last_packet = std::chrono::steady_clock::now();
 
 	if (!load_success) {
+		this->RecordDisconnect("map could not be loaded", STR_NETWORK_ERROR_SAVEGAMEERROR, error_detail);
 		EncodedString detail;
 		if (!error_detail.empty()) {
 			detail = GetEncodedRawString(error_detail);
@@ -1462,6 +1528,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerShutdown(Packet &
 	/* Only when we're trying to join we really
 	 * care about the server shutting down. */
 	if (this->status >= ServerStatus::Join) {
+		this->RecordDisconnect("server shut down", STR_NETWORK_MESSAGE_SERVER_SHUTDOWN);
 		ShowErrorMessage(GetEncodedString(STR_NETWORK_MESSAGE_SERVER_SHUTDOWN), {}, WarningLevel::Critical);
 	}
 
@@ -1479,6 +1546,7 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerNewGame(Packet &)
 		 * Client ID modulo 16 + 1 (value 0 means no reconnect).
 		 * This way reconnects should be spread out a bit. */
 		_network_reconnect = to_underlying(_network_own_client_id) % 16 + 1;
+		this->RecordDisconnect("server restarts", STR_NETWORK_MESSAGE_SERVER_REBOOT, "the game joins the server again by itself, as spectator");
 		ShowErrorMessage(GetEncodedString(STR_NETWORK_MESSAGE_SERVER_REBOOT), {}, WarningLevel::Critical);
 	}
 
@@ -1595,6 +1663,7 @@ void ClientNetworkGameSocketHandler::CheckConnection()
 	/* 20 seconds are (way) more than 4 game days after which
 	 * the server will forcefully disconnect you. */
 	if (lag > std::chrono::seconds(20)) {
+		this->RecordDisconnect("no data from the server", STR_NETWORK_ERROR_LOSTCONNECTION, "nothing was received from the server for 20 seconds");
 		this->NetworkGameSocketHandler::CloseConnection();
 		return;
 	}

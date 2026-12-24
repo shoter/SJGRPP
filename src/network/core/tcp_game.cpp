@@ -108,6 +108,7 @@ NetworkRecvStatus NetworkGameSocketHandler::CloseConnection([[maybe_unused]] boo
 
 	/* Clients drop back to the main menu */
 	if (!_network_server && _networking) {
+		NetworkClientConnectionLost(this);
 		ClientNetworkEmergencySave();
 		CloseNetworkClientWindows();
 		_switch_mode = SwitchMode::Menu;
@@ -192,6 +193,7 @@ NetworkRecvStatus NetworkGameSocketHandler::HandlePacket(Packet &p)
 
 		default:
 			Debug(net, 0, "[tcp/game] Received invalid packet type {} from client {}", type, this->client_id);
+			this->close_cause = "received a packet of an unknown type";
 			this->CloseConnection();
 			return NetworkRecvStatus::MalformedPacket;
 	}

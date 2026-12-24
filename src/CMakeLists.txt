@@ -335,6 +335,7 @@ add_files(
     mcp_tools_info.cpp
     mcp_tools_internal.h
     mcp_tools_manage.cpp
+    mcp_tools_network.cpp
     mcp_tools_operate.cpp
     mcp_tools_order.cpp
     mcp_tools_place.cpp
