@@ -96,6 +96,7 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddTownTools(list);
 		McpAddRoadTools(list);
 		McpAddWaitTools(list);
+		McpAddNetworkTools(list);
 		McpAddBatchTools(list);
 		AddEstimateTool(list);
 		return list;
@@ -161,7 +162,7 @@ const McpJson &McpGetToolList()
 				{"title", tool.title},
 				{"description", tool.description},
 				{"inputSchema", MakeInputSchema(tool.params)},
-				{"annotations", {{"readOnlyHint", !tool.Acts()}, {"destructiveHint", tool.destructive}, {"idempotentHint", !tool.Acts()}, {"openWorldHint", false}}},
+				{"annotations", {{"readOnlyHint", tool.IsReadOnly()}, {"destructiveHint", tool.destructive}, {"idempotentHint", tool.IsReadOnly()}, {"openWorldHint", false}}},
 			});
 		}
 		return result;

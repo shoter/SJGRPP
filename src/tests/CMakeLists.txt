@@ -13,6 +13,7 @@ add_test_files(
     industry_chain_links.cpp
     landscape_partial_pixel_z.cpp
     math_func.cpp
+    network_disconnect.cpp
     network_join_last.cpp
     mcp_protocol.cpp
     mock_environment.h

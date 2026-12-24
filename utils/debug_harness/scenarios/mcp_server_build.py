@@ -87,8 +87,8 @@ def build(ctx, client: McpClient, tool: str, /, **arguments) -> dict:
 def run(ctx):
     b, client = start(ctx, CONFIG)
     tools = {t["name"]: t for t in client.rpc("tools/list")["tools"]}
-    ctx.check_eq({n for n, t in tools.items() if not t["annotations"]["readOnlyHint"]}, BUILD_TOOLS, "the tools which are not read only")
-    ctx.check_eq(set(tools["estimate_cost"]["inputSchema"]["properties"]["tool"]["enum"]), BUILD_TOOLS, "all of them can be estimated")
+    ctx.check_eq({n for n, t in tools.items() if not t["annotations"]["readOnlyHint"]}, BUILD_TOOLS | {"join_last_game"}, "the tools which are not read only")
+    ctx.check_eq(set(tools["estimate_cost"]["inputSchema"]["properties"]["tool"]["enum"]), BUILD_TOOLS, "all which change the game can be estimated")
 
     # Not allowed yet.
     company = client.tool("get_company")

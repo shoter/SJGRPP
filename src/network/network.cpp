@@ -15,6 +15,7 @@
 #include "../date_func.h"
 #include "network_admin.h"
 #include "network_client.h"
+#include "network_disconnect.h"
 #include "network_query.h"
 #include "network_server.h"
 #include "network_content.h"
@@ -900,6 +901,12 @@ public:
 
 	void OnFailure() override
 	{
+		NetworkDisconnectInfo info;
+		info.reason = "could not connect";
+		info.message = GetString(STR_NETWORK_ERROR_NOCONNECTION);
+		info.server_address = this->connection_string;
+		info.join_status = NetworkJoinStatus::Connecting;
+		NetworkRecordDisconnect(std::move(info));
 		ShowNetworkError(STR_NETWORK_ERROR_NOCONNECTION);
 	}
 

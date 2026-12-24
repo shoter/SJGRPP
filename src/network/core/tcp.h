@@ -38,6 +38,7 @@ private:
 public:
 	SOCKET sock = INVALID_SOCKET; ///< The socket currently connected to
 	bool writable = false; ///< Can we write to this socket?
+	std::string close_cause; ///< Why sending or receiving failed, when that closed the connection.
 
 	/**
 	 * Whether this socket is currently bound to a socket.

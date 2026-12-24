@@ -93,7 +93,7 @@ def check_protocol(ctx, client: McpClient) -> None:
     names = {t["name"] for t in tools}
     ctx.note(f"tools: {', '.join(sorted(names))}")
     acting = {t["name"] for t in tools if not t["annotations"]["readOnlyHint"]}
-    ctx.check_eq(acting, BUILD_TOOLS, "only the tools which change the game are not read only")
+    ctx.check_eq(acting, BUILD_TOOLS | {"join_last_game"}, "only the tools which change the game or join one are not read only")
     discovered = client.stateless("server/discover")
     ctx.check(STATELESS_VERSION in discovered["supportedVersions"], "a client without a handshake can connect")
     ctx.check(client.stateless("tools/list")["tools"] == tools, "both get the same tools")

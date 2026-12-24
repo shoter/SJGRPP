@@ -26,6 +26,7 @@ struct McpToolError {
 /** Work of a tool which is spread over several frames, because it reads the whole map. */
 struct McpToolJob {
 	McpJson result; ///< The result, once #Step returned true.
+	bool needs_game = true; ///< The work ends with an error when the game is closed or another one is loaded.
 
 	virtual ~McpToolJob() = default;
 

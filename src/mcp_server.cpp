@@ -183,7 +183,7 @@ static void SendError(Connection &conn, const McpToolCall &call, std::string_vie
 static void ContinueJob(Connection &conn)
 {
 	try {
-		if (!McpIsGameReadable() || conn.job_map_size != Map::Size()) throw McpToolError{"The game was closed or changed while its map was being read, try again"};
+		if (conn.job->needs_game && (!McpIsGameReadable() || conn.job_map_size != Map::Size())) throw McpToolError{"The game was closed or changed while its map was being read, try again"};
 		if (!conn.job->Step(Clock::now() + TIME_PER_FRAME)) return;
 		SendResult(conn, conn.call, conn.job->result);
 	} catch (const McpToolError &e) {

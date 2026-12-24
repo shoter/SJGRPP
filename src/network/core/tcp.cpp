@@ -127,6 +127,7 @@ SendPacketsState NetworkTCPSocketHandler::SendPackets(bool closing_down)
 				/* Something went wrong.. close client! */
 				if (!closing_down) {
 					Debug(net, 0, "Send failed: {}", err.AsString());
+					this->close_cause = err.AsString();
 					this->CloseConnection();
 				}
 				return SendPacketsState::Closed;
@@ -135,7 +136,10 @@ SendPacketsState NetworkTCPSocketHandler::SendPackets(bool closing_down)
 		}
 		if (res == 0) {
 			/* Client/server has left us :( */
-			if (!closing_down) this->CloseConnection();
+			if (!closing_down) {
+				this->close_cause = "the other side closed the connection";
+				this->CloseConnection();
+			}
 			return SendPacketsState::Closed;
 		}
 
@@ -177,6 +181,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 				if (!err.WouldBlock()) {
 					/* Something went wrong... */
 					if (!err.IsConnectionReset()) Debug(net, 0, "Recv failed: {}", err.AsString());
+					this->close_cause = err.AsString();
 					this->CloseConnection();
 					return nullptr;
 				}
@@ -185,6 +190,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 			}
 			if (res == 0) {
 				/* Client/server has left */
+				this->close_cause = "the other side closed the connection";
 				this->CloseConnection();
 				return nullptr;
 			}
@@ -193,6 +199,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 		/* Parse the size in the received packet and if not valid, close the connection. */
 		if (!p.ParsePacketSize()) {
 			Debug(net, 0, "ParsePacketSize failed, possible packet stream corruption");
+			this->close_cause = "received a packet with an invalid size";
 			this->CloseConnection();
 			return nullptr;
 		}
@@ -206,6 +213,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 			if (!err.WouldBlock()) {
 				/* Something went wrong... */
 				if (!err.IsConnectionReset()) Debug(net, 0, "Recv failed: {}", err.AsString());
+				this->close_cause = err.AsString();
 				this->CloseConnection();
 				return nullptr;
 			}
@@ -214,6 +222,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 		}
 		if (res == 0) {
 			/* Client/server has left */
+			this->close_cause = "the other side closed the connection";
 			this->CloseConnection();
 			return nullptr;
 		}
@@ -221,6 +230,7 @@ std::unique_ptr<Packet> NetworkTCPSocketHandler::ReceivePacket()
 
 	if (!p.PrepareToRead()) {
 		Debug(net, 0, "Invalid packet received (too small / decryption error)");
+		this->close_cause = "received a packet which is too small or cannot be decrypted";
 		this->CloseConnection();
 		return nullptr;
 	}
