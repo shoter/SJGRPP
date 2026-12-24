@@ -13,6 +13,7 @@
 #include "command_type.h"
 #include "mcp_tools.h"
 
+#include <chrono>
 #include <functional>
 #include <string>
 #include <vector>
@@ -31,6 +32,11 @@ struct McpActionStep {
 struct McpGameAction {
 	std::vector<McpActionStep> steps; ///< The commands.
 	uint repeat = 1;                  ///< How often all of them are given.
+	bool all_or_nothing = false;      ///< All commands are tested before the first one is given. Undo what was done in #clean_up when one fails later.
+	std::chrono::seconds retry_vehicle_in_way{0}; ///< How long to try a command again while a vehicle is in the way.
+
+	/** Called when the action starts, for what is done without commands. Not used for estimates. */
+	std::function<void()> begin;
 
 	/**
 	 * Called once after all commands were given, to add commands which need the results of the first ones, such as the id of
@@ -68,6 +74,7 @@ struct McpGameAction {
 	}
 };
 
+bool McpIsVehicleInTheWay(const CommandCost &result);
 McpJson McpEstimateAction(const McpGameAction &action);
 std::unique_ptr<McpToolJob> McpStartAction(McpGameAction &&action);
 

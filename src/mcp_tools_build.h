@@ -61,6 +61,7 @@ Vehicle *McpOwnVehicle(int64_t id, bool unit = false);
 Vehicle *McpVehicleArg(const McpArgs &args, const char *name = "vehicle_id");
 std::vector<VehicleID> McpVehiclesArg(const McpArgs &args, bool unit = false);
 VehicleOrderID McpOrderArg(const McpArgs &args, const char *name, const Vehicle *v);
+std::vector<TileIndex> McpParsePoints(const std::string &text);
 std::string McpNewNameArg(const McpArgs &args, uint max_length_chars, const char *key = "name");
 
 /** Whether a new station part joins an existing station, as in the commands. */

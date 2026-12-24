@@ -109,6 +109,13 @@ static CommandCost TestStep(const McpActionStep &step)
 	return DoCommandPInternal(step.cmd, step.tile, *step.payload, static_cast<StringID>(0), CommandCallback::None, 0, DCIF_TYPE_CHECKED | DCIF_NO_ESTIMATE, true);
 }
 
+/** Whether a command failed because of a train or a road vehicle which will drive on. */
+bool McpIsVehicleInTheWay(const CommandCost &result)
+{
+	const StringID error = result.GetErrorMessage();
+	return result.Failed() && (error == STR_ERROR_ROAD_VEHICLE_IN_THE_WAY || error == STR_ERROR_TRAIN_IN_THE_WAY);
+}
+
 /**
  * Find out what an action would cost, without doing it.
  * @param action The action.
@@ -125,7 +132,9 @@ McpJson McpEstimateAction(const McpGameAction &action)
 		CommandCost result = TestStep(step);
 		if (result.Failed()) {
 			if (step.optional) continue;
-			return {{"possible", false}, {"reason", FailureReason(step, result)}};
+			McpJson json = {{"possible", false}, {"reason", FailureReason(step, result)}};
+			if (action.retry_vehicle_in_way.count() != 0 && McpIsVehicleInTheWay(result)) json["note"] = "Only a vehicle is in the way now; the tool waits until it has driven on";
+			return json;
 		}
 		cost += result.GetCost() * action.repeat;
 		if (GetCommandFlags(step.cmd).Test(CommandFlag::NoTest)) differs = true;
@@ -151,6 +160,9 @@ struct ActionJob final : McpToolJob {
 	std::vector<CommandCost> done;                      ///< Results of the commands which succeeded.
 	uint not_needed = 0;                                ///< Number of commands which did not have to be given.
 	uint rounds = 0;                                    ///< Number of repetitions which are complete.
+	bool started = false;                               ///< Whether #McpGameAction::begin was called.
+	bool tested = false;                                ///< Whether all commands were tested, if that is needed.
+	std::optional<std::chrono::steady_clock::time_point> retry_until{}; ///< Until when to try again because a vehicle is in the way.
 
 	ActionJob(McpGameAction &&action) : action(std::move(action)) {}
 
@@ -191,7 +203,7 @@ struct ActionJob final : McpToolJob {
 		} else {
 			this->CleanUp();
 		}
-		if (this->done.empty() && (!error.empty() || this->not_needed == 0)) throw McpToolError{error.empty() ? "Nothing was done" : error};
+		if (this->done.empty() && (!error.empty() || (this->not_needed == 0 && !this->action.begin))) throw McpToolError{error.empty() ? "Nothing was done" : error};
 
 		this->result = {{"done", error.empty()}};
 		if (!error.empty()) this->result["error"] = error;
@@ -201,6 +213,38 @@ struct ActionJob final : McpToolJob {
 		if (this->action.describe) this->action.describe(this->result, this->done);
 	}
 
+	/** Whether to try again in the next frame, because a vehicle is in the way. */
+	bool TryAgain(const CommandCost &result)
+	{
+		if (this->action.retry_vehicle_in_way.count() == 0 || !McpIsVehicleInTheWay(result)) return false;
+		const auto now = std::chrono::steady_clock::now();
+		if (!this->retry_until.has_value()) this->retry_until = now + this->action.retry_vehicle_in_way;
+		return now < *this->retry_until;
+	}
+
+	/** Test all commands before the first one is given. Returns the reason to stop, if there is one. */
+	std::optional<std::string> TestAll()
+	{
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		CommandCost total(ExpensesType::Construction);
+		for (const McpActionStep &step : this->action.steps) {
+			if (step.needed && !step.needed()) continue;
+			CommandCost result = TestStep(step);
+			if (result.Failed()) {
+				if (step.optional || this->TryAgain(result)) {
+					if (step.optional) continue;
+					return std::nullopt;
+				}
+				return FailureReason(step, result);
+			}
+			total.AddCost(result.GetCost());
+		}
+		this->tested = true;
+		this->retry_until.reset();
+		if (!CheckCompanyHasMoney(total)) return FailureReason({}, total);
+		return std::nullopt;
+	}
+
 	/** Take the result of a command. Returns the reason to stop, if there is one. */
 	std::optional<std::string> TakeResult(CommandCost &result)
 	{
@@ -208,6 +252,9 @@ struct ActionJob final : McpToolJob {
 		if (result.Succeeded()) {
 			this->cost += result.GetCost();
 			this->done.push_back(result);
+			this->retry_until.reset();
+		} else if (this->TryAgain(result)) {
+			return std::nullopt;
 		} else if (!step.optional) {
 			return FailureReason(step, result);
 		}
@@ -244,6 +291,8 @@ struct ActionJob final : McpToolJob {
 
 	bool Step(std::chrono::steady_clock::time_point) override
 	{
+		if (!std::exchange(this->started, true) && this->action.begin) this->action.begin();
+
 		/* The result of a command is there at once in single player, else when the server has sent it back. */
 		for (;;) {
 			if (this->next >= this->action.steps.size() * this->action.repeat) {
@@ -258,7 +307,12 @@ struct ActionJob final : McpToolJob {
 				error = "The player does not allow this any more";
 			} else if (!this->waiting) {
 				if (_waiting_command.has_value()) return false; // Of another connection.
-				error = this->GiveCommand();
+				if (this->action.all_or_nothing && !this->tested) {
+					error = this->TestAll();
+				} else {
+					error = this->GiveCommand();
+				}
+				if (!error.has_value() && this->retry_until.has_value()) return false;
 			} else if (_waiting_command->result.has_value()) {
 				CommandCost result = std::move(*_waiting_command->result);
 				_waiting_command.reset();

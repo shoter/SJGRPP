@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "mcp_tools_internal.h"
+#include "mcp_path_search.h"
 #include "cargotype.h"
 #include "company_base.h"
 #include "company_func.h"
@@ -17,16 +18,19 @@
 #include "industry.h"
 #include "map_func.h"
 #include "newgrf_airport.h"
+#include "newgrf_industries.h"
 #include "overseas.h"
 #include "sector_func.h"
 #include "station_base.h"
 #include "station_func.h"
 #include "strings_func.h"
+#include "tile_cmd.h"
 #include "tilearea_type.h"
 #include "town.h"
 #include "vehicle_base.h"
 #include "waypoint_base.h"
 #include "linkgraph/linkgraph.h"
+#include "misc/history_func.hpp"
 
 #include "table/strings.h"
 
@@ -196,6 +200,75 @@ static McpToolResult GetTown(const McpArgs &args)
 
 /* ---- Industries ---- */
 
+/** The fields of a single industry. */
+static const std::vector<std::string_view> INDUSTRY_DETAIL_FIELDS{"name", "type", "x", "y", "sector_id", "produces", "accepts", "area", "town", "built", "built_by_company", "raw_material_industry", "production_level_percent", "closing",
+		"last_year_with_production", "own_station_id", "only_supplied_by_company", "only_served_by_company", "stations_near", "text"};
+static const std::vector<std::string_view> INDUSTRY_BRIEF_FIELDS{"name", "x", "y", "produces", "accepts"};
+
+/**
+ * Get the stockpile of a cargo of an industry, how it changes, and when the industry refuses more.
+ * @param i The industry.
+ * @param cargo A cargo which it accepts.
+ */
+McpStockpile McpGetStockpile(const Industry *i, CargoType cargo)
+{
+	McpStockpile pile;
+	/* The callbacks of a NewGRF read the stockpile from the industry, so to find the limit other values are put there for a moment. */
+	Industry *ind = Industry::Get(i->index);
+	const int index = ind->GetCargoAcceptedIndex(cargo);
+	if (index < 0) return pile;
+	auto &accepted = ind->accepted[index];
+	pile.waiting = accepted.waiting;
+	pile.refused = IndustryTemporarilyRefusesCargo(ind, cargo);
+	if (GetIndustrySpec(ind->type)->callback_mask.Test(IndustryCallbackMask::RefuseCargo)) {
+		auto refuses = [&](uint amount) {
+			accepted.waiting = static_cast<uint16_t>(amount);
+			return IndustryTemporarilyRefusesCargo(ind, cargo);
+		};
+		uint low = 0, high = UINT16_MAX;
+		if (!refuses(low) && refuses(high)) {
+			while (high - low > 1) {
+				const uint middle = (low + high) / 2;
+				(refuses(middle) ? high : low) = middle;
+			}
+			pile.full_at = high;
+		}
+		accepted.waiting = static_cast<uint16_t>(pile.waiting);
+	}
+
+	/* The difference of the averages of the last two whole months. */
+	if (accepted.history != nullptr && IsValidHistory(ind->valid_history, HISTORY_MONTH, 1)) {
+		pile.change = static_cast<int>((*accepted.history)[LAST_MONTH].waiting) - static_cast<int>((*accepted.history)[LAST_MONTH + 1].waiting);
+	}
+	return pile;
+}
+
+/** Add on which tiles of an industry each cargo is accepted. */
+static void AddAcceptingTiles(McpJson &json, const Industry *i)
+{
+	std::map<CargoType, std::vector<McpPoint>> tiles;
+	uint count = 0;
+	for (TileIndex tile : i->location) {
+		if (!i->TileBelongsToIndustry(tile)) continue;
+		count++;
+		CargoArray acceptance{};
+		CargoTypes always{};
+		AddAcceptedCargo(tile, acceptance, always);
+		for (const auto &a : i->Accepted()) {
+			if (IsValidCargoType(a.cargo) && acceptance[a.cargo] != 0) tiles[a.cargo].emplace_back(TileX(tile), TileY(tile));
+		}
+	}
+	for (const auto &a : i->Accepted()) {
+		if (!IsValidCargoType(a.cargo)) continue;
+		McpJson &entry = json["accepts"][McpCargoName(a.cargo)]["accepting_tiles"];
+		if (tiles[a.cargo].size() == count) {
+			entry = "all";
+		} else {
+			entry = McpTileRows(tiles[a.cargo]);
+		}
+	}
+}
+
 static McpJson IndustryBrief(const Industry *i)
 {
 	McpJson json = {
@@ -290,13 +363,23 @@ static McpToolResult GetIndustry(const McpArgs &args)
 	if (i->prod_level == PRODLEVEL_CLOSURE) json["closing"] = true;
 	json["last_year_with_production"] = i->last_prod_year.base();
 	for (const auto &a : i->Accepted()) {
-		if (IsValidCargoType(a.cargo)) json["accepts"][McpCargoName(a.cargo)]["days_since_last_delivery"] = a.last_accepted == EconTime::Date{} ? McpJson(nullptr) : McpJson((EconTime::CurDate() - a.last_accepted).base());
+		if (!IsValidCargoType(a.cargo)) continue;
+		McpJson &entry = json["accepts"][McpCargoName(a.cargo)];
+		entry["days_since_last_delivery"] = a.last_accepted == EconTime::Date{} ? McpJson(nullptr) : McpJson((EconTime::CurDate() - a.last_accepted).base());
+		const McpStockpile pile = McpGetStockpile(i, a.cargo);
+		entry["stockpile_change_per_month"] = pile.change.has_value() ? McpJson(*pile.change) : McpJson(nullptr);
+		entry["full_at"] = pile.full_at.has_value() ? McpJson(*pile.full_at) : McpJson(nullptr);
+		const std::optional<double> months = McpMonthsUntilFull(pile.waiting, pile.full_at, pile.change.value_or(0));
+		entry["months_until_full"] = months.has_value() ? McpJson(*months) : McpJson(nullptr);
+		if (pile.refused) entry["refused_now"] = true;
 	}
+	AddAcceptingTiles(json, i);
 	if (i->neutral_station != nullptr) json["own_station_id"] = i->neutral_station->index.base();
 	if (i->exclusive_supplier < MAX_COMPANIES) json["only_supplied_by_company"] = McpOwner(i->exclusive_supplier);
 	if (i->exclusive_consumer < MAX_COMPANIES) json["only_served_by_company"] = McpOwner(i->exclusive_consumer);
 	json["stations_near"] = StationsNear(i->stations_near);
 	if (!i->text.empty()) json["text"] = McpCleanText(i->text.GetDecodedString());
+	McpKeepFields(json, args, INDUSTRY_BRIEF_FIELDS);
 	return json;
 }
 
@@ -349,6 +432,11 @@ static McpJson RatingParts(const Station *st, const CargoSpec *cs, const GoodsEn
 	json["age_of_last_vehicle"] = part(GetVehicleAgeRating(&ge), 33);
 	return json;
 }
+
+/** The fields of stations in lists, and those which only a single one has. */
+static const std::vector<std::string_view> STATION_FIELDS{"name", "type", "company", "facilities", "x", "y", "sector_id", "cargo", "storage", "distance"};
+static const std::vector<std::string_view> STATION_DETAIL_FIELDS{"built", "town", "train_station_area", "station_tiles", "catchment_radius", "airport", "belongs_to_industry_id", "overseas", "accepts", "loading_vehicles", "industries_in_catchment"};
+static const std::vector<std::string_view> STATION_BRIEF_FIELDS{"name", "x", "y", "cargo", "accepts", "distance"};
 
 static McpJson StationBrief(const BaseStation *base)
 {
@@ -422,6 +510,7 @@ static McpToolResult ListStations(const McpArgs &args)
 	return McpPage(args, "stations", stations, 50, [&](const BaseStation *st) {
 		McpJson json = StationBrief(st);
 		near.AddDistance(json, st->xy);
+		McpKeepFields(json, args, STATION_BRIEF_FIELDS);
 		return json;
 	});
 }
@@ -474,7 +563,10 @@ static McpToolResult GetStation(const McpArgs &args)
 	json["built"] = McpDate(base->build_date);
 	if (base->town != nullptr) json["town"] = {{"id", base->town->index.base()}, {"name", McpCleanText(GetString(STR_TOWN_NAME, base->town->index))}};
 	if (base->train_station.tile != INVALID_TILE) json["train_station_area"] = AreaToJson(base->train_station);
-	if (!Station::IsExpected(base)) return json;
+	if (!Station::IsExpected(base)) {
+		McpKeepFields(json, args, STATION_BRIEF_FIELDS);
+		return json;
+	}
 
 	const Station *st = Station::From(base);
 	json["station_tiles"] = st->station_tiles;
@@ -537,6 +629,7 @@ static McpToolResult GetStation(const McpArgs &args)
 		if (std::ranges::find(i->stations_near, st) != i->stations_near.end()) industries.push_back({{"id", i->index.base()}, {"name", McpCleanText(i->GetCachedName())}});
 	}
 	json["industries_in_catchment"] = std::move(industries);
+	McpKeepFields(json, args, STATION_BRIEF_FIELDS);
 	return json;
 }
 
@@ -702,9 +795,12 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 	McpAddNearParams(industry_params);
 	McpAddPageParams(industry_params, 50, 200);
 	tools.push_back({"list_industries", "Industries", "List the industries (mines, factories, power stations, ...) with position and the cargo they produce and accept.", std::move(industry_params), ListIndustries});
+	std::vector<McpParam> industry_detail_params{McpIdParam("Id of the industry, from list_industries")};
+	McpAddFieldParams(industry_detail_params, INDUSTRY_DETAIL_FIELDS, INDUSTRY_BRIEF_FIELDS);
 	tools.push_back({"get_industry", "Industry details",
-			"Get everything about one industry: production, transported cargo, stockpiles, last deliveries, production level, stations near. The history of its cargo is in get_graph.",
-			{McpIdParam("Id of the industry, from list_industries")}, GetIndustry});
+			"Get everything about one industry: production, transported cargo, last deliveries, production level, stations near, and for each accepted cargo the stockpile, how it changes in a month, when it is full and refuses more, and the tiles which accept it. "
+			"months_until_full is null when the stockpile does not grow or has no limit. The history of its cargo is in get_graph.",
+			std::move(industry_detail_params), GetIndustry});
 
 	std::vector<McpParam> station_params{
 		McpCompanyParam("Only stations of this company"),
@@ -720,10 +816,16 @@ void McpAddPlaceTools(std::vector<McpToolDef> &tools)
 	station_params.push_back({"sort_by", McpParamType::String, "Order of the results: waiting (amount of the cargo in 'cargo' or of all) and storage (part in use) with the largest first, lowest_rating with the worst first", false, STATION_SORTS});
 	McpAddNearParams(station_params);
 	McpAddPageParams(station_params, 50, 200);
+	McpAddFieldParams(station_params, STATION_FIELDS, STATION_BRIEF_FIELDS);
 	tools.push_back({"list_stations", "Stations", "List the stations with position, facilities, waiting cargo, ratings and how full the storage is. The storage is shared by all cargoes; a full station rejects new cargo and loses rating.", std::move(station_params), ListStations});
+	std::vector<std::string_view> station_fields = STATION_FIELDS;
+	std::erase(station_fields, "distance");
+	station_fields.insert(station_fields.end(), STATION_DETAIL_FIELDS.begin(), STATION_DETAIL_FIELDS.end());
+	std::vector<McpParam> station_detail_params{McpIdParam("Id of the station, from list_stations")};
+	McpAddFieldParams(station_detail_params, station_fields, STATION_BRIEF_FIELDS);
 	tools.push_back({"get_station", "Station details",
 			"Get everything about one station: accepted cargo, ratings and what they consist of, waiting cargo by origin and next station, links to other stations with their capacity and usage, loading vehicles, industries in the catchment area. The history of its waiting cargo is in get_graph.",
-			{McpIdParam("Id of the station, from list_stations")}, GetStation});
+			std::move(station_detail_params), GetStation});
 
 	std::vector<McpParam> link_params{
 		McpCompanyParam("Only links from or to stations of this company"),

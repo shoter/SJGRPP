@@ -316,6 +316,8 @@ add_files(
     map_type.h
     mcp_action.cpp
     mcp_action.h
+    mcp_batch.h
+    mcp_path_search.h
     mcp_protocol.cpp
     mcp_protocol.h
     mcp_route_estimate.h
@@ -323,6 +325,7 @@ add_files(
     mcp_server.h
     mcp_tools.cpp
     mcp_tools.h
+    mcp_tools_batch.cpp
     mcp_tools_build.cpp
     mcp_tools_build.h
     mcp_tools_construction.cpp
@@ -336,12 +339,15 @@ add_files(
     mcp_tools_order.cpp
     mcp_tools_place.cpp
     mcp_tools_plan.cpp
+    mcp_tools_road.cpp
+    mcp_tools_road.h
     mcp_tools_route.cpp
     mcp_tools_tile.cpp
     mcp_tools_timetable.cpp
     mcp_tools_town.cpp
     mcp_tools_train.cpp
     mcp_tools_vehicle.cpp
+    mcp_tools_wait.cpp
     mcp_tools_world.cpp
     misc.cpp
     misc_cmd.cpp

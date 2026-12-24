@@ -11,6 +11,7 @@
 #define MCP_TOOLS_INTERNAL_H
 
 #include "mcp_action.h"
+#include "mcp_route_estimate.h"
 #include "mcp_tools.h"
 #include "cargo_type.h"
 #include "company_type.h"
@@ -32,6 +33,7 @@
 #include <utility>
 #include <vector>
 
+struct Industry;
 struct Order;
 
 /** Type of a parameter of a tool. */
@@ -71,6 +73,8 @@ public:
 	std::optional<int64_t> OptInt(const char *name) const { return this->Has(name) ? std::optional<int64_t>{this->Int(name, 0)} : std::nullopt; }
 };
 
+static constexpr uint MCP_AVERAGE_SPEED_PERCENT = 75; ///< Average speed of vehicles in estimates, of their maximum speed.
+
 /** A tool. */
 struct McpToolDef {
 	std::string_view name;                              ///< Name.
@@ -81,6 +85,10 @@ struct McpToolDef {
 	bool needs_game = true;                             ///< The tool can only be used while a game is running.
 	std::function<McpGameAction(const McpArgs &)> act{};    ///< Instead of #run: makes the commands with which the tool changes the game.
 	bool destructive = false;                           ///< The tool can destroy things.
+	std::function<McpToolResult(const McpArgs &)> estimate{}; ///< For tools which change the game in #run: finds out what that would cost.
+
+	/** Whether the tool changes the game. */
+	bool Acts() const { return this->act || this->estimate; }
 };
 
 /* The tools, by file. */
@@ -103,6 +111,13 @@ void McpAddPlanTools(std::vector<McpToolDef> &tools);
 void McpAddManageTools(std::vector<McpToolDef> &tools);
 void McpAddTimetableTools(std::vector<McpToolDef> &tools);
 void McpAddTownTools(std::vector<McpToolDef> &tools);
+void McpAddRoadTools(std::vector<McpToolDef> &tools);
+void McpAddWaitTools(std::vector<McpToolDef> &tools);
+void McpAddBatchTools(std::vector<McpToolDef> &tools);
+
+/* Tools which call other tools. */
+const McpToolDef *McpFindTool(std::string_view name);
+void McpCheckArguments(const McpToolDef &tool, const nlohmann::json &arguments);
 
 /* Conversion of values of the game. */
 extern const std::vector<std::string_view> MCP_VEHICLE_TYPES;
@@ -130,11 +145,25 @@ uint McpEngineCapacity(const Engine *e, CargoType cargo);
 std::string_view McpVehicleTypeName(VehicleType type);
 std::string_view McpVehicleStatus(const Vehicle *v);
 McpJson McpSignals(TileIndex tile);
+McpJson McpOrdersToJson(const Vehicle *v);
+McpJson McpVehicleBrief(const Vehicle *v);
+McpJson McpPendingOrderChange(const Vehicle *v);
+uint McpVehicleCarried(const Vehicle *v);
 void McpAddOrderDetails(McpJson &json, const Order &order, const Vehicle *v);
 std::optional<VehicleType> McpVehicleTypeArg(const McpArgs &args);
 uint McpSpeed(uint speed, VehicleType type);
 void McpSetTile(McpJson &json, TileIndex tile);
 bool McpNameMatches(const McpArgs &args, std::string_view name);
+
+/** The stockpile of a cargo which an industry accepts. */
+struct McpStockpile {
+	uint waiting = 0;              ///< Amount there is now.
+	std::optional<uint> full_at{}; ///< Amount from which on the industry refuses more, if there is one.
+	std::optional<int> change{};   ///< Change in a month, if it is known.
+	bool refused = false;          ///< Whether the industry refuses the cargo now.
+};
+
+McpStockpile McpGetStockpile(const Industry *i, CargoType cargo);
 
 /* Parameters which are used by several tools. */
 McpParam McpCompanyParam(std::string description);
@@ -143,6 +172,8 @@ McpParam McpNameParam();
 McpParam McpIdParam(std::string description);
 void McpAddPageParams(std::vector<McpParam> &params, int def, int max);
 McpParam McpOwnSectorsParam();
+void McpAddFieldParams(std::vector<McpParam> &params, const std::vector<std::string_view> &fields, const std::vector<std::string_view> &brief);
+void McpKeepFields(McpJson &json, const McpArgs &args, const std::vector<std::string_view> &brief);
 void McpAddNearParams(std::vector<McpParam> &params);
 
 /** The place given in the arguments near_x, near_y and max_distance. */

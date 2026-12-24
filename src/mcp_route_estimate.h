@@ -12,7 +12,9 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <optional>
 
 /** What the estimate needs to know of a route and of the vehicle for it. */
 struct McpRouteInput {
@@ -58,6 +60,21 @@ inline McpRouteEstimate McpEstimateRoute(const McpRouteInput &in)
 	out.income_per_year = static_cast<int64_t>(transported / in.capacity * in.income_per_load);
 	out.running_costs_per_year = in.running_cost_per_year * out.vehicles;
 	return out;
+}
+
+/**
+ * Estimate when a stockpile is full.
+ * @param waiting Amount there is now.
+ * @param full_at Amount from which on it is full, if there is one.
+ * @param change Change in a month.
+ * @return The number of months with one decimal, nothing if it will not be full.
+ */
+inline std::optional<double> McpMonthsUntilFull(uint32_t waiting, std::optional<uint32_t> full_at, double change)
+{
+	if (!full_at.has_value()) return std::nullopt;
+	if (waiting >= *full_at) return 0;
+	if (change <= 0) return std::nullopt;
+	return std::round((*full_at - waiting) / change * 10) / 10;
 }
 
 #endif /* MCP_ROUTE_ESTIMATE_H */

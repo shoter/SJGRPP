@@ -16,6 +16,7 @@
 #include "infrastructure_func.h"
 #include "order_base.h"
 #include "order_cmd.h"
+#include "session_stats.h"
 #include "settings_type.h"
 #include "station_base.h"
 #include "string_func.h"
@@ -24,6 +25,7 @@
 #include "vehicle_base.h"
 #include "vehicle_func.h"
 #include "waypoint_base.h"
+#include "network/network.h"
 
 #include "safeguards.h"
 
@@ -434,7 +436,7 @@ static void CheckOrderArguments(const McpArgs &args, const Vehicle *v, const Ord
 		OrderType other = OT_NOTHING;
 	} ARGUMENTS[] = {
 		{"load", OT_GOTO_STATION}, {"unload", OT_GOTO_STATION}, {"load_by_cargo", OT_GOTO_STATION}, {"stop_here", OT_GOTO_STATION}, {"platform_position", OT_GOTO_STATION}, {"car_ferry", OT_GOTO_STATION},
-		{"refit_to", OT_GOTO_STATION, OT_GOTO_DEPOT}, {"travel_direction", OT_GOTO_STATION, OT_GOTO_WAYPOINT}, {"reverse", OT_GOTO_WAYPOINT}, {"depot_action", OT_GOTO_DEPOT},
+		{"refit_to", OT_GOTO_STATION, OT_GOTO_DEPOT}, {"refit_cargo", OT_GOTO_STATION, OT_GOTO_DEPOT}, {"travel_direction", OT_GOTO_STATION, OT_GOTO_WAYPOINT}, {"reverse", OT_GOTO_WAYPOINT}, {"depot_action", OT_GOTO_DEPOT},
 		{"condition", OT_CONDITIONAL}, {"jump_to", OT_CONDITIONAL}, {"slot_action", OT_SLOT}, {"counter_action", OT_COUNTER}, {"counter_value", OT_COUNTER},
 	};
 	for (const auto &argument : ARGUMENTS) {
@@ -455,10 +457,26 @@ static void CheckOrderArguments(const McpArgs &args, const Vehicle *v, const Ord
 	}
 }
 
+/** Tell which cargoes a vehicle can carry, also after a refit. */
+static std::string CarriableCargoes(const Vehicle *v)
+{
+	std::string names;
+	for (const CargoSpec *cs : CargoSpec::Iterate()) {
+		for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
+			if (McpEngineCapacity(u->GetEngine(), cs->Index()) == 0) continue;
+			names += fmt::format("{}{}", names.empty() ? "" : ", ", McpCargoName(cs->Index()));
+			break;
+		}
+	}
+	return names.empty() ? "nothing" : names;
+}
+
 /** Get the cargo of a refit, checking that the vehicle can do it. */
 static CargoType RefitArg(const McpArgs &args, const Vehicle *v, bool station)
 {
-	const std::string name = args.Str("refit_to");
+	if (args.Has("refit_to") && args.Has("refit_cargo")) throw McpToolError{"'refit_to' and 'refit_cargo' are the same, give only one"};
+	std::string name = args.Str(args.Has("refit_to") ? "refit_to" : "refit_cargo");
+	if (name == "auto") name = REFIT_AUTO;
 	if (name == REFIT_NONE) return CARGO_NO_REFIT;
 	if (name == REFIT_AUTO && !station) throw McpToolError{"Only at stations vehicles can be refitted to any available cargo"};
 
@@ -471,7 +489,7 @@ static CargoType RefitArg(const McpArgs &args, const Vehicle *v, bool station)
 	for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
 		if (McpEngineCapacity(u->GetEngine(), cargo) != 0) return cargo;
 	}
-	throw McpToolError{fmt::format("No part of the vehicle {} can carry {}", v->index.base(), McpCargoName(cargo))};
+	throw McpToolError{fmt::format("No part of the vehicle {} can carry {}; it can carry: {}", v->index.base(), McpCargoName(cargo), CarriableCargoes(v))};
 }
 
 /** Add the changes for loading and unloading. */
@@ -534,14 +552,14 @@ static OrderChanges GetOrderChanges(const McpArgs &args, const Vehicle *v, const
 		changes.push_back({args.Has("non_stop") ? "non_stop" : "stop_here", MOF_NON_STOP, non_stop});
 	}
 	if (!stops) {
-		for (const char *name : {"load", "unload", "load_by_cargo", "refit_to", "platform_position"}) {
+		for (const char *name : {"load", "unload", "load_by_cargo", "refit_to", "refit_cargo", "platform_position"}) {
 			if (args.Has(name)) throw McpToolError{fmt::format("The vehicle does not stop at this station, so the order has no '{}'; 'stop_here' lets it stop", name)};
 		}
 	}
 
 	if (order.IsType(OT_GOTO_STATION)) AddLoading(changes, args, order, is_new, !stops_before);
 	if (args.Has("depot_action") && !is_new) changes.push_back({"depot_action", MOF_DEPOT_ACTION, McpChoiceArg(DEPOT_CHOICES, args.Str("depot_action"))});
-	if (args.Has("refit_to")) {
+	if (args.Has("refit_to") || args.Has("refit_cargo")) {
 		const bool station = order.IsType(OT_GOTO_STATION);
 		const CargoType cargo = RefitArg(args, v, station);
 		if (cargo != CARGO_NO_REFIT) {
@@ -710,6 +728,24 @@ static void DescribeOrders(McpJson &json, VehicleID id)
 	if (v->IsOrderListShared()) json["shared_by_vehicles"] = v->orders->GetNumVehicles();
 }
 
+/** Describe some orders of a vehicle after they were added or changed, and how many vehicles have them. */
+static void DescribeChangedOrders(McpJson &json, VehicleID id, const std::vector<VehicleOrderID> &indices)
+{
+	DescribeOrders(json, id);
+	const Vehicle *v = Vehicle::GetIfValid(id);
+	if (v == nullptr) return;
+	json["vehicles_with_these_orders"] = v->orders == nullptr ? 1 : v->orders->GetNumVehicles();
+	McpJson all = McpOrdersToJson(v);
+	McpJson orders = McpJson::array();
+	for (VehicleOrderID index : indices) {
+		if (index >= all.size()) continue;
+		McpJson order = {{"order_index", index}};
+		order.update(all[index]);
+		orders.push_back(std::move(order));
+	}
+	json["orders"] = std::move(orders);
+}
+
 /** What a new order needs after it was inserted. */
 struct NewOrderDetails {
 	OrderChanges changes;
@@ -766,7 +802,14 @@ static McpGameAction AddOrders(const McpArgs &args)
 			}
 		};
 	}
-	action.describe = [id = v->index](McpJson &json, const std::vector<CommandCost> &) { DescribeOrders(json, id); };
+	action.describe = [id = v->index, append, position, new_count](McpJson &json, const std::vector<CommandCost> &results) {
+		std::vector<VehicleOrderID> indices;
+		for (size_t i = 0; i < std::min(new_count, results.size()); i++) {
+			const VehicleOrderID expected = static_cast<VehicleOrderID>(position + i);
+			indices.push_back(append ? results[i].GetResultData<VehicleOrderID>().value_or(expected) : expected);
+		}
+		DescribeChangedOrders(json, id, indices);
+	};
 	return action;
 }
 
@@ -814,7 +857,9 @@ static McpGameAction EditOrder(const McpArgs &args)
 			add_move(a);
 		};
 	}
-	action.describe = [id](McpJson &json, const std::vector<CommandCost> &) { DescribeOrders(json, id); };
+	action.describe = [id, index, move_to](McpJson &json, const std::vector<CommandCost> &) {
+		DescribeChangedOrders(json, id, {json.value("done", false) ? move_to.value_or(index) : index});
+	};
 	return action;
 }
 
@@ -830,6 +875,155 @@ static McpGameAction DeleteOrders(const McpArgs &args)
 	return action;
 }
 
+/* ---- Orders of another vehicle ---- */
+
+/** A change of the orders of a vehicle which waits until it has unloaded. */
+struct PendingOrderChange {
+	VehicleID vehicle;
+	VehicleID from;
+	bool share;
+	std::optional<VehicleOrderID> start_at;
+	std::string error{}; ///< Why it was not possible; empty while it waits.
+};
+
+/** The changes which wait, for the game and the company they were made in. */
+static struct {
+	std::vector<PendingOrderChange> changes;
+	std::unique_ptr<McpToolJob> job; ///< The change which is being made now.
+	VehicleID job_vehicle;
+	CompanyID company;
+	bool networking;
+	int64_t game;                    ///< When the game was started or loaded.
+} _pending_orders;
+
+/** Get what tells the current game from another one. */
+static int64_t GameStartTime()
+{
+	return _game_session_stats.start_time.has_value() ? _game_session_stats.start_time->NanosecondsSinceEpoch() : 0;
+}
+
+/** Forget changes of another game or another company. */
+static void CheckPendingOrders()
+{
+	auto &p = _pending_orders;
+	if (p.changes.empty() && p.job == nullptr) return;
+	if (McpIsGameReadable() && p.company == _local_company && p.networking == _networking && p.game == GameStartTime()) return;
+	p.job.reset();
+	p.changes.clear();
+}
+
+/** Describe the change of the orders of a vehicle which waits, null if there is none. */
+McpJson McpPendingOrderChange(const Vehicle *v)
+{
+	CheckPendingOrders();
+	auto it = std::ranges::find(_pending_orders.changes, v->index, &PendingOrderChange::vehicle);
+	if (it == _pending_orders.changes.end()) return nullptr;
+	McpJson json = {{"action", it->share ? "share" : "copy"}, {"from_vehicle_id", it->from.base()}, {"when", "empty"}};
+	if (it->start_at.has_value()) json["start_at_index"] = *it->start_at;
+	if (!it->error.empty()) json["error"] = it->error;
+	return json;
+}
+
+/** Add the commands with which a vehicle gets the orders of another one. */
+static void AddCloneOrders(McpGameAction &action, VehicleID id, VehicleID from_id, bool share, std::function<bool()> skip = {})
+{
+	action.Add<Commands::CloneOrder>(TileIndex{0}, false, share ? CO_SHARE : CO_COPY, id, from_id);
+	action.steps.back().what = McpWhatVehicle(id);
+	action.steps.back().needed = [id, from_id, share, skip = std::move(skip)]() {
+		if (skip && skip()) return false;
+		const Vehicle *v = Vehicle::GetIfValid(id);
+		const Vehicle *from = Vehicle::GetIfValid(from_id);
+		return !share || v == nullptr || from == nullptr || v->FirstShared() != from->FirstShared();
+	};
+}
+
+/** Add the command to let a vehicle go on with an order. */
+static void AddSkipToOrder(McpGameAction &action, VehicleID id, VehicleOrderID index)
+{
+	action.Add<Commands::SkipToOrder>(TileIndex{0}, false, id, index);
+	action.steps.back().what = McpWhatVehicle(id);
+	action.steps.back().needed = [id, index]() {
+		const Vehicle *v = Vehicle::GetIfValid(id);
+		return v == nullptr || v->cur_implicit_order_index != index;
+	};
+}
+
+/** Give vehicles their new orders once they have unloaded. Has to be called regularly while the game state is not being changed. */
+void McpRunPendingOrders()
+{
+	auto &p = _pending_orders;
+	if (p.changes.empty()) return;
+	CheckPendingOrders();
+
+	if (p.job != nullptr) {
+		std::string error;
+		try {
+			if (!p.job->Step(std::chrono::steady_clock::now())) return;
+			error = p.job->result.value("error", "");
+		} catch (const McpToolError &e) {
+			error = e.message;
+		}
+		p.job.reset();
+		auto it = std::ranges::find(p.changes, p.job_vehicle, &PendingOrderChange::vehicle);
+		if (it == p.changes.end()) return;
+		it->error = error;
+		if (error.empty()) p.changes.erase(it);
+		return;
+	}
+
+	std::erase_if(p.changes, [](const PendingOrderChange &c) {
+		const Vehicle *v = Vehicle::GetIfValid(c.vehicle);
+		return v == nullptr || !v->IsPrimaryVehicle() || v->owner != _local_company;
+	});
+	for (PendingOrderChange &c : p.changes) {
+		if (!c.error.empty()) continue;
+		const Vehicle *v = Vehicle::Get(c.vehicle);
+		if (McpVehicleCarried(v) != 0) continue;
+		const Vehicle *from = Vehicle::GetIfValid(c.from);
+		if (from == nullptr || !from->IsPrimaryVehicle() || from->type != v->type) {
+			c.error = "The vehicle which had the orders is gone";
+			continue;
+		}
+		McpGameAction action;
+		AddCloneOrders(action, c.vehicle, c.from, c.share);
+		if (c.start_at.has_value()) {
+			action.then = [id = c.vehicle, index = *c.start_at](McpGameAction &a, const std::vector<CommandCost> &) { AddSkipToOrder(a, id, index); };
+		}
+		p.job = McpStartAction(std::move(action));
+		p.job_vehicle = c.vehicle;
+		return;
+	}
+}
+
+/** Whether two vehicles have the same orders, so that the game keeps the current order when one gets those of the other. */
+static bool HaveEqualOrders(const Vehicle *a, const Vehicle *b)
+{
+	if (a->GetNumOrders() != b->GetNumOrders()) return false;
+	for (VehicleOrderID i = 0; i < a->GetNumOrders(); i++) {
+		if (!a->GetOrder(i)->Equals(*b->GetOrder(i))) return false;
+	}
+	return true;
+}
+
+/** Add copies of orders to those which vehicles have. */
+static McpGameAction InsertOrders(const McpArgs &args, const Vehicle *from, const std::vector<VehicleID> &ids)
+{
+	McpGameAction action;
+	std::vector<const Vehicle *> lists;
+	for (VehicleID id : ids) {
+		const Vehicle *v = Vehicle::Get(id);
+		if (v->FirstShared() == from->FirstShared()) throw McpToolError{fmt::format("Vehicle {} shares its orders with the vehicle {}", id.base(), from->index.base())};
+		if (std::ranges::find(lists, v->FirstShared()) != lists.end()) throw McpToolError{fmt::format("Vehicle {} shares its orders with another one in the list, and they would be inserted twice", id.base())};
+		lists.push_back(v->FirstShared());
+		const int64_t position = args.Int("position", v->GetNumOrders());
+		if (position > v->GetNumOrders()) throw McpToolError{fmt::format("Vehicle {} has {} orders, so the position can be at most that", id.base(), v->GetNumOrders())};
+		action.Add<Commands::InsertOrdersFromVeh>(TileIndex{0}, false, id, from->index, static_cast<VehicleOrderID>(position));
+		action.steps.back().what = McpWhatVehicle(id);
+	}
+	action.describe = [id = ids.front()](McpJson &json, const std::vector<CommandCost> &) { DescribeOrders(json, id); };
+	return action;
+}
+
 static McpGameAction ShareOrCopyOrders(const McpArgs &args)
 {
 	const Vehicle *from = McpVehicleArg(args, "from_vehicle_id");
@@ -837,54 +1031,118 @@ static McpGameAction ShareOrCopyOrders(const McpArgs &args)
 	const bool share = name == "share";
 	const bool insert = name == "insert";
 	if (args.Has("position") && !insert) throw McpToolError{"Only 'insert' has a 'position'"};
+	if (insert && (args.Has("start_at_index") || args.Has("when"))) throw McpToolError{"Only 'share' and 'copy' have 'start_at_index' and 'when'"};
 	const std::vector<VehicleID> ids = McpVehiclesArg(args);
-
-	McpGameAction action;
-	std::vector<const Vehicle *> lists;
 	for (VehicleID id : ids) {
 		const Vehicle *v = Vehicle::Get(id);
 		if (v == from) throw McpToolError{"A vehicle cannot get its own orders: take 'from_vehicle_id' out of 'vehicle_ids'"};
 		if (v->type != from->type) throw McpToolError{fmt::format("Vehicle {} is of another type", id.base())};
-		if (insert) {
-			if (v->FirstShared() == from->FirstShared()) throw McpToolError{fmt::format("Vehicle {} shares its orders with the vehicle {}", id.base(), from->index.base())};
-			if (std::ranges::find(lists, v->FirstShared()) != lists.end()) throw McpToolError{fmt::format("Vehicle {} shares its orders with another one in the list, and they would be inserted twice", id.base())};
-			lists.push_back(v->FirstShared());
-			const int64_t position = args.Int("position", v->GetNumOrders());
-			if (position > v->GetNumOrders()) throw McpToolError{fmt::format("Vehicle {} has {} orders, so the position can be at most that", id.base(), v->GetNumOrders())};
-			action.Add<Commands::InsertOrdersFromVeh>(TileIndex{0}, false, id, from->index, static_cast<VehicleOrderID>(position));
-			action.steps.back().what = McpWhatVehicle(id);
-			continue;
-		}
-		action.Add<Commands::CloneOrder>(TileIndex{0}, false, share ? CO_SHARE : CO_COPY, id, from->index);
-		action.steps.back().what = McpWhatVehicle(id);
-		if (share) {
-			action.steps.back().needed = [id, from_id = from->index]() {
-				const Vehicle *v = Vehicle::GetIfValid(id);
-				const Vehicle *from = Vehicle::GetIfValid(from_id);
-				return v == nullptr || from == nullptr || v->FirstShared() != from->FirstShared();
-			};
-		}
 	}
-	action.describe = [id = insert ? ids.front() : from->index](McpJson &json, const std::vector<CommandCost> &) { DescribeOrders(json, id); };
+	if (insert) return InsertOrders(args, from, ids);
+
+	/** What is known of a vehicle before its orders are replaced. */
+	struct Before {
+		VehicleID id;
+		VehicleOrderID index;
+		bool waits = false; ///< It has to unload first.
+	};
+	struct State {
+		std::vector<Before> vehicles;
+
+		bool Waits(VehicleID id) const { return std::ranges::find(this->vehicles, id, &Before::id)->waits; }
+	};
+	auto state = std::make_shared<State>();
+	for (VehicleID id : ids) state->vehicles.push_back({id, Vehicle::Get(id)->cur_real_order_index});
+	std::optional<VehicleOrderID> start_at;
+	if (args.Has("start_at_index")) start_at = McpOrderArg(args, "start_at_index", from);
+	const bool when_empty = args.Str("when", "now") == "empty";
+
+	McpGameAction action;
+	for (VehicleID id : ids) AddCloneOrders(action, id, from->index, share, [state, id]() { return state->Waits(id); });
+
+	/* A new call replaces what an earlier one has left to do. */
+	action.begin = [state, start_at, when_empty, share, from_id = from->index]() {
+		auto &p = _pending_orders;
+		CheckPendingOrders();
+		for (Before &b : state->vehicles) {
+			const Vehicle *v = Vehicle::GetIfValid(b.id);
+			if (v == nullptr) continue;
+			if (p.job != nullptr && p.job_vehicle == b.id) p.job.reset();
+			std::erase_if(p.changes, [&b](const PendingOrderChange &c) { return c.vehicle == b.id; });
+			b.waits = when_empty && McpVehicleCarried(v) != 0;
+			if (b.waits) p.changes.push_back({b.id, from_id, share, start_at});
+		}
+		p.company = _local_company;
+		p.networking = _networking;
+		p.game = GameStartTime();
+	};
+	if (start_at.has_value()) {
+		action.then = [state, start_at](McpGameAction &a, const std::vector<CommandCost> &) {
+			for (const Before &b : state->vehicles) {
+				if (!b.waits) AddSkipToOrder(a, b.id, *start_at);
+			}
+		};
+	}
+	action.describe_estimate = [ids, from_id = from->index, start_at, when_empty](McpJson &json) {
+		const Vehicle *from = Vehicle::GetIfValid(from_id);
+		McpJson list = McpJson::array();
+		for (VehicleID id : ids) {
+			const Vehicle *v = Vehicle::GetIfValid(id);
+			if (v == nullptr || from == nullptr) continue;
+			McpJson item = {{"id", id.base()}, {"order_index_before", v->cur_real_order_index}, {"order_index_kept", !start_at.has_value() && HaveEqualOrders(v, from)}};
+			if (when_empty && McpVehicleCarried(v) != 0) item["waits_until_empty"] = true;
+			list.push_back(std::move(item));
+		}
+		json["vehicles"] = std::move(list);
+	};
+	action.describe = [state, from_id = from->index](McpJson &json, const std::vector<CommandCost> &) {
+		DescribeOrders(json, from_id);
+		McpJson list = McpJson::array();
+		bool any_waits = false;
+		for (const Before &b : state->vehicles) {
+			const Vehicle *v = Vehicle::GetIfValid(b.id);
+			if (v == nullptr) continue;
+			if (b.waits) {
+				any_waits = true;
+				list.push_back({{"id", b.id.base()}, {"waits_until_empty", true}});
+			} else {
+				list.push_back({{"id", b.id.base()}, {"order_index_before", b.index}, {"order_index", v->cur_real_order_index}, {"order_index_kept", v->cur_real_order_index == b.index}});
+			}
+		}
+		json["vehicles"] = std::move(list);
+		if (any_waits) json["note"] = "Vehicles with cargo keep their orders until they have unloaded; get_vehicle shows pending_order_change until then. This is lost when the player leaves the game";
+	};
 	return action;
 }
 
 static McpGameAction SkipToOrder(const McpArgs &args)
 {
-	const Vehicle *v = McpVehicleArg(args);
-	const VehicleOrderID index = McpOrderArg(args, "order_index", v);
+	if (args.Has("vehicle_id") == args.Has("vehicle_ids")) throw McpToolError{"Give either 'vehicle_id' or 'vehicle_ids'"};
+	const bool single = args.Has("vehicle_id");
+	const std::vector<VehicleID> ids = single ? std::vector<VehicleID>{McpVehicleArg(args)->index} : McpVehiclesArg(args);
 
 	McpGameAction action;
-	action.Add<Commands::SkipToOrder>(TileIndex{0}, false, v->index, index);
-	action.steps.back().needed = [id = v->index, index]() {
-		const Vehicle *v = Vehicle::GetIfValid(id);
-		return v == nullptr || v->cur_implicit_order_index != index;
-	};
-	action.describe = [id = v->index](McpJson &json, const std::vector<CommandCost> &) {
-		const Vehicle *v = Vehicle::GetIfValid(id);
-		if (v == nullptr) return;
-		json["current_order_index"] = v->cur_real_order_index;
-		json["status"] = McpVehicleStatus(v);
+	VehicleOrderID index = 0;
+	for (VehicleID id : ids) {
+		const Vehicle *v = Vehicle::Get(id);
+		if (args.Int("order_index", 0) >= v->GetNumOrders()) throw McpToolError{fmt::format("The vehicle {} has {} orders, and the first one has the index 0", id.base(), v->GetNumOrders())};
+		index = McpOrderArg(args, "order_index", v);
+		AddSkipToOrder(action, id, index);
+	}
+	action.describe = [ids, single](McpJson &json, const std::vector<CommandCost> &) {
+		McpJson list = McpJson::array();
+		for (VehicleID id : ids) {
+			const Vehicle *v = Vehicle::GetIfValid(id);
+			if (v == nullptr) continue;
+			McpJson item = {{"id", id.base()}, {"current_order_index", v->cur_real_order_index}, {"status", McpVehicleStatus(v)}};
+			if (single) {
+				item.erase("id");
+				json.update(item);
+			} else {
+				list.push_back(std::move(item));
+			}
+		}
+		if (!single) json["vehicles"] = std::move(list);
 	};
 	return action;
 }
@@ -1045,6 +1303,7 @@ void McpAddOrderTools(std::vector<McpToolDef> &tools)
 			{"unload", McpParamType::String, "How to unload it", false, McpChoiceNames(UNLOAD_CHOICES)},
 		}},
 		{"refit_to", McpParamType::String, "Refit the vehicle at this depot, or at this station if the model can do that: name or label of the cargo, 'any available' for the cargo which waits at the station, or 'none'"},
+		{"refit_cargo", McpParamType::String, "The same as refit_to; also takes 'auto' for 'any available'"},
 		{"depot_action", McpParamType::String, "What to do at a depot, 'always go' (for a service) by default. 'unbunch' waits there to spread the vehicles with the same orders", false, McpChoiceNames(DEPOT_CHOICES)},
 		{"non_stop", McpParamType::Boolean, "Pass other stations on the way without stopping, only for trains and road vehicles; in new orders by default as in the settings of the player"},
 		{"stop_here", McpParamType::Boolean, "Whether to stop at the station of this order, true by default. false: only go through it, for trains and road vehicles"},
@@ -1076,7 +1335,7 @@ void McpAddOrderTools(std::vector<McpToolDef> &tools)
 	order.insert(order.end(), details.begin(), details.end());
 	McpAddActTool(tools, "add_orders", "Add orders",
 			"Add one or more orders to a vehicle: to stations, waypoints or depots, conditional orders which jump to another order, orders which change slots and counters, and labels. The vehicle repeats its orders from the first to the last. Vehicles with shared orders all get them. "
-			"Start a stopped vehicle afterwards with start_stop_vehicles. An estimate checks all arguments and whether the orders can be added.",
+			"The result has the new orders and the number of vehicles with these orders. Start a stopped vehicle afterwards with start_stop_vehicles. An estimate checks all arguments and whether the orders can be added.",
 			{
 				vehicle_id,
 				{"orders", McpParamType::List, "The orders, each about one thing: a destination, a condition, a slot, a counter or a label", true, {}, 1, MAX_ORDERS, std::move(order)},
@@ -1110,12 +1369,15 @@ void McpAddOrderTools(std::vector<McpToolDef> &tools)
 				{"from_vehicle_id", McpParamType::Integer, "Id of the vehicle which has the orders", true},
 				{"action", McpParamType::String, "What to do: share or copy replace the orders, insert adds a copy to the existing orders", true, {"share", "copy", "insert"}},
 				{"position", McpParamType::Integer, "Of insert: index which the first of these orders gets, by default they come after the existing orders", false, {}, 0, UINT16_MAX},
+				{"start_at_index", McpParamType::Integer, "Of share and copy: index of the order with which the vehicles go on. By default they keep their current index if both lists are equal, otherwise they begin with the first order", false, {}, 0, UINT16_MAX},
+				{"when", McpParamType::String, "Of share and copy: now is the default. empty: a vehicle with cargo keeps its orders until it has unloaded, so that none turns around with its cargo", false, {"now", "empty"}},
 			}, ShareOrCopyOrders, true);
 
 	McpAddActTool(tools, "skip_to_order", "Skip to an order",
-			"Let a vehicle go on with another one of its orders now. Only for this vehicle, also when it shares its orders. If it is loading, it leaves the station.",
+			"Let vehicles go on with another one of their orders now. Only for these vehicles, also when they share their orders. If one is loading, it leaves the station.",
 			{
-				vehicle_id,
+				{"vehicle_id", McpParamType::Integer, "Id of the vehicle"},
+				McpVehicleIdsParam("Instead of vehicle_id: ids of several vehicles", false),
 				{"order_index", McpParamType::Integer, "Index of the order, 0 for the first one", true, {}, 0, UINT16_MAX},
 			}, SkipToOrder);
 
