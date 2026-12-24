@@ -548,6 +548,8 @@ static McpToolResult GetGameInfo(const McpArgs &)
 	json["state"] = _game_mode == GameMode::Editor ? "scenario editor" : (_pause_mode.Any() ? "paused" : "running");
 	json["multiplayer"] = _networking ? (_network_server ? "server" : "client") : "no";
 	if (_networking) json["server_name"] = McpCleanText(_network_server ? _settings_client.network.server_name : _network_server_name);
+	/* Only as a client: when hosting or playing alone the setting still names a server of an earlier game. */
+	if (_networking && !_network_server) json["server_address"] = McpCleanText(_settings_client.network.last_joined);
 
 	json["date"] = McpDate(CalTime::CurDate());
 	const EconTime::YearMonthDay &economy_date = EconTime::CurYMD();
@@ -1008,7 +1010,7 @@ void McpAddGameTools(std::vector<McpToolDef> &tools)
 	static const std::vector<std::string_view> ENGINE_SORTS{"price", "running_cost", "max_speed", "power", "reliability", "capacity", "introduced"};
 
 	tools.push_back({"get_game_info", "Game overview",
-			"Get the state of the game: date, map size, currency and units used in all other results, own company, numbers of things in the game and the main economy settings. Call this first.",
+			"Get the state of the game: name and address of the server when connected to one, date, map size, currency and units used in all other results, own company, numbers of things in the game and the main economy settings. Call this first.",
 			{}, GetGameInfo, false});
 
 	tools.push_back({"list_companies", "Companies",
