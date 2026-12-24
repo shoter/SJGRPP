@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "mcp_tools_internal.h"
+#include "mcp_path_search.h"
 #include "bridge_map.h"
 #include "cargotype.h"
 #include "clear_map.h"
@@ -309,6 +310,8 @@ struct AreaJob : McpToolJob {
 	}
 };
 
+static constexpr size_t MAX_SEGMENT_TILES = 100'000; ///< Largest number of tiles for rows, which are all made in one frame.
+
 /** Search for tiles. */
 struct FindTilesJob final : AreaJob {
 	std::optional<TileType> type;
@@ -321,15 +324,17 @@ struct FindTilesJob final : AreaJob {
 	int64_t max_height;
 	bool flat;
 	bool buildable;
+	bool as_segments; ///< Give rows instead of single tiles.
 	size_t offset;
 	size_t limit;
 
 	size_t total = 0;
 	std::vector<TileIndex> found;
+	std::vector<McpPoint> all; ///< All tiles, for the rows.
 
 	FindTilesJob(const McpArgs &args) : AreaJob(AreaArg(args)),
 			company(args.OptInt("company")), town(args.OptInt("town_id")), industry(args.OptInt("industry_id")), station(args.OptInt("station_id")), sector(args.OptInt("sector_id")),
-			min_height(args.Int("min_height", 0)), max_height(args.Int("max_height", UINT8_MAX)), flat(args.Bool("flat", false)), buildable(args.Bool("free", false)),
+			min_height(args.Int("min_height", 0)), max_height(args.Int("max_height", UINT8_MAX)), flat(args.Bool("flat", false)), buildable(args.Bool("free", false)), as_segments(args.Bool("as_segments", false)),
 			offset(args.Int("offset", 0)), limit(args.Int("limit", 100))
 	{
 		if (args.Has("type")) this->type = static_cast<TileType>(std::ranges::find(TILE_TYPES, args.Str("type")) - TILE_TYPES.begin());
@@ -363,12 +368,29 @@ struct FindTilesJob final : AreaJob {
 			if (height < this->min_height || height > this->max_height) return;
 		}
 
+		if (this->as_segments) {
+			if (this->all.size() == MAX_SEGMENT_TILES) throw McpToolError{fmt::format("More than {} tiles match, which is too many for 'as_segments'; give a smaller area or more filters", MAX_SEGMENT_TILES)};
+			this->all.emplace_back(TileX(tile), TileY(tile));
+			return;
+		}
 		if (this->total >= this->offset && this->found.size() < this->limit) this->found.push_back(tile);
 		this->total++;
 	}
 
+	/** Give the tiles as rows. */
+	void FinishSegments()
+	{
+		const std::vector<std::string> rows = McpTileRows(this->all);
+		const size_t first = std::min(this->offset, rows.size());
+		const size_t count = std::min(this->limit, rows.size() - first);
+		this->result = {{"area", this->area.ToJson()}, {"tiles", this->all.size()}, {"total", rows.size()}, {"offset", first}, {"count", count}};
+		if (first + count < rows.size()) this->result["next_offset"] = first + count;
+		this->result["segments"] = std::vector<std::string>(rows.begin() + first, rows.begin() + first + count);
+	}
+
 	void Finish() override
 	{
+		if (this->as_segments) return this->FinishSegments();
 		McpJson tiles = McpJson::array();
 		for (TileIndex tile : this->found) tiles.push_back(TileBrief(tile));
 		this->result = {{"area", this->area.ToJson()}, {"total", this->total}, {"offset", this->offset}, {"count", this->found.size()}};
@@ -512,6 +534,7 @@ void McpAddTileTools(std::vector<McpToolDef> &tools)
 		{"max_height", McpParamType::Integer, "Largest height", false, {}, 0, UINT8_MAX},
 		{"flat", McpParamType::Boolean, "Only flat tiles"},
 		{"free", McpParamType::Boolean, "Only tiles with nothing but grass, fields, rocks or trees"},
+		{"as_segments", McpParamType::Boolean, "Give rows of tiles such as 'y=1776, x 921..1008' instead of single tiles, much shorter for roads and tracks. offset and limit then count rows, and nothing else is told about the tiles"},
 	};
 	AddAreaParams(find_params, false);
 	McpAddPageParams(find_params, 100, 1000);

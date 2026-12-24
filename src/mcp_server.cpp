@@ -270,6 +270,7 @@ void Update()
 	}
 	if (_listen_sock == INVALID_SOCKET) return;
 
+	McpRunPendingOrders();
 	AcceptConnections();
 
 	bool tool_run = false;

@@ -14,6 +14,8 @@
 #include "../mcp_protocol.h"
 #include "../mcp_tools.h"
 #include "../mcp_route_estimate.h"
+#include "../mcp_batch.h"
+#include "../mcp_path_search.h"
 #include "../mcp_tools_internal.h"
 #include "../news_type.h"
 #include "../openttd.h"
@@ -279,10 +281,10 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 
 	/* Assistants may ask the player before they use these, so a tool which changes the game must not be missing here. */
 	CHECK(acting == std::set<std::string>{"add_orders", "arrange_train", "build_airport", "build_bridge", "build_canal", "build_depot", "build_dock", "build_lock",
-			"build_rail", "build_rail_station", "build_road", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_trains_from_template",
+			"build_rail", "build_rail_station", "build_road", "build_road_path", "build_road_stop", "build_signals", "build_tunnel", "build_waypoint", "buy_land", "buy_trains_from_template",
 			"buy_used_vehicle", "buy_vehicles", "change_loan", "clear_tiles", "clone_vehicle", "control_timetable", "convert_rail", "convert_road",
 			"create_dispatch_schedule", "create_group", "create_train_template", "delete_dispatch_schedule", "delete_group", "delete_orders", "delete_train_template",
-			"draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_order_list", "edit_timetable", "edit_train_template", "move_to_group", "pay_town", "refit_vehicles",
+			"draw_plan", "edit_dispatch_schedule", "edit_group", "edit_order", "edit_order_list", "edit_timetable", "edit_train_template", "execute_batch", "move_to_group", "pay_town", "refit_vehicles",
 			"remove_plan", "remove_rail", "remove_road", "remove_signals", "remove_station_part", "rename", "replace_destination", "sell_vehicles", "send_to_depot", "set_autoreplace",
 			"shape_land", "share_or_copy_orders", "skip_to_order", "start_stop_vehicles", "use_train_template"});
 	for (const McpJson &tool : McpGetToolList()) {
@@ -300,6 +302,132 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 			if (property["type"] == "array") CHECK(property["items"].contains("type"));
 		}
 	}
+}
+
+TEST_CASE("McpPathSearch")
+{
+	/* A field of 10 x 10 with a wall at x = 5, which has a hole at y = 9. */
+	auto node = [](uint64_t x, uint64_t y) { return y * 10 + x; };
+	auto make = [&](bool hole) {
+		McpPathSearch search;
+		search.get_links = [=](McpPathSearch::Node n, std::vector<McpPathSearch::Link> &links) {
+			const uint64_t x = n % 10, y = n / 10;
+			auto add = [&](uint64_t nx, uint64_t ny, uint32_t data) {
+				if (nx > 9 || ny > 9 || (nx == 5 && (ny != 9 || !hole))) return;
+				links.push_back({node(nx, ny), 1, data});
+			};
+			add(x + 1, y, 1);
+			add(x - 1, y, 2);
+			add(x, y + 1, 3);
+			add(x, y - 1, 4);
+		};
+		search.get_estimate = [](McpPathSearch::Node n) { return static_cast<int64_t>(9 - n % 10); };
+		search.is_goal = [&, node](McpPathSearch::Node n) { return n == node(9, 0); };
+		search.AddStart(node(0, 0));
+		return search;
+	};
+	auto never = []() { return false; };
+
+	McpPathSearch search = make(true);
+	CHECK(search.Run(never) == McpPathSearch::Status::Found);
+	const auto path = search.GetPath();
+	REQUIRE(path.size() == 9 + 2 * 9 + 1);
+	CHECK(path.front().node == node(0, 0));
+	CHECK(path.back().node == node(9, 0));
+	CHECK(path.back().data != 0);
+
+	CHECK(make(false).Run(never) == McpPathSearch::Status::NotFound);
+
+	McpPathSearch small = make(true);
+	small.max_nodes = 20;
+	CHECK(small.Run(never) == McpPathSearch::Status::TooLarge);
+
+	/* In parts it finds the same. */
+	McpPathSearch parts = make(true);
+	uint runs = 1;
+	while (parts.Run([]() { return true; }) == McpPathSearch::Status::Running) runs++;
+	CHECK(runs > 1);
+	CHECK(parts.GetPath().size() == path.size());
+}
+
+TEST_CASE("McpCorners and McpPointsToString")
+{
+	CHECK(McpPointsToString(McpCorners({{1, 1}, {2, 1}, {3, 1}, {3, 2}, {3, 5}, {2, 5}})) == "1,1 3,1 3,5 2,5");
+	/* Turning around is a corner. */
+	CHECK(McpPointsToString(McpCorners({{1, 1}, {4, 1}, {2, 1}})) == "1,1 4,1 2,1");
+	CHECK(McpPointsToString(McpCorners({{7, 8}})) == "7,8");
+	CHECK(McpCorners({}).empty());
+}
+
+TEST_CASE("McpTileRows")
+{
+	using Rows = std::vector<std::string>;
+	CHECK(McpTileRows({}).empty());
+	CHECK(McpTileRows({{5, 7}}) == Rows{"x=5, y=7"});
+
+	/* A road along x with one along y which crosses it: the crossing is a part of the longer one. */
+	std::vector<McpPoint> tiles;
+	for (uint32_t x = 0; x < 9; x++) tiles.emplace_back(x, 4);
+	for (uint32_t y = 0; y < 7; y++) {
+		if (y != 4) tiles.emplace_back(3, y);
+	}
+	CHECK(McpTileRows(tiles) == Rows{"x=3, y 0..3", "y=4, x 0..8", "x=3, y 5..6"});
+
+	/* Each tile is in exactly one row, also at the edge of the map. */
+	tiles.clear();
+	for (uint32_t x = 0; x < 3; x++) {
+		for (uint32_t y = 0; y < 2; y++) tiles.emplace_back(x, y);
+	}
+	CHECK(McpTileRows(tiles) == Rows{"y=0, x 0..2", "y=1, x 0..2"});
+}
+
+TEST_CASE("McpMonthsUntilFull")
+{
+	CHECK(McpMonthsUntilFull(100, 700, 60) == 10.0);
+	CHECK(McpMonthsUntilFull(100, 700, 0) == std::nullopt);
+	CHECK(McpMonthsUntilFull(100, 700, -5) == std::nullopt);
+	CHECK(McpMonthsUntilFull(700, 700, -5) == 0.0);
+	CHECK(McpMonthsUntilFull(100, std::nullopt, 60) == std::nullopt);
+}
+
+TEST_CASE("McpBatchReference")
+{
+	CHECK_FALSE(McpBatchReference::Parse("Station").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$1").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$0.id").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$1.").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$1.ids[").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$1.ids[0").has_value());
+	CHECK_FALSE(McpBatchReference::Parse("$1.ids[0]x").has_value());
+
+	const std::vector<nlohmann::json> results{{{"station_id", 7}}, {{"vehicle_ids", {3, 4}}}};
+	nlohmann::json arguments = {{"vehicle_ids", "$2.vehicle_ids"}, {"vehicle_id", "$2.vehicle_ids[1]"}, {"orders", {{{"station_id", "$1.station_id"}}}}, {"name", "$ales"}};
+	CHECK(McpBatchHasReference(arguments));
+	CHECK(McpBatchCheckReferences(arguments, 3).empty());
+	CHECK_FALSE(McpBatchCheckReferences(arguments, 2).empty());
+	CHECK(McpBatchResolve(arguments, results).empty());
+	CHECK(arguments == nlohmann::json{{"vehicle_ids", {3, 4}}, {"vehicle_id", 4}, {"orders", {{{"station_id", 7}}}}, {"name", "$ales"}});
+	CHECK_FALSE(McpBatchHasReference(arguments));
+
+	for (const char *text : {"$1.name", "$2.vehicle_ids[2]", "$1.station_id[0]", "$3.id"}) {
+		nlohmann::json bad = {{"id", text}};
+		CAPTURE(text);
+		CHECK_FALSE(McpBatchResolve(bad, results).empty());
+	}
+}
+
+TEST_CASE("McpKeepFields")
+{
+	const std::vector<std::string_view> brief{"name", "x"};
+	auto keep = [&](const nlohmann::json &args) {
+		McpJson json = {{"id", 1}, {"name", "A"}, {"x", 5}, {"cargo", "Mail"}, {"age", 3}};
+		McpKeepFields(json, McpArgs{args}, brief);
+		return json.dump();
+	};
+	CHECK(keep(nlohmann::json::object()) == R"({"id":1,"name":"A","x":5,"cargo":"Mail","age":3})");
+	CHECK(keep({{"brief", true}}) == R"({"id":1,"name":"A","x":5})");
+	CHECK(keep({{"fields", nlohmann::json::array({"cargo"})}}) == R"({"id":1,"cargo":"Mail"})");
+	CHECK(keep({{"brief", true}, {"fields", nlohmann::json::array({"age"})}}) == R"({"id":1,"name":"A","x":5,"age":3})");
 }
 
 TEST_CASE("McpSort - stable, both directions, each value read once")
@@ -464,6 +592,8 @@ TEST_CASE("McpRunTool - building has to be allowed")
 	CHECK(times({{"order_index", 0}, {"wait_ticks", -2}}).find("Argument 'orders[0].wait_ticks' must be from -1 to") != std::string::npos);
 	CHECK(estimate("pay_town", {{"town_id", 0}, {"action", "bribe"}}) == "The player has no company");
 	CHECK(estimate("pay_town", {{"town_id", 0}, {"action", "threat"}}).find("must be one of: small_advertising_campaign") != std::string::npos);
+	CHECK(estimate("build_road_path", nlohmann::json::object()) == "Argument 'points' is missing");
+	CHECK(estimate("execute_batch", {{"steps", nlohmann::json::array()}}).find("must have from 1 to 50 items") != std::string::npos);
 	CHECK(estimate("rename", {{"what", "industry"}, {"name", "x"}}).find("must be one of: vehicle") != std::string::npos);
 
 	_settings_client.gui.mcp_server_build = old_build;

@@ -94,13 +94,16 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddManageTools(list);
 		McpAddTimetableTools(list);
 		McpAddTownTools(list);
+		McpAddRoadTools(list);
+		McpAddWaitTools(list);
+		McpAddBatchTools(list);
 		AddEstimateTool(list);
 		return list;
 	}();
 	return tools;
 }
 
-static const McpToolDef *FindTool(std::string_view name)
+const McpToolDef *McpFindTool(std::string_view name)
 {
 	auto it = std::ranges::find(GetTools(), name, &McpToolDef::name);
 	return it == GetTools().end() ? nullptr : &*it;
@@ -158,7 +161,7 @@ const McpJson &McpGetToolList()
 				{"title", tool.title},
 				{"description", tool.description},
 				{"inputSchema", MakeInputSchema(tool.params)},
-				{"annotations", {{"readOnlyHint", !tool.act}, {"destructiveHint", tool.destructive}, {"idempotentHint", !tool.act}, {"openWorldHint", false}}},
+				{"annotations", {{"readOnlyHint", !tool.Acts()}, {"destructiveHint", tool.destructive}, {"idempotentHint", !tool.Acts()}, {"openWorldHint", false}}},
 			});
 		}
 		return result;
@@ -168,7 +171,7 @@ const McpJson &McpGetToolList()
 
 bool McpHasTool(std::string_view name)
 {
-	return FindTool(name) != nullptr;
+	return McpFindTool(name) != nullptr;
 }
 
 /** Whether there is a game whose state can be read now. */
@@ -248,6 +251,12 @@ static void CheckArguments(const std::vector<McpParam> &params, const nlohmann::
 	}
 }
 
+/** Check the arguments of a call which another tool makes. */
+void McpCheckArguments(const McpToolDef &tool, const nlohmann::json &arguments)
+{
+	CheckArguments(tool.params, arguments);
+}
+
 /** Check that the player has a company for which something can be done. */
 static void CheckCanAct()
 {
@@ -259,10 +268,11 @@ static void CheckCanAct()
 static McpToolResult EstimateCost(const McpArgs &args)
 {
 	const std::string name = args.Str("tool");
-	const McpToolDef *tool = FindTool(name);
-	assert(tool != nullptr && tool->act);
+	const McpToolDef *tool = McpFindTool(name);
+	assert(tool != nullptr && tool->Acts());
 	CheckArguments(tool->params, args.Object("arguments"));
 	CheckCanAct();
+	if (tool->estimate) return tool->estimate(McpArgs{args.Object("arguments")});
 	return McpEstimateAction(tool->act(McpArgs{args.Object("arguments")}));
 }
 
@@ -271,7 +281,7 @@ static void AddEstimateTool(std::vector<McpToolDef> &tools)
 {
 	std::vector<std::string_view> names;
 	for (const McpToolDef &tool : tools) {
-		if (tool.act) names.push_back(tool.name);
+		if (tool.Acts()) names.push_back(tool.name);
 	}
 	tools.push_back({"estimate_cost", "Cost of an action",
 			"Find out what building or buying something would cost and whether it is possible, without doing it, like holding shift in the game. Takes the name and the arguments of the tool which would do it. Always allowed, also when the player does not allow assistants to build.",
@@ -290,7 +300,7 @@ static void AddEstimateTool(std::vector<McpToolDef> &tools)
  */
 McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments)
 {
-	const McpToolDef *tool = FindTool(name);
+	const McpToolDef *tool = McpFindTool(name);
 	assert(tool != nullptr);
 
 	CheckArguments(tool->params, arguments);
@@ -299,12 +309,12 @@ McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments)
 	}
 
 	try {
-		if (tool->act) {
+		if (tool->Acts()) {
 			if (!_settings_client.gui.mcp_server_build) {
 				throw McpToolError{"The player does not allow assistants to build and to spend money. They can turn it on in the game: Game options > Advanced > Network > Let AI assistants build and spend money. estimate_cost works without it"};
 			}
 			CheckCanAct();
-			return McpStartAction(tool->act(McpArgs{arguments}));
+			if (tool->act) return McpStartAction(tool->act(McpArgs{arguments}));
 		}
 		return tool->run(McpArgs{arguments});
 	} catch (const nlohmann::json::exception &e) {
@@ -463,6 +473,31 @@ void McpAddPageParams(std::vector<McpParam> &params, int def, int max)
 {
 	params.push_back({"offset", McpParamType::Integer, "Number of results to skip, for reading long lists in parts"});
 	params.push_back({"limit", McpParamType::Integer, fmt::format("Maximum number of results, {} by default", def), false, {}, 1, max});
+}
+
+/**
+ * Add the parameters with which clients choose what they want to know, to keep results small.
+ * @param fields All fields at the top level of a result, apart from the id.
+ * @param brief The most important ones.
+ */
+void McpAddFieldParams(std::vector<McpParam> &params, const std::vector<std::string_view> &fields, const std::vector<std::string_view> &brief)
+{
+	params.push_back({"fields", McpParamType::List, "Only these fields of the result, and the id; keeps it small", false, {}, 1, static_cast<int64_t>(fields.size()), {{"", McpParamType::String, "Name of a field", false, fields}}});
+	params.push_back({"brief", McpParamType::Boolean, fmt::format("Only the most important fields: {}", JoinNames(brief))});
+}
+
+/** Remove the fields which the client did not ask for. */
+void McpKeepFields(McpJson &json, const McpArgs &args, const std::vector<std::string_view> &brief)
+{
+	const bool only_brief = args.Bool("brief", false);
+	if (!args.Has("fields") && !only_brief) return;
+	McpJson kept = McpJson::object();
+	for (auto &[key, value] : json.items()) {
+		const bool wanted = key == "id" || (only_brief && std::ranges::find(brief, key) != brief.end()) ||
+				(args.Has("fields") && std::ranges::find(args.List("fields"), nlohmann::json(key)) != args.List("fields").end());
+		if (wanted) kept[key] = std::move(value);
+	}
+	json = std::move(kept);
 }
 
 McpParam McpOwnSectorsParam()
@@ -708,6 +743,11 @@ static McpJson SharingFees(const Company *c)
 	return json;
 }
 
+/** The fields of a single company. */
+static const std::vector<std::string_view> COMPANY_FIELDS{"number_shown_in_game", "name", "president", "own", "computer_player", "founded", "money", "loan", "company_value", "last_quarter", "vehicles", "max_loan", "months_unable_to_pay",
+		"headquarters", "current_quarter", "finances", "performance_details", "infrastructure", "infrastructure_cost_per_month", "sharing_fees_charged_to_others", "sectors_with_building_rights"};
+static const std::vector<std::string_view> COMPANY_BRIEF_FIELDS{"name", "money", "loan", "current_quarter", "vehicles"};
+
 static McpToolResult GetCompany(const McpArgs &args)
 {
 	std::optional<CompanyID> id = McpCompanyArg(args);
@@ -805,6 +845,7 @@ static McpToolResult GetCompany(const McpArgs &args)
 		}
 		json["sectors_with_building_rights"] = std::move(sectors);
 	}
+	McpKeepFields(json, args, COMPANY_BRIEF_FIELDS);
 	return json;
 }
 
@@ -1017,9 +1058,11 @@ void McpAddGameTools(std::vector<McpToolDef> &tools)
 			"List all companies with their money, loan, value, last quarter and numbers of vehicles. Expenses are negative.",
 			{}, ListCompanies});
 
+	std::vector<McpParam> company_params{McpCompanyParam("Id of the company, the company of the player by default")};
+	McpAddFieldParams(company_params, COMPANY_FIELDS, COMPANY_BRIEF_FIELDS);
 	tools.push_back({"get_company", "Company details",
 			"Get everything about one company: finances of the last three years by category, current quarter, performance rating with the points of each part, infrastructure with its cost, fees for sharing it, and sectors. Costs are negative in the finances. The history by quarter is in get_graph.",
-			{McpCompanyParam("Id of the company, the company of the player by default")}, GetCompany});
+			std::move(company_params), GetCompany});
 
 	tools.push_back({"list_cargoes", "Cargoes", "List all cargoes of the game with their labels and payment rates.", {}, ListCargoes});
 	tools.push_back({"list_subsidies", "Subsidies", "List all offered and awarded subsidies.", {McpOwnSectorsParam()}, ListSubsidies});

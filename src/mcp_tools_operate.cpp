@@ -102,7 +102,18 @@ static McpGameAction StartStopVehicles(const McpArgs &args)
 static McpGameAction CloneVehicle(const McpArgs &args)
 {
 	const Vehicle *v = McpVehicleArg(args);
-	const TileIndex depot = McpDepotArg(args, v->type, fmt::format("vehicle {}", v->index.base()));
+	const std::string name = fmt::format("vehicle {}", v->index.base());
+	TileIndex depot;
+	if (args.Has("depot_id")) {
+		if (args.Has("depot_x") || args.Has("depot_y")) throw McpToolError{"Give either 'depot_id', or 'depot_x' with 'depot_y'"};
+		const Depot *d = Depot::GetIfValid(DepotID(static_cast<uint16_t>(args.Int("depot_id", 0))));
+		if (d == nullptr) throw McpToolError{fmt::format("There is no depot with id {}; the destination of a vehicle which goes to a depot has its id, and hangars have none", args.Int("depot_id", 0))};
+		const nlohmann::json at = {{"depot_x", TileX(d->xy)}, {"depot_y", TileY(d->xy)}};
+		depot = McpDepotArg(McpArgs{at}, v->type, name);
+	} else {
+		if (!args.Has("depot_x") || !args.Has("depot_y")) throw McpToolError{"Give either 'depot_id', or 'depot_x' with 'depot_y'"};
+		depot = McpDepotArg(args, v->type, name);
+	}
 
 	McpGameAction action;
 	action.Add<Commands::CloneVehicle>(depot, false, v->index, args.Bool("share_orders", true));
@@ -272,7 +283,10 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 	McpAddActTool(tools, "clone_vehicle", "Clone a vehicle",
 			"Buy new vehicles which are like an existing one, with the same units, cargo and orders. The easiest way to put more vehicles on a route.",
 			{
-				vehicle_id, depot_x, depot_y,
+				vehicle_id,
+				{"depot_id", McpParamType::Integer, "Id of the depot in which they are built", false, {}, 0, UINT16_MAX},
+				McpCoordinateParam("depot_x", "Instead of depot_id: tile of the depot or hangar", false),
+				McpCoordinateParam("depot_y", "See depot_x", false),
 				{"count", McpParamType::Integer, "Number of new vehicles, 1 by default", false, {}, 1, MCP_MAX_VEHICLES},
 				{"share_orders", McpParamType::Boolean, "Share the orders with the existing vehicle, true by default; otherwise they are copied"},
 			}, CloneVehicle);

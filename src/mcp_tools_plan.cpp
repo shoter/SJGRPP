@@ -9,6 +9,7 @@
 
 #include "stdafx.h"
 #include "mcp_tools_build.h"
+#include "mcp_path_search.h"
 #include "company_func.h"
 #include "core/format.hpp"
 #include "map_func.h"
@@ -28,7 +29,7 @@ static constexpr int64_t MAX_PLAN_LINES = 200;  ///< Largest number of lines for
 static constexpr size_t MAX_LINE_POINTS = 1000; ///< Largest number of points of a line.
 
 /** Read the points of a line, in the form "10,20 10,35 22,35". */
-static std::vector<TileIndex> ParseLine(const std::string &text)
+std::vector<TileIndex> McpParsePoints(const std::string &text)
 {
 	std::vector<TileIndex> tiles;
 	const char *pos = text.data();
@@ -69,10 +70,33 @@ static Plan *PlanArg(const McpArgs &args)
 	return p;
 }
 
+/** Add the lines which mark a tile: a square around a stop, a cross over a depot. */
+static void AddMarker(std::vector<std::vector<TileIndex>> &lines, TileIndex tile, bool stop)
+{
+	auto corner = [tile](int dx, int dy) {
+		return TileXY(Clamp<int>(static_cast<int>(TileX(tile)) + dx, 0, Map::MaxX()), Clamp<int>(static_cast<int>(TileY(tile)) + dy, 0, Map::MaxY()));
+	};
+	if (stop) {
+		lines.push_back({corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)});
+	} else {
+		lines.push_back({corner(-1, -1), corner(1, 1)});
+		lines.push_back({corner(-1, 1), corner(1, -1)});
+	}
+}
+
 static McpGameAction DrawPlan(const McpArgs &args)
 {
+	if (!args.Has("lines") && !args.Has("markers")) throw McpToolError{"Give at least one of 'lines' and 'markers'"};
 	std::vector<std::vector<TileIndex>> lines;
-	for (const auto &line : args.List("lines")) lines.push_back(ParseLine(line.get<std::string>()));
+	if (args.Has("lines")) {
+		for (const auto &line : args.List("lines")) lines.push_back(McpParsePoints(line.get<std::string>()));
+	}
+	if (args.Has("markers")) {
+		for (const auto &item : args.List("markers")) {
+			const McpArgs marker{item};
+			AddMarker(lines, McpTileArg(marker), marker.Str("type") == "stop");
+		}
+	}
 
 	const std::string name = McpNewNameArg(args, MAX_LENGTH_PLAN_NAME_CHARS);
 	std::optional<Colours> colour;
@@ -117,28 +141,77 @@ static McpGameAction DrawPlan(const McpArgs &args)
 
 static McpGameAction RemovePlan(const McpArgs &args)
 {
+	const bool all = args.Bool("all", false);
+	if (all == args.Has("plan_id")) throw McpToolError{"Give either 'plan_id' or 'all'"};
+
 	McpGameAction action;
-	action.Add<Commands::RemovePlan>(TileIndex{0}, false, PlanArg(args)->index);
+	if (!all) {
+		action.Add<Commands::RemovePlan>(TileIndex{0}, false, PlanArg(args)->index);
+		return action;
+	}
+	for (const Plan *p : Plan::Iterate()) {
+		if (p->owner == _local_company) action.Add<Commands::RemovePlan>(TileIndex{0}, false, p->index);
+	}
+	if (action.steps.empty()) throw McpToolError{"The company has no plans"};
+	action.describe = [](McpJson &json, const std::vector<CommandCost> &results) { json["plans_removed"] = results.size(); };
 	return action;
+}
+
+static McpToolResult ListPlans(const McpArgs &args)
+{
+	static constexpr size_t MAX_SHOWN_LINES = 50;
+	static constexpr size_t MAX_SHOWN_POINTS = 50;
+
+	std::vector<const Plan *> plans;
+	for (const Plan *p : Plan::Iterate()) {
+		if (p->IsListable()) plans.push_back(p);
+	}
+	return McpPage(args, "plans", plans, 20, [](const Plan *p) {
+		McpJson lines = McpJson::array();
+		for (const PlanLine &line : p->lines) {
+			if (lines.size() == MAX_SHOWN_LINES) break;
+			std::vector<McpPoint> points;
+			for (TileIndex tile : line.tiles) points.emplace_back(TileX(tile), TileY(tile));
+			points = McpCorners(points);
+			const bool cut = points.size() > MAX_SHOWN_POINTS;
+			if (cut) points.resize(MAX_SHOWN_POINTS);
+			lines.push_back(McpPointsToString(points) + (cut ? " ..." : ""));
+		}
+		McpJson json = {{"id", p->index.base()}, {"name", McpCleanText(p->name)}, {"colour", MCP_COLOURS[to_underlying(p->colour)]}, {"company", McpOwner(p->owner)},
+				{"own", p->owner == _local_company}, {"shown", p->visible}, {"shown_to_others", p->visible_by_all}, {"number_of_lines", p->lines.size()}};
+		json["lines"] = std::move(lines);
+		return json;
+	});
 }
 
 /* ---- List of tools ---- */
 
 void McpAddPlanTools(std::vector<McpToolDef> &tools)
 {
-	const McpParam plan_id{"plan_id", McpParamType::Integer, "Id of a plan of the company, from the result of draw_plan", false, {}, 0, UINT16_MAX};
-	McpParam required_plan_id = plan_id;
-	required_plan_id.required = true;
+	const McpParam plan_id{"plan_id", McpParamType::Integer, "Id of a plan of the company, from draw_plan or list_plans", false, {}, 0, UINT16_MAX};
 
 	McpAddActTool(tools, "draw_plan", "Draw a plan on the map",
-			"Draw lines on the map, to show the player where something would be built before any money is spent. This costs nothing and builds nothing. The player sees the plan at once and finds it in the window of plans.",
+			"Draw lines on the map and mark stops and depots, to show the player where something would be built before any money is spent. This costs nothing and builds nothing. The player sees the plan at once and finds it in the window of plans.",
 			{
-				{"lines", McpParamType::List, "The lines", true, {}, 1, MAX_PLAN_LINES, {{"", McpParamType::String, "Points as x,y with a space between them, joined by straight lines: '10,20 10,35 22,35'"}}},
+				{"lines", McpParamType::List, "The lines", false, {}, 1, MAX_PLAN_LINES, {{"", McpParamType::String, "Points as x,y with a space between them, joined by straight lines: '10,20 10,35 22,35'"}}},
+				{"markers", McpParamType::List, "Tiles to mark: a square around a stop, a cross over a depot", false, {}, 1, MAX_PLAN_LINES, {
+					{"type", McpParamType::String, "What would be there", true, {"stop", "depot"}},
+					McpCoordinateParam("x", "Tile", true),
+					McpCoordinateParam("y", "Tile", true),
+				}},
 				{"name", McpParamType::String, "Name of the plan"},
 				{"colour", McpParamType::String, "Colour of all lines of the plan, white by default", false, MCP_COLOURS},
 				{"show_to_others", McpParamType::Boolean, "Whether other companies can see the plan; by default only the own one can"},
 				{plan_id.name, plan_id.type, "Add the lines to this plan of the company instead of making a new one", false, {}, plan_id.min, plan_id.max},
 			}, DrawPlan);
 
-	McpAddActTool(tools, "remove_plan", "Remove a plan", "Remove a plan of the company with all its lines from the map. What was built stays.", {std::move(required_plan_id)}, RemovePlan, true);
+	McpAddActTool(tools, "remove_plan", "Remove a plan", "Remove a plan of the company, or all of them, from the map. What was built stays.",
+			{
+				plan_id,
+				{"all", McpParamType::Boolean, "Remove all plans of the company, also those which the player has drawn"},
+			}, RemovePlan, true);
+
+	std::vector<McpParam> list_params;
+	McpAddPageParams(list_params, 20, 100);
+	tools.push_back({"list_plans", "Plans", "List the plans on the map which the player can see in the window of plans: id, name, colour and lines, in the form which draw_plan takes.", std::move(list_params), ListPlans});
 }

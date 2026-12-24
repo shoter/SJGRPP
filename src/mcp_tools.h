@@ -41,6 +41,7 @@ struct McpToolJob {
 using McpToolResult = std::variant<McpJson, std::unique_ptr<McpToolJob>>;
 
 bool McpIsGameReadable();
+void McpRunPendingOrders();
 const McpJson &McpGetToolList();
 bool McpHasTool(std::string_view name);
 McpToolResult McpRunTool(std::string_view name, const nlohmann::json &arguments);

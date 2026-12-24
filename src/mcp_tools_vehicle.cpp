@@ -13,6 +13,7 @@
 #include "car_ferry.h"
 #include "cargotype.h"
 #include "company_base.h"
+#include "company_func.h"
 #include "date_func.h"
 #include "depot_base.h"
 #include "engine_base.h"
@@ -48,6 +49,17 @@ static std::string EngineName(EngineID engine)
 {
 	return McpCleanText(GetString(STR_ENGINE_NAME, PackEngineNameDParam(engine, EngineNameContext::VehicleDetails)));
 }
+
+/** The fields of vehicles in lists. */
+static const std::vector<std::string_view> VEHICLE_FIELDS{"name", "type", "company", "model", "group", "status", "destination", "x", "y", "speed", "max_speed", "cargo", "profit_this_year", "profit_last_year",
+		"age_years", "years_left", "average_load_percent", "reliability_percent", "distance"};
+static const std::vector<std::string_view> VEHICLE_BRIEF_FIELDS{"name", "status", "x", "y", "cargo", "profit_this_year", "profit_last_year", "distance"};
+
+/** The fields of a single vehicle which lists do not have. */
+static const std::vector<std::string_view> VEHICLE_DETAIL_FIELDS{"profit_lifetime", "running_cost_per_year", "built_year", "age_days", "max_age_years", "breakdowns_since_last_service", "days_since_last_service",
+		"service_interval", "former_owners", "overseas_trip", "car_ferry", "aboard_ferry", "power_hp", "weight_t", "tractive_effort_kn", "length_tiles", "last_station", "value", "units", "orders", "dispatch_schedules",
+		"current_order_index", "orders_shared_with_vehicles", "timetable", "pending_order_change"};
+static const std::vector<std::string_view> VEHICLE_DETAIL_BRIEF_FIELDS{"name", "status", "destination", "x", "y", "cargo", "profit_this_year", "profit_last_year", "current_order_index", "last_station", "pending_order_change"};
 
 /** Get what a vehicle is doing, in the order in which the vehicle window decides it. */
 std::string_view McpVehicleStatus(const Vehicle *v)
@@ -155,7 +167,15 @@ static std::optional<uint> AverageLoad(const Vehicle *v)
 	return occupancy >= 16 ? std::optional<uint>{occupancy - 16} : std::nullopt;
 }
 
-static McpJson VehicleBrief(const Vehicle *v)
+/** Get the amount of cargo in a whole vehicle, also what is reserved for it while it loads. */
+uint McpVehicleCarried(const Vehicle *v)
+{
+	uint count = 0;
+	for (const Vehicle *u = v; u != nullptr; u = u->Next()) count += u->cargo.TotalCount();
+	return count;
+}
+
+McpJson McpVehicleBrief(const Vehicle *v)
 {
 	McpJson json = {
 		{"id", v->index.base()},
@@ -254,8 +274,9 @@ static McpToolResult ListVehicles(const McpArgs &args)
 	const std::string sort = args.Str("sort_by", near.IsGiven() ? "distance" : "id");
 	McpSort(vehicles, args.Bool("descending", false), [&](const Vehicle *v) { return sort == "distance" ? int64_t{near.Distance(VehiclePosition(v))} : SortValue(v, sort); });
 	return McpPage(args, "vehicles", vehicles, 50, [&](const Vehicle *v) {
-		McpJson json = VehicleBrief(v);
+		McpJson json = McpVehicleBrief(v);
 		near.AddDistance(json, VehiclePosition(v));
+		McpKeepFields(json, args, VEHICLE_BRIEF_FIELDS);
 		return json;
 	});
 }
@@ -376,13 +397,35 @@ static void AddCarFerry(McpJson &json, const Vehicle *v)
 	}
 }
 
+/** Export the orders and dispatch schedules of a vehicle which has a list of orders, with the details which McpAddOrderDetails adds. */
+static McpJson ExportOrders(const Vehicle *v)
+{
+	/* The format of the export of orders, see docs/order_list_serialisation_reference.md. */
+	McpJson json = McpJson::parse(OrderListToJSONString(v->orders));
+	if (!json.contains("orders")) json["orders"] = McpJson::array();
+	McpJson &orders = json["orders"];
+	if (orders.size() == v->GetNumOrders()) {
+		for (VehicleOrderID i = 0; i < v->GetNumOrders(); i++) McpAddOrderDetails(orders[i], *v->GetOrder(i), v);
+	}
+	for (McpJson &order : orders) {
+		if (auto it = order.find("max-speed"); it != order.end() && it->is_number_unsigned()) *it = McpSpeed(it->get<uint>(), v->type);
+	}
+	return json;
+}
+
+/** Get the orders of a vehicle, in the form in which get_vehicle has them. */
+McpJson McpOrdersToJson(const Vehicle *v)
+{
+	return v->orders == nullptr ? McpJson::array() : std::move(ExportOrders(v)["orders"]);
+}
+
 static McpToolResult GetVehicle(const McpArgs &args)
 {
 	const Vehicle *v = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(args.Int("id", 0))));
 	if (v == nullptr || v->type >= VehicleType::CompanyEnd) throw McpToolError{fmt::format("There is no vehicle with id {}, use list_vehicles", args.Int("id", 0))};
 	v = v->First();
 
-	McpJson json = VehicleBrief(v);
+	McpJson json = McpVehicleBrief(v);
 	json["profit_lifetime"] = McpMoney(v->GetDisplayProfitLifetime());
 	json["running_cost_per_year"] = McpMoney(v->GetDisplayRunningCost());
 	json["built_year"] = v->build_year.base();
@@ -441,15 +484,8 @@ static McpToolResult GetVehicle(const McpArgs &args)
 	json["units"] = std::move(units);
 
 	if (v->orders != nullptr) {
-		/* The format of the export of orders, see docs/order_list_serialisation_reference.md. */
-		McpJson orders = McpJson::parse(OrderListToJSONString(v->orders));
-		json["orders"] = orders.contains("orders") ? std::move(orders["orders"]) : McpJson::array();
-		if (json["orders"].size() == v->GetNumOrders()) {
-			for (VehicleOrderID i = 0; i < v->GetNumOrders(); i++) McpAddOrderDetails(json["orders"][i], *v->GetOrder(i), v);
-		}
-		for (McpJson &order : json["orders"]) {
-			if (auto it = order.find("max-speed"); it != order.end() && it->is_number_unsigned()) *it = McpSpeed(it->get<uint>(), v->type);
-		}
+		McpJson orders = ExportOrders(v);
+		json["orders"] = std::move(orders["orders"]);
 		if (orders.contains("schedules")) json["dispatch_schedules"] = std::move(orders["schedules"]);
 		json["current_order_index"] = v->cur_real_order_index;
 
@@ -470,7 +506,99 @@ static McpToolResult GetVehicle(const McpArgs &args)
 	} else {
 		json["orders"] = McpJson::array();
 	}
+	if (McpJson pending = McpPendingOrderChange(v); !pending.is_null()) json["pending_order_change"] = std::move(pending);
+	McpKeepFields(json, args, VEHICLE_DETAIL_BRIEF_FIELDS);
 	return json;
+}
+
+/* ---- Lists of orders ---- */
+
+/** Vehicles which share their orders. */
+struct OrderListSummary {
+	const Vehicle *first; ///< The first one of them.
+	std::vector<const Vehicle *> vehicles{};
+	std::map<EngineID, uint> models{};
+	CargoTypes cargoes{};
+	Money profit_this_year = 0;
+	Money profit_last_year = 0;
+	uint stopped = 0;
+	uint load = 0;       ///< Sum of the average loads which are known.
+	uint load_count = 0; ///< Number of vehicles with a known average load.
+};
+
+static McpToolResult ListOrderLists(const McpArgs &args)
+{
+	const std::optional<VehicleType> type = McpVehicleTypeArg(args);
+	std::optional<CompanyID> company = McpCompanyArg(args);
+	if (!company.has_value() && Company::IsValidID(_local_company)) company = _local_company;
+	const std::optional<CargoType> cargo = McpCargoArg(args);
+	const std::optional<int64_t> station = args.OptInt("station_id");
+
+	std::vector<OrderListSummary> lists;
+	for (const Vehicle *v : Vehicle::IterateFrontOnly()) {
+		if (!IsListedVehicle(v) || v->orders == nullptr || v->FirstShared() != v) continue;
+		if (type.has_value() && v->type != *type) continue;
+		if (company.has_value() && v->owner != *company) continue;
+		if (station.has_value() && !HasOrderTo(v, StationID(static_cast<uint16_t>(*station)))) continue;
+
+		OrderListSummary list{v};
+		for (const Vehicle *u = v; u != nullptr; u = u->NextShared()) {
+			list.vehicles.push_back(u);
+			list.models[u->engine_type]++;
+			for (const Vehicle *w = u; w != nullptr; w = w->Next()) {
+				if (w->cargo_cap != 0 && IsValidCargoType(w->cargo_type)) list.cargoes.Set(w->cargo_type);
+			}
+			list.profit_this_year += u->GetDisplayProfitThisYear();
+			list.profit_last_year += u->GetDisplayProfitLastYear();
+			if (u->vehstatus.Test(VehState::Stopped)) list.stopped++;
+			if (const std::optional<uint> load = AverageLoad(u); load.has_value()) {
+				list.load += *load;
+				list.load_count++;
+			}
+		}
+		if (cargo.has_value() && !list.cargoes.Test(*cargo)) continue;
+		lists.push_back(std::move(list));
+	}
+
+	std::vector<const OrderListSummary *> sorted;
+	for (const OrderListSummary &list : lists) sorted.push_back(&list);
+	const std::string sort = args.Str("sort_by", "vehicles");
+	McpSort(sorted, !args.Bool("ascending", false), [&](const OrderListSummary *list) -> int64_t {
+		if (sort == "profit_this_year") return list->profit_this_year.base();
+		if (sort == "profit_last_year") return list->profit_last_year.base();
+		if (sort == "profit_per_vehicle") return list->profit_last_year.base() / static_cast<int64_t>(list->vehicles.size());
+		if (sort == "average_load") return list->load_count == 0 ? -1 : list->load / list->load_count;
+		return static_cast<int64_t>(list->vehicles.size());
+	});
+
+	return McpPage(args, "order_lists", sorted, 50, [&](const OrderListSummary *list) {
+		McpJson json = {{"type", McpVehicleTypeName(list->first->type)}};
+		if (!company.has_value()) json["company"] = McpOwner(list->first->owner);
+		McpJson ids = McpJson::array();
+		for (const Vehicle *v : list->vehicles) ids.push_back(v->index.base());
+		json["vehicles"] = list->vehicles.size();
+		json["vehicle_ids"] = std::move(ids);
+		McpJson models = McpJson::object();
+		for (const auto &[engine, count] : list->models) models[McpEngineName(engine)] = count;
+		json["models"] = std::move(models);
+
+		McpJson stops = McpJson::array();
+		for (const Order *o : list->first->Orders()) {
+			if (!o->IsType(OT_GOTO_STATION)) continue;
+			const Station *st = Station::GetIfValid(o->GetDestination().ToStationID());
+			if (st == nullptr) continue;
+			McpJson stop = {{"id", st->index.base()}, {"name", McpCleanText(st->GetCachedName())}};
+			if (std::ranges::find(stops, stop) == stops.end()) stops.push_back(std::move(stop));
+		}
+		json["stations"] = std::move(stops);
+		json["cargo"] = McpCargoNames(list->cargoes);
+		json["number_of_orders"] = list->first->GetNumOrders();
+		json["profit_this_year"] = McpMoney(list->profit_this_year);
+		json["profit_last_year"] = McpMoney(list->profit_last_year);
+		if (list->load_count != 0) json["average_load_percent"] = list->load / list->load_count;
+		if (list->stopped != 0) json["stopped"] = list->stopped;
+		return json;
+	});
 }
 
 void McpAddVehicleTools(std::vector<McpToolDef> &tools)
@@ -500,6 +628,7 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 
 	params.push_back({"sort_by", McpParamType::String, "Order of the results, by id by default", false, SORTS});
 	params.push_back({"descending", McpParamType::Boolean, "Largest value first"});
+	McpAddFieldParams(params, VEHICLE_FIELDS, VEHICLE_BRIEF_FIELDS);
 	McpAddPageParams(params, 50, 200);
 	tools.push_back({"list_vehicles", "Vehicles",
 			"List the trains, road vehicles, ships and aircraft of all companies or a selection of them, with position, status, destination, cargo, profit, age, years until the maximum age, average load and reliability. "
@@ -507,7 +636,26 @@ void McpAddVehicleTools(std::vector<McpToolDef> &tools)
 			"A train is one result; wagons standing in a depot without an engine are not listed.",
 			std::move(params), ListVehicles});
 
+	std::vector<std::string_view> detail_fields = VEHICLE_FIELDS;
+	std::erase(detail_fields, "distance");
+	detail_fields.insert(detail_fields.end(), VEHICLE_DETAIL_FIELDS.begin(), VEHICLE_DETAIL_FIELDS.end());
+	std::vector<McpParam> detail_params{McpIdParam("Id of the vehicle, from list_vehicles")};
+	McpAddFieldParams(detail_params, detail_fields, VEHICLE_DETAIL_BRIEF_FIELDS);
 	tools.push_back({"get_vehicle", "Vehicle details",
 			"Get everything about one vehicle: all its units (engines and wagons) with their cargo, orders, timetable, vehicles with shared orders, costs, value, service and power. Times in orders are in ticks; cargo ids in orders are those of list_cargoes. Orders which jump to another one have jump_to_index and the condition as add_orders takes it.",
-			{McpIdParam("Id of the vehicle, from list_vehicles")}, GetVehicle});
+			std::move(detail_params), GetVehicle});
+
+	static const std::vector<std::string_view> LIST_SORTS{"vehicles", "profit_this_year", "profit_last_year", "profit_per_vehicle", "average_load"};
+	std::vector<McpParam> list_params{
+		McpCompanyParam("Only lists of this company, the one of the player by default"),
+		{"type", McpParamType::String, "Only this type of vehicle", false, MCP_VEHICLE_TYPES},
+		McpCargoParam("Only lists with vehicles which can carry this cargo now"),
+		{"station_id", McpParamType::Integer, "Only lists with this station or waypoint", false, {}, 0, UINT16_MAX},
+		{"sort_by", McpParamType::String, "What comes first: most vehicles by default. profit_per_vehicle is that of last year", false, LIST_SORTS},
+		{"ascending", McpParamType::Boolean, "Smallest value first"},
+	};
+	McpAddPageParams(list_params, 50, 200);
+	tools.push_back({"list_order_lists", "Order lists",
+			"List the routes of a company: one row for each list of orders with all vehicles which share it, their models, stations, cargo, summed profit and average load. The shortest overview of what a company runs.",
+			std::move(list_params), ListOrderLists});
 }
