@@ -94,7 +94,7 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `pay_town` | Advertising, road works, statues, new buildings, exclusive rights and bribes. |
 | `rename` | Names of vehicles, groups, templates, stations, waypoints, depots, towns, the company and its president. |
 | `build_road`, `build_rail`, `build_signals` | Straight roads and tram tracks, straight and diagonal railways with curves, signals along a railway. |
-| `build_road_path` | A road with any number of corners, all or nothing. Waits for a while when a vehicle is in the way. |
+| `build_road_path` | A road with any number of corners. Every tile is tested first with everything the road needs there, corners included; when one is not possible, nothing is built or paid. Waits for a while when a vehicle is in the way. |
 | `build_bridge`, `build_tunnel` | Bridges and tunnels for trains and road vehicles, aqueducts. The estimate lists the types of bridges and where a tunnel ends. |
 | `build_waypoint`, `build_canal`, `build_lock` | Waypoints, buoys, canals and locks. |
 | `remove_rail`, `remove_road`, `remove_signals`, `remove_station_part` | Remove exactly this, and nothing else on the same tiles. |
@@ -106,7 +106,7 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 
 Autoreplace rules and train templates cost nothing when they are set, but each replacement later is paid by the company.
 
-There is no undo. When an action consists of several commands (such as five vehicles) and one fails, the result tells what was done until then and why it stopped. Only `build_road_path` removes what it has already built.
+There is no undo. When an action consists of several commands (such as five vehicles) and one fails, the result tells what was done until then and why it stopped. Only `build_road_path` removes what it has already built, and nothing which was there before. Its result tells what was charged for building and for removing, and names the tiles if something could not be removed; trees and fields which were cleared do not come back.
 
 ## Multiplayer
 

@@ -65,6 +65,7 @@ class McpRoadPathFinder {
 	bool may_build;           ///< Whether they are considered if there is no way without.
 	int64_t tile_cost = 1;    ///< What driving over a tile counts, compared with the cost of building.
 	int64_t estimate_factor = 1;
+	uint conflicts = 0;       ///< How often the search was done again because of #AvoidConflict.
 	McpPathSearch search;
 	robin_hood::unordered_flat_map<uint64_t, int64_t> build_costs; ///< Known costs of road pieces, -1 when they cannot be built.
 
@@ -75,6 +76,7 @@ class McpRoadPathFinder {
 	int64_t LeaveCost(TileIndex tile, DiagDirection enter, DiagDirection exit);
 	int64_t ArriveCost(TileIndex tile, DiagDirection enter);
 	bool IsEnd(TileIndex tile) const;
+	bool AvoidConflict();
 	void MakePath();
 
 public:
@@ -89,6 +91,16 @@ public:
 	bool Step(std::chrono::steady_clock::time_point deadline);
 	uint DistanceToGoal(TileIndex tile) const;
 };
+
+/** What a road needs on a tile. */
+struct McpRoadTile {
+	TileIndex tile;
+	RoadBits bits; ///< All halves, also those which are already there.
+};
+
+std::vector<McpRoadTile> McpRoadTiles(const std::vector<TileIndex> &points, bool whole_ends);
+CommandCost McpTestRoadTile(TileIndex tile, RoadBits bits, RoadType rt);
+std::string McpRoadTileError(CommandCost &result, TileIndex tile, RoadBits bits, RoadType rt);
 
 McpRoadUser McpRoadUserArg(const McpArgs &args);
 McpRoadEnd McpRoadEndArg(const McpArgs &args, const std::string &prefix, const McpRoadUser &user);

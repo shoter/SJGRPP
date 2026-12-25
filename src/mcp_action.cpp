@@ -93,20 +93,34 @@ void McpOnOwnCommand(Commands cmd, TileIndex tile, const CommandPayloadBase &pay
 }
 
 /** Get why a command failed, in the words of the error window. */
-static std::string FailureReason(const McpActionStep &step, CommandCost &result)
+std::string McpFailureText(CommandCost &result)
 {
-	const std::string prefix = step.what.empty() ? "" : step.what + ": ";
 	std::string text = McpCleanText(result.GetEncodedMessage().empty() ? GetEncodedStringIfValid(result.GetErrorMessage()).GetDecodedString() : result.GetEncodedMessage().GetDecodedString());
 	if (const std::string extra = McpCleanText(GetEncodedStringIfValid(result.GetExtraErrorMessage()).GetDecodedString()); !extra.empty()) text += (text.empty() ? "" : " ") + extra;
-	if (text.empty()) return prefix + "The game refuses this without giving a reason; check the place and the other arguments";
+	if (text.empty()) return "The game refuses this without giving a reason; check the place and the other arguments";
 	if (Company::IsValidID(result.GetErrorOwner())) text += fmt::format(" (company {})", result.GetErrorOwner().base());
-	return prefix + text;
+	return text;
+}
+
+/** Get why a command of an action failed, and where. */
+static std::string FailureReason(const McpActionStep &step, CommandCost &result)
+{
+	if (step.explain) {
+		if (std::string text = step.explain(); !text.empty()) return text;
+	}
+	return (step.what.empty() ? "" : step.what + ": ") + McpFailureText(result);
 }
 
 /** Test a command without executing it, like holding shift. */
 static CommandCost TestStep(const McpActionStep &step)
 {
 	return DoCommandPInternal(step.cmd, step.tile, *step.payload, static_cast<StringID>(0), CommandCallback::None, 0, DCIF_TYPE_CHECKED | DCIF_NO_ESTIMATE, true);
+}
+
+/** Give a command. Returns whether it was executed or sent to the server. */
+static bool SendStep(const McpActionStep &step)
+{
+	return DoCommandPImplementation(step.cmd, step.tile, *step.payload, static_cast<StringID>(0), CommandCallback::None, 0, DCIF_TYPE_CHECKED | DCIF_NO_ESTIMATE);
 }
 
 /** Whether a command failed because of a train or a road vehicle which will drive on. */
@@ -147,6 +161,9 @@ McpJson McpEstimateAction(const McpGameAction &action)
 	return json;
 }
 
+/** How long to try to undo an action when something is in the way. */
+static constexpr std::chrono::seconds UNDO_TIME{15};
+
 /** Gives the commands of an action, each after the one before it was executed. */
 struct ActionJob final : McpToolJob {
 	McpGameAction action;
@@ -163,17 +180,53 @@ struct ActionJob final : McpToolJob {
 	bool started = false;                               ///< Whether #McpGameAction::begin was called.
 	bool tested = false;                                ///< Whether all commands were tested, if that is needed.
 	std::optional<std::chrono::steady_clock::time_point> retry_until{}; ///< Until when to try again because a vehicle is in the way.
+	std::optional<std::string> undo_because{};          ///< Why what was done is being undone now, if it is.
+	std::chrono::steady_clock::time_point undo_until{}; ///< Until when to try that.
+	Money undo_cost = 0;                                ///< Cost of undoing.
+	bool undo_progress = false;                         ///< Whether one of the current commands which undo something succeeded.
+	bool undo_blocked = false;                          ///< Whether a vehicle was in the way of one of them.
 
 	ActionJob(McpGameAction &&action) : action(std::move(action)) {}
 
 	~ActionJob() override
 	{
 		this->CleanUp();
-		if (!this->waiting) return;
+		this->Abandon();
+		/* Nobody waits for the result any more, so this cannot be checked or tried again. */
+		if (!this->action.undo || !McpIsGameReadable() || !this->IsSamePlayer()) return;
+		AutoRestoreBackup cur_company(_current_company, _local_company);
+		for (const McpActionStep &step : this->action.undo()) SendStep(step);
+	}
+
+	/** Stop waiting for the result of a command. */
+	void Abandon()
+	{
+		if (!std::exchange(this->waiting, false)) return;
 		if (_networking && !_waiting_command->result.has_value()) {
 			_abandoned_commands.push_back({std::move(_waiting_command->key), this->client, std::chrono::steady_clock::now()});
 		}
 		_waiting_command.reset();
+	}
+
+	/** Take the commands which undo what is still there of the action. Returns whether there are any. */
+	bool TakeUndoSteps()
+	{
+		this->action.steps = this->action.undo();
+		this->next = 0;
+		this->undo_progress = this->undo_blocked = false;
+		return !this->action.steps.empty();
+	}
+
+	/** Begin to undo what was done, because of an error. Returns whether there is something to undo. */
+	bool StartUndo(const std::string &error)
+	{
+		if (this->undo_because.has_value() || !this->action.undo || !this->IsSamePlayer()) return false;
+		this->Abandon();
+		if (!this->TakeUndoSteps()) return false;
+		this->undo_because = error;
+		this->retry_until.reset();
+		this->undo_until = std::chrono::steady_clock::now() + UNDO_TIME;
+		return true;
 	}
 
 	/** Clean up, if that is still needed. */
@@ -203,12 +256,18 @@ struct ActionJob final : McpToolJob {
 		} else {
 			this->CleanUp();
 		}
-		if (this->done.empty() && (!error.empty() || (this->not_needed == 0 && !this->action.begin))) throw McpToolError{error.empty() ? "Nothing was done" : error};
+		const auto undo = std::exchange(this->action.undo, nullptr);
+		if (this->done.empty() && this->undo_cost == 0 && (!error.empty() || (this->not_needed == 0 && !this->action.begin))) throw McpToolError{error.empty() ? "Nothing was done" : error};
 
 		this->result = {{"done", error.empty()}};
 		if (!error.empty()) this->result["error"] = error;
 		if (this->action.repeat > 1) this->result["times_done"] = this->rounds;
-		this->result["cost"] = McpMoney(this->cost);
+		this->result["cost"] = McpMoney(this->cost + this->undo_cost);
+		if (undo && !error.empty()) {
+			this->result["charged_for_building"] = McpMoney(this->cost);
+			this->result["charged_for_removal"] = McpMoney(this->undo_cost);
+			this->result["net_total"] = this->result["cost"];
+		}
 		if (const Company *c = Company::GetIfValid(this->company); c != nullptr) this->result["money"] = McpMoney(c->money);
 		if (this->action.describe) this->action.describe(this->result, this->done);
 	}
@@ -249,6 +308,16 @@ struct ActionJob final : McpToolJob {
 	std::optional<std::string> TakeResult(CommandCost &result)
 	{
 		const McpActionStep &step = this->action.steps[this->next % this->action.steps.size()];
+		if (this->undo_because.has_value()) {
+			if (result.Succeeded()) {
+				this->undo_cost += result.GetCost();
+				this->undo_progress = true;
+			} else if (McpIsVehicleInTheWay(result)) {
+				this->undo_blocked = true;
+			}
+			this->next++;
+			return std::nullopt;
+		}
 		if (result.Succeeded()) {
 			this->cost += result.GetCost();
 			this->done.push_back(result);
@@ -281,11 +350,9 @@ struct ActionJob final : McpToolJob {
 
 		_waiting_command = WaitingCommand{CommandKey(step.cmd, step.tile, *step.payload), std::nullopt};
 		this->waiting = true;
+		if (step.on_give) step.on_give();
 		this->give_up = std::chrono::steady_clock::now() + ACTION_TIMEOUT;
-		if (!DoCommandPImplementation(step.cmd, step.tile, *step.payload, static_cast<StringID>(0), CommandCallback::None, 0, DCIF_TYPE_CHECKED | DCIF_NO_ESTIMATE) &&
-				!_waiting_command->result.has_value()) {
-			_waiting_command->result = CMD_ERROR;
-		}
+		if (!SendStep(step) && !_waiting_command->result.has_value()) _waiting_command->result = CMD_ERROR;
 		return std::nullopt;
 	}
 
@@ -295,6 +362,14 @@ struct ActionJob final : McpToolJob {
 
 		/* The result of a command is there at once in single player, else when the server has sent it back. */
 		for (;;) {
+			if (this->undo_because.has_value() && this->next >= this->action.steps.size()) {
+				const bool progress = this->undo_progress, blocked = this->undo_blocked;
+				if (!this->TakeUndoSteps() || (!progress && !blocked) || std::chrono::steady_clock::now() >= this->undo_until) {
+					this->Finish(*this->undo_because);
+					return true;
+				}
+				return false;
+			}
 			if (this->next >= this->action.steps.size() * this->action.repeat) {
 				if (!this->action.then) break;
 				std::exchange(this->action.then, nullptr)(this->action, this->done);
@@ -303,11 +378,11 @@ struct ActionJob final : McpToolJob {
 			std::optional<std::string> error;
 			if (!this->IsSamePlayer()) {
 				error = "The player changed the company or left the game";
-			} else if (!this->waiting && !_settings_client.gui.mcp_server_build) {
+			} else if (!this->waiting && !this->undo_because.has_value() && !_settings_client.gui.mcp_server_build) {
 				error = "The player does not allow this any more";
 			} else if (!this->waiting) {
 				if (_waiting_command.has_value()) return false; // Of another connection.
-				if (this->action.all_or_nothing && !this->tested) {
+				if (this->action.all_or_nothing && !this->tested && !this->undo_because.has_value()) {
 					error = this->TestAll();
 				} else {
 					error = this->GiveCommand();
@@ -317,6 +392,7 @@ struct ActionJob final : McpToolJob {
 				CommandCost result = std::move(*_waiting_command->result);
 				_waiting_command.reset();
 				this->waiting = false;
+				if (const McpActionStep &step = this->action.steps[this->next % this->action.steps.size()]; step.on_result) step.on_result(result.Succeeded());
 				error = this->TakeResult(result);
 			} else if (std::chrono::steady_clock::now() >= this->give_up) {
 				error = "The server did not answer in time. It can still do this later, so check the state of the game before trying again";
@@ -325,7 +401,8 @@ struct ActionJob final : McpToolJob {
 			}
 
 			if (error.has_value()) {
-				this->Finish(*error);
+				if (this->StartUndo(*error)) continue;
+				this->Finish(this->undo_because.value_or(*error));
 				return true;
 			}
 		}

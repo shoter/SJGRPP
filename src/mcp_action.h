@@ -26,13 +26,16 @@ struct McpActionStep {
 	bool optional;                       ///< The action goes on when this command fails.
 	std::function<bool()> needed{};      ///< Whether the command still has to be given, checked just before; empty for always.
 	std::string what{};                  ///< What the command is about, put before the reason when it fails.
+	std::function<std::string()> explain{};      ///< Finds out exactly why the command is not possible; empty text if it cannot tell.
+	std::function<void()> on_give{};             ///< Called just before the command is given.
+	std::function<void(bool)> on_result{};       ///< Called with whether the command succeeded. Not called when the result never came.
 };
 
 /** What a tool does in the game: one or more commands, which are given one after the other. */
 struct McpGameAction {
 	std::vector<McpActionStep> steps; ///< The commands.
 	uint repeat = 1;                  ///< How often all of them are given.
-	bool all_or_nothing = false;      ///< All commands are tested before the first one is given. Undo what was done in #clean_up when one fails later.
+	bool all_or_nothing = false;      ///< All commands are tested before the first one is given. Undo what was done with #undo when one fails later.
 	std::chrono::seconds retry_vehicle_in_way{0}; ///< How long to try a command again while a vehicle is in the way.
 
 	/** Called when the action starts, for what is done without commands. Not used for estimates. */
@@ -46,6 +49,12 @@ struct McpGameAction {
 
 	/** Called when the action ends before all commands were given, with the results of those which succeeded, to clean up what is only needed on the way. */
 	std::function<void(const std::vector<CommandCost> &)> clean_up;
+
+	/**
+	 * Gets the commands which undo what is there of the action, when a command failed after others were done. It is called
+	 * again after they were given, until nothing is left or it is clear that the rest cannot be undone.
+	 */
+	std::function<std::vector<McpActionStep>()> undo;
 
 	/** Adds to an estimate what the test of the commands has found out. Only called when the action is possible. */
 	std::function<void(McpJson &)> describe_estimate;
@@ -74,6 +83,7 @@ struct McpGameAction {
 	}
 };
 
+std::string McpFailureText(CommandCost &result);
 bool McpIsVehicleInTheWay(const CommandCost &result);
 McpJson McpEstimateAction(const McpGameAction &action);
 std::unique_ptr<McpToolJob> McpStartAction(McpGameAction &&action);
