@@ -1,1 +1,1 @@
-AI assistants no longer start to build roads with corners which the slope of the land does not allow.
+AI assistants can choose the size of a refit, such as a 75 t tram instead of the 20 t one.

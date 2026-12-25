@@ -12,6 +12,7 @@
 
 #include "command_type.h"
 #include "mcp_tools.h"
+#include "money_type.h"
 
 #include <chrono>
 #include <functional>
@@ -55,6 +56,12 @@ struct McpGameAction {
 	 * again after they were given, until nothing is left or it is clear that the rest cannot be undone.
 	 */
 	std::function<std::vector<McpActionStep>()> undo;
+
+	/** Cost of the commands which #then will add, for estimates. */
+	Money estimate_extra = 0;
+
+	/** Gets for estimates, also of batches, what the vehicles would be like. Only called when the action is possible; empty for nothing. */
+	std::function<McpJson()> expect;
 
 	/** Adds to an estimate what the test of the commands has found out. Only called when the action is possible. */
 	std::function<void(McpJson &)> describe_estimate;

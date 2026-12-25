@@ -33,6 +33,7 @@
 #include "ship.h"
 #include "newgrf.h"
 #include "company_base.h"
+#include "core/backup_type.hpp"
 #include "core/random_func.hpp"
 #include "vehicle_cmd.h"
 #include "used_vehicle.h"
@@ -121,6 +122,22 @@ static CommandCost GetRefitCost(const Vehicle *v, EngineID engine_type, CargoTyp
  */
 static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID eid, bool use_free_vehicles, CargoType cargo, ClientID client_id, bool used);
 
+/** What to do with the vehicle which the next test of building one makes, see #InspectNewVehicle. */
+static const std::function<void(Vehicle *)> *_inspect_new_vehicle = nullptr;
+
+/**
+ * Look at a vehicle as it would be bought, without buying it. The vehicle only exists while the function is called.
+ * @param tile Tile of depot where the vehicle would be built.
+ * @param eid Vehicle type.
+ * @param inspect Function which gets the vehicle. It may refit it, but must not remove it.
+ * @return The cost of the vehicle or an error. The function was not called when there is an error.
+ */
+CommandCost InspectNewVehicle(TileIndex tile, EngineID eid, const std::function<void(Vehicle *)> &inspect)
+{
+	AutoRestoreBackup guard(_inspect_new_vehicle, &inspect);
+	return Command<Commands::BuildVehicle>::Do(DoCommandFlag::QueryCost, tile, eid, false, INVALID_CARGO, ClientID::Invalid);
+}
+
 CommandCost CmdBuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID eid, bool use_free_vehicles, CargoType cargo, ClientID client_id)
 {
 	return BuildVehicle(flags, tile, eid, use_free_vehicles, cargo, client_id, false);
@@ -182,10 +199,11 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
 	UnitID unit_num = (flags.Test(DoCommandFlag::QueryCost) || flags.Test(DoCommandFlag::AutoReplace) || (type == VehicleType::Train && e->VehInfo<RailVehicleInfo>().railveh_type == RailVehicleType::Wagon)) ? 0 : GetFreeUnitNumber(type);
 	if (unit_num == UINT16_MAX) return CommandCost(STR_ERROR_TOO_MANY_VEHICLES_IN_GAME);
 
-	/* If we are refitting we need to temporarily purchase the vehicle to be able to
+	/* If we are refitting, or if someone wants to look at the vehicle, we need to temporarily purchase the vehicle to be able to
 	 * test it. */
+	const std::function<void(Vehicle *)> *inspect = flags.Test(DoCommandFlag::Execute) ? nullptr : std::exchange(_inspect_new_vehicle, nullptr);
 	DoCommandFlags subflags = flags;
-	if (refitting && !flags.Test(DoCommandFlag::Execute)) subflags.Set({DoCommandFlag::Execute, DoCommandFlag::AutoReplace});
+	if ((refitting || inspect != nullptr) && !flags.Test(DoCommandFlag::Execute)) subflags.Set({DoCommandFlag::Execute, DoCommandFlag::AutoReplace});
 
 	/* Vehicle construction needs random bits, so we have to save the random
 	 * seeds to prevent desyncs. */
@@ -253,6 +271,8 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
 			Company::Get(v->owner)->freeunits[v->type].UseID(v->unitnumber);
 		}
 
+
+		if (inspect != nullptr) (*inspect)(v);
 
 		/* If we are not in DoCommandFlag::Execute undo everything */
 		if (flags != subflags) {

@@ -291,6 +291,7 @@ static McpJson EstimateStep(const std::string &tool, const nlohmann::json &argum
 			result["because"] = combined.uncertain;
 		}
 		result["cost"] = cost;
+		if (json.contains("expected")) result["expected"] = json["expected"];
 		total += Money(cost);
 	} else if (refers || can_change) {
 		const std::optional<Money> cost = GuessCost(tool, known);

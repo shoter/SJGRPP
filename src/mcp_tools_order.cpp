@@ -1302,7 +1302,7 @@ void McpAddOrderTools(std::vector<McpToolDef> &tools)
 			{"load", McpParamType::String, "How to load it", false, McpChoiceNames(CARGO_LOAD_CHOICES)},
 			{"unload", McpParamType::String, "How to unload it", false, McpChoiceNames(UNLOAD_CHOICES)},
 		}},
-		{"refit_to", McpParamType::String, "Refit the vehicle at this depot, or at this station if the model can do that: name or label of the cargo, 'any available' for the cargo which waits at the station, or 'none'"},
+		{"refit_to", McpParamType::String, "Refit the vehicle at this depot, or at this station if the model can do that: name or label of the cargo, 'any available' for the cargo which waits at the station, or 'none'. Of several refits for the cargo it takes the one which fits best to the present one, so a vehicle keeps its size"},
 		{"refit_cargo", McpParamType::String, "The same as refit_to; also takes 'auto' for 'any available'"},
 		{"depot_action", McpParamType::String, "What to do at a depot, 'always go' (for a service) by default. 'unbunch' waits there to spread the vehicles with the same orders", false, McpChoiceNames(DEPOT_CHOICES)},
 		{"non_stop", McpParamType::Boolean, "Pass other stations on the way without stopping, only for trains and road vehicles; in new orders by default as in the settings of the player"},

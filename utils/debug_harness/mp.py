@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ottd import Bridge, BridgeError, DEFAULT_RUN_ROOT, Instance, free_port  # noqa: E402
+from ottd import Bridge, BridgeError, DEFAULT_CONTENT, DEFAULT_RUN_ROOT, Instance, free_port  # noqa: E402
 
 PROBLEM_RE = re.compile(r"desync|lost connection|connection lost|kicked|server closed|error", re.I)
 
@@ -49,7 +49,7 @@ class Cluster:
     def __init__(self, clients: int = 2, session: str = "mp", root: Path | str | None = None, save: str | None = None,
                  seed: int | None = None, company: str = "new", debug: str = "", client_debug: str | None = None,
                  resolution: tuple[int, int] = (1280, 720), server_config: dict | None = None,
-                 client_config: dict | None = None):
+                 client_config: dict | None = None, content: Path | str | None = DEFAULT_CONTENT):
         self.session = session
         self.root = (Path(root) if root else DEFAULT_RUN_ROOT) / session
         self.save = save
@@ -57,9 +57,10 @@ class Cluster:
         self.company = company
         self.server_port = free_port()
         self.server = Instance("server", mode="dedicated", root=self.root, server_port=self.server_port, debug=debug,
-                               config=server_config)
+                               config=server_config, content=content)
         self.clients = [Instance(f"client{i + 1}", mode="headless", root=self.root, resolution=resolution,
-                                 debug=client_debug if client_debug is not None else debug, config=client_config)
+                                 debug=client_debug if client_debug is not None else debug, config=client_config,
+                                 content=content)
                         for i in range(clients)]
         self.log_marks: dict[str, int] = {}
 

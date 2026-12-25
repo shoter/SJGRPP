@@ -91,6 +91,7 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddOperateTools(list);
 		McpAddOrderTools(list);
 		McpAddPlanTools(list);
+		McpAddRefitTools(list);
 		McpAddManageTools(list);
 		McpAddTimetableTools(list);
 		McpAddTownTools(list);
@@ -1011,6 +1012,7 @@ static McpJson EngineToJson(const Engine *e, std::optional<CargoType> asked)
 	if (mail != 0) json["mail_capacity"] = mail;
 	if (asked.has_value() && *asked != cargo) json["capacity_after_refit"] = {{"cargo", McpCargoName(*asked)}, {"capacity", McpEngineCapacity(e, *asked)}};
 	json["refittable_to"] = McpCargoNames(e->info.refit_mask);
+	if (HasRefitSubtypeTexts(e->index)) json["may_have_refit_options"] = true;
 	json["available_to_companies"] = McpCompanies(e->company_avail);
 	return json;
 }
@@ -1081,6 +1083,6 @@ void McpAddGameTools(std::vector<McpToolDef> &tools)
 	};
 	McpAddPageParams(params, 50, 200);
 	tools.push_back({"list_engines", "Vehicle models",
-			"List the vehicle models (locomotives, wagons, road vehicles, ships, aircraft) which can be bought, with price, speed, power, capacity, running costs and reliability. With 'cargo', also the capacity after a refit to that cargo. Used vehicles are in list_used_vehicles.",
+			"List the vehicle models (locomotives, wagons, road vehicles, ships, aircraft) which can be bought, with price, speed, power, capacity, running costs and reliability. With 'cargo', also the capacity after a refit to that cargo; where may_have_refit_options is set, list_refit_options tells whether there are refits with other capacities. Used vehicles are in list_used_vehicles.",
 			std::move(params), ListEngines});
 }

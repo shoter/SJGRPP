@@ -101,6 +101,9 @@ static McpGameAction StartStopVehicles(const McpArgs &args)
 
 static McpGameAction CloneVehicle(const McpArgs &args)
 {
+	if (const Vehicle *other = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(args.Int("vehicle_id", 0)))); other != nullptr && IsCompanyBuildableVehicleType(other) && other->owner != _local_company && other->IsPrimaryVehicle()) {
+		throw McpToolError{fmt::format("The vehicle {} belongs to company {}, and the game only lets a company clone its own vehicles. get_vehicle tells its model, cargo and orders, and list_refit_options its refit: buy the same with buy_vehicles", other->index.base(), other->owner.base())};
+	}
 	const Vehicle *v = McpVehicleArg(args);
 	const std::string name = fmt::format("vehicle {}", v->index.base());
 	TileIndex depot;
@@ -199,23 +202,34 @@ static McpGameAction RefitVehicles(const McpArgs &args)
 {
 	const CargoType cargo = *McpCargoArg(args);
 	const std::vector<VehicleID> ids = McpVehiclesArg(args);
+	const bool choose = McpHasRefitChoice(args);
 
 	McpGameAction action;
+	McpJson expected = McpJson::array();
 	for (VehicleID id : ids) {
-		bool possible = false;
-		for (const Vehicle *u = Vehicle::Get(id); u != nullptr && !possible; u = u->Next()) possible = McpEngineCapacity(u->GetEngine(), cargo) != 0;
-		if (!possible) throw McpToolError{fmt::format("No part of the vehicle {} can carry {}", id.base(), McpCargoName(cargo))};
-		action.Add<Commands::RefitVehicle>(TileIndex{0}, false, id, cargo, uint8_t{0}, false, false, uint8_t{0});
+		const std::vector<McpRefitVariant> variants = McpVehicleRefitVariants(Vehicle::Get(id), cargo);
+		/* Without a choice the game takes for each unit what fits best to its present refit, as for clones and refits by orders. */
+		uint8_t subtype = UINT8_MAX;
+		const McpRefitVariant *variant = nullptr;
+		if (choose) {
+			variant = &McpChooseRefit(args, variants, McpWhatVehicle(id));
+			subtype = variant->subtype;
+		} else if (const auto it = std::ranges::find(variants, true, &McpRefitVariant::is_default); it != variants.end()) {
+			variant = &*it;
+		}
+		if (variant != nullptr) expected.push_back({{"id", id.base()}, {"capacity", variant->capacity}, {"refit_subtype", variant->subtype}});
+		action.Add<Commands::RefitVehicle>(TileIndex{0}, false, id, cargo, subtype, false, false, uint8_t{0});
 		action.steps.back().what = McpWhatVehicle(id);
 	}
+	action.expect = [cargo, expected]() -> McpJson { return {{"cargo", McpCargoName(cargo)}, {"vehicles", expected}}; };
 	action.describe = [ids, cargo](McpJson &json, const std::vector<CommandCost> &) {
 		McpJson vehicles = McpJson::array();
 		for (VehicleID id : ids) {
-			uint capacity = 0;
-			for (const Vehicle *u = Vehicle::GetIfValid(id); u != nullptr; u = u->Next()) {
-				if (u->cargo_type == cargo) capacity += u->cargo_cap;
-			}
-			vehicles.push_back({{"id", id.base()}, {"capacity", capacity}});
+			const Vehicle *v = Vehicle::GetIfValid(id);
+			if (v == nullptr) continue;
+			McpJson vehicle = {{"id", id.base()}};
+			vehicle.update(McpRefitState(v, cargo));
+			vehicles.push_back(std::move(vehicle));
 		}
 		json["cargo"] = McpCargoName(cargo);
 		json["vehicles"] = std::move(vehicles);
@@ -281,7 +295,7 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 			}, StartStopVehicles);
 
 	McpAddActTool(tools, "clone_vehicle", "Clone a vehicle",
-			"Buy new vehicles which are like an existing one, with the same units, cargo and orders. The easiest way to put more vehicles on a route.",
+			"Buy new vehicles which are like an existing one, with the same units, cargo, size of the refit and orders. Only vehicles of the own company can be cloned. The easiest way to put more vehicles on a route.",
 			{
 				vehicle_id,
 				{"depot_id", McpParamType::Integer, "Id of the depot in which they are built", false, {}, 0, UINT16_MAX},
@@ -307,9 +321,11 @@ void McpAddOperateTools(std::vector<McpToolDef> &tools)
 				{"only_these_units", McpParamType::Boolean, "Of trains, sell only the engines and wagons with these ids instead of whole trains"},
 			}, SellVehicles, true);
 
+	std::vector<McpParam> refit_params{McpVehicleIdsParam("Ids of the vehicles"), std::move(cargo)};
+	McpAddRefitParams(refit_params, "Without it a vehicle keeps its present size, if there is the same one for the new cargo");
 	McpAddActTool(tools, "refit_vehicles", "Refit vehicles",
-			"Refit vehicles, which are stopped in a depot, to another cargo. In a train all units which can carry it are refitted.",
-			{McpVehicleIdsParam("Ids of the vehicles"), std::move(cargo)}, RefitVehicles);
+			"Refit vehicles, which are stopped in a depot, to another cargo or to another size for the same cargo. In a train all units which can carry it are refitted. Nothing is refitted when one of the vehicles does not have the wanted size.",
+			std::move(refit_params), RefitVehicles);
 
 	McpAddActTool(tools, "arrange_train", "Arrange the units of a train",
 			"Move an engine or a wagon to another place in its train or into another train in the same depot, where both have to be stopped. get_vehicle lists the units.",
