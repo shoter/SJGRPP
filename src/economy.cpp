@@ -1587,7 +1587,7 @@ void PrepareUnload(Vehicle *front_v)
  * @param v Vehicle to be queried.
  * @return Amount of cargo the vehicle can load at once.
  */
-static uint GetLoadAmount(Vehicle *v)
+uint GetLoadAmount(Vehicle *v)
 {
 	const Engine *e = v->GetEngine();
 	uint load_amount = e->info.load_amount;

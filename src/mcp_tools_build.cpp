@@ -278,7 +278,7 @@ const Engine *McpBuyableEngineArg(const McpArgs &args)
 	const EngineID engine(static_cast<uint16_t>(args.Int("engine_id", 0)));
 	const Engine *e = Engine::GetIfValid(engine);
 	if (e == nullptr || !e->IsEnabled() || e->type >= VehicleType::CompanyEnd) throw McpToolError{fmt::format("There is no model with id {}, use list_engines", engine.base())};
-	if (!IsEngineBuildable(engine, e->type, _local_company)) throw McpToolError{fmt::format("'{}' cannot be bought by the company, use list_engines", McpEngineName(engine))};
+	if (!IsEngineBuildable(engine, e->type, _local_company)) throw McpToolError{fmt::format("'{}' cannot be bought by the company; get_engine tells why, list_engines what can be bought", McpEngineName(engine))};
 	return e;
 }
 

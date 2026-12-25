@@ -340,6 +340,7 @@ add_files(
     mcp_tools_order.cpp
     mcp_tools_place.cpp
     mcp_tools_plan.cpp
+    mcp_tools_engine.cpp
     mcp_tools_refit.cpp
     mcp_tools_road.cpp
     mcp_tools_road.h

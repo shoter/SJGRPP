@@ -39,11 +39,9 @@ def run(ctx):
     models = client.tool("list_engines", type="road", limit=200)["engines"]
     model = next(e for e in models if e["name"] == refit_grf.NAME)
     plain = next(e for e in models if e["cargo"] == "Mail")
-    ctx.check_eq((model.get("may_have_refit_options"), plain.get("may_have_refit_options")), (True, None), "list_engines tells which model has refits to choose from")
+    ctx.check_eq((model["has_refit_variants"], plain["has_refit_variants"]), (True, False), "list_engines tells which model has refits to choose from")
     truck = {"engine_id": model["id"]}
 
-    error = client.tool_error("list_refit_options", **truck)
-    ctx.check("no depot" in (error or ""), f"without a depot the refits of a model are not known: {error}")
     x, y = find_site(b, 10, 4)
     client.tool("build_road", x=x, y=y + 1, to_x=x + 9, to_y=y + 1)
     client.tool("build_depot", x=x + 1, y=y, type="road", direction="south-east")
@@ -52,7 +50,13 @@ def run(ctx):
 
     # The list. Asking builds a vehicle for a moment, of which nothing may be left.
     before = (money(client), fleet(client))
-    options = client.tool("list_refit_options", **truck, cargo="Wood")
+    def variants(engine: int, cargo: str, **where) -> list[dict]:
+        """The refits of a model for a cargo."""
+        found = client.tool("get_engine", engine_id=engine, cargo=cargo, **where)["refit_options"]
+        ctx.check_eq([o["cargoes"] for o in found], [[cargo]], "the refits for the cargo")
+        return found[0]["variants"]
+
+    options = {"refit_options": variants(model["id"], "Wood")}
     ctx.check_eq([o["text"] for o in options["refit_options"]], list(refit_grf.TEXTS), "the texts of the refits")
     ctx.check_eq([o["capacity"] for o in options["refit_options"]], list(refit_grf.CAPACITIES), "their capacities")
     ctx.check_eq([o["subtype"] for o in options["refit_options"]], [0, 1, 2], "their subtypes")
@@ -61,13 +65,13 @@ def run(ctx):
     lengths = [o["length_tiles"] for o in options["refit_options"]]
     costs = [o["running_cost_per_year"] for o in options["refit_options"]]
     ctx.check(lengths == sorted(set(lengths)) and costs == sorted(set(costs)), f"the longer, the more expensive to run ({lengths}, {costs})")
-    coal = client.tool("list_refit_options", **truck, **depot)
-    ctx.check_eq((coal["cargo"], [o["capacity"] for o in coal["refit_options"]], [o["refit_cost"] for o in coal["refit_options"]]), ("Coal", [20, 40, 60], [0, 0, 0]), "the own cargo, in a certain depot")
+    coal = variants(model["id"], "Coal", **depot)
+    ctx.check_eq(([o["capacity"] for o in coal], [o["refit_cost"] for o in coal]), ([20, 40, 60], [0, 0, 0]), "the own cargo, in a certain depot")
     ctx.check_eq((money(client), fleet(client)), before, "nothing is bought or paid")
 
     # A model without variants.
-    result = client.tool("list_refit_options", engine_id=plain["id"])["refit_options"]
-    ctx.check_eq([(o["subtype"], o["capacity"], "text" in o) for o in result], [(0, plain["capacity"], False)], "a model without variants has one")
+    result = variants(plain["id"], "Mail")
+    ctx.check_eq([(o["subtype"], o["capacity"], o["text"]) for o in result], [(0, plain["capacity"], None)], "a model without variants has one")
     result = build(ctx, client, "buy_vehicles", engine_id=plain["id"], **depot)
     ctx.check_eq((result["capacity"], result["refit_subtype"]), (plain["capacity"], 0), "it is bought as before")
     build(ctx, client, "buy_vehicles", engine_id=plain["id"], refit_capacity=plain["capacity"], **depot)
@@ -79,7 +83,7 @@ def run(ctx):
     result = client.tool("buy_vehicles", engine_id=wagon["id"], count=2, **rail)
     wagons = result["vehicle_ids"]
     ctx.check_eq(result["capacity"], wagon["capacity"], "the capacity of each of two new wagons, which are coupled")
-    result = client.tool("list_refit_options", engine_id=wagon["id"], **rail)["refit_options"]
+    result = variants(wagon["id"], "Coal", **rail)
     ctx.check_eq([o["capacity"] for o in result], [wagon["capacity"]], "a wagon alone, not with the free ones in the depot")
     ctx.check_eq([b.obj("vehicle", w, "cargo_cap")["cargo_cap"] for w in wagons], [wagon["capacity"]] * 2, "the free wagons stay as they are")
 

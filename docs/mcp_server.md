@@ -56,14 +56,15 @@ Two copies of the game on one computer need different ports.
 | `list_used_vehicles` | The used vehicles for sale: age, price, discount, reliability, former owners. |
 | `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. |
 | `find_tiles`, `get_map_overview` | Search the whole map for tiles, also as rows such as `y=1776, x 921..1008`; a coarse map with terrain, heights and built-up areas. |
-| `list_refit_options` | The refits of a model or of a vehicle for one cargo. Some models have several with other capacities, lengths and running costs, such as trams with 4, 9 or 15 wagons. |
+| `get_engine` | Everything about one vehicle model, also when it is not on sale yet or any more: whether and when it can be bought, the text of the purchase window, and all refits with capacity, length, running costs, weight and power. Some models have several refits for the same cargo, such as trams with 4, 9 or 15 wagons. |
+| `list_refit_options` | The refits of an existing vehicle for one cargo, with the one it has now. |
 | `list_cargoes`, `list_engines`, `list_subsidies`, `list_sectors` | Payment, vehicles which can be bought, subsidies, sectors. |
 
 The lists of towns, industries, stations and vehicles can be limited to the surroundings of a tile (`near_x`, `near_y`,
 `max_distance`), which also gives the distance to each. Towns, industries and subsidies can be limited to the sectors in
 which the company of the player may build (`own_sectors_only`).
 
-Long lists come in pages (`offset`, `limit`). For shorter results, `list_vehicles`, `get_vehicle`, `get_company`,
+Long lists come in pages (`offset`, `limit`). For shorter results, `list_engines`, `list_vehicles`, `get_vehicle`, `get_company`,
 `list_stations`, `get_station` and `get_industry` take the names of the wanted `fields`, or `brief` for the most important
 ones.
 

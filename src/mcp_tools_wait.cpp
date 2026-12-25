@@ -28,7 +28,7 @@ static constexpr int64_t MAX_WAIT_SECONDS = 300;
 static const std::vector<std::string_view> WAIT_EVENTS{"order", "unloaded", "in depot"};
 
 /** Read a date in the form 1950-12-31. */
-static CalTime::Date ParseDate(const std::string &text)
+CalTime::Date McpParseDate(const std::string &text)
 {
 	uint parts[3];
 	const char *pos = text.data();
@@ -72,7 +72,7 @@ struct WaitJob final : McpToolJob {
 
 	WaitJob(const McpArgs &args) : event(args.Str("vehicle_event")), order_index(args.OptInt("order_index")), money(args.OptInt("money_at_least")), timeout(args.Int("timeout_seconds", DEFAULT_WAIT_SECONDS))
 	{
-		if (args.Has("date")) this->date = ParseDate(args.Str("date"));
+		if (args.Has("date")) this->date = McpParseDate(args.Str("date"));
 		if (this->money.has_value() && !Company::IsValidID(this->company)) throw McpToolError{"The player has no company, so 'money_at_least' cannot be used"};
 		if (args.Has("vehicle_ids") != args.Has("vehicle_event")) throw McpToolError{"Give 'vehicle_ids' and 'vehicle_event' together"};
 		if (this->order_index.has_value() != (this->event == "order")) throw McpToolError{"'order_index' is needed for the 'vehicle_event' 'order', and only for this"};
