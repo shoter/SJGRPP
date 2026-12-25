@@ -485,7 +485,7 @@ class Instance:
         self.server_port = server_port
         self.debug = debug
         self.config = config or {}
-        self.content = Path(content) if content else None
+        self.content = Path(content).absolute() if content else None  # links to a relative path would be broken
         self.extra_args = list(extra_args)
         self.clean = clean
         self.save_config = save_config  # let the game write its .cfg files, as it does for a player
