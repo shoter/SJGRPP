@@ -154,9 +154,14 @@ McpJson McpEstimateAction(const McpGameAction &action)
 		if (GetCommandFlags(step.cmd).Test(CommandFlag::NoTest)) differs = true;
 	}
 
+	cost += action.estimate_extra;
+
 	const Money available = GetAvailableMoneyForCommand();
 	McpJson json = {{"possible", true}, {"cost", McpMoney(cost)}, {"money", McpMoney(Company::Get(_local_company)->money)}, {"affordable", cost <= 0 || cost <= available}};
 	if (differs) json["note"] = "The real cost can differ, because the parts of the action influence each other; in an area, tiles where it is not possible are left out";
+	if (action.expect) {
+		if (McpJson expected = action.expect(); !expected.is_null()) json["expected"] = std::move(expected);
+	}
 	if (action.describe_estimate) action.describe_estimate(json);
 	return json;
 }

@@ -62,6 +62,7 @@ Vehicle *McpVehicleArg(const McpArgs &args, const char *name = "vehicle_id");
 std::vector<VehicleID> McpVehiclesArg(const McpArgs &args, bool unit = false);
 VehicleOrderID McpOrderArg(const McpArgs &args, const char *name, const Vehicle *v);
 std::vector<TileIndex> McpParsePoints(const std::string &text);
+const Engine *McpBuyableEngineArg(const McpArgs &args);
 std::string McpNewNameArg(const McpArgs &args, uint max_length_chars, const char *key = "name");
 
 /** Whether a new station part joins an existing station, as in the commands. */
@@ -71,6 +72,27 @@ struct McpJoinArg {
 
 	McpJoinArg(const McpArgs &args);
 };
+
+/** A refit of a vehicle for a cargo; some models have several for the same one. */
+struct McpRefitVariant {
+	uint8_t subtype = 0;                 ///< Subtype of the cargo in the refit command.
+	std::string text{};                  ///< How the model calls it, empty if it has only this one.
+	uint capacity = 0;                   ///< What the whole vehicle can carry then.
+	Money cost = 0;                      ///< Cost of the refit.
+	bool is_default = false;             ///< Whether it is used when none is chosen.
+	bool is_present = false;             ///< Whether an existing vehicle has it now.
+	uint length = 0;                     ///< Length, in the units of vehicles; 0 if it is not known.
+	std::optional<Money> running_cost{}; ///< Running costs per year, if they are known.
+};
+
+/* Refits. */
+std::vector<McpRefitVariant> McpVehicleRefitVariants(const Vehicle *vehicle, CargoType cargo);
+std::vector<McpRefitVariant> McpEngineRefitVariants(const Engine *e, CargoType cargo, TileIndex depot, Money *price = nullptr);
+uint8_t McpUnitsToRefit(const Engine *e);
+bool McpHasRefitChoice(const McpArgs &args);
+const McpRefitVariant &McpChooseRefit(const McpArgs &args, const std::vector<McpRefitVariant> &variants, const std::string &what);
+void McpAddRefitParams(std::vector<McpParam> &params, const std::string &otherwise);
+McpJson McpRefitState(const Vehicle *v, CargoType cargo, bool only_unit = false);
 
 /* Parameters. */
 McpParam McpCoordinateParam(std::string_view name, std::string description, bool required);

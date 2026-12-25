@@ -48,6 +48,7 @@
 #include "table/strings.h"
 
 #include <array>
+#include <memory>
 
 #include "safeguards.h"
 
@@ -271,18 +272,117 @@ static McpGameAction ChangeLoan(const McpArgs &args)
 
 /* ---- Vehicles ---- */
 
-static McpGameAction BuyVehicles(const McpArgs &args)
+/** Get the model which is to be bought, checking that the company can do that. */
+const Engine *McpBuyableEngineArg(const McpArgs &args)
 {
 	const EngineID engine(static_cast<uint16_t>(args.Int("engine_id", 0)));
 	const Engine *e = Engine::GetIfValid(engine);
 	if (e == nullptr || !e->IsEnabled() || e->type >= VehicleType::CompanyEnd) throw McpToolError{fmt::format("There is no model with id {}, use list_engines", engine.base())};
 	if (!IsEngineBuildable(engine, e->type, _local_company)) throw McpToolError{fmt::format("'{}' cannot be bought by the company, use list_engines", McpEngineName(engine))};
+	return e;
+}
+
+/** Buys vehicles one after the other and gives each a certain refit before the next one is bought, see #McpGameAction::then. */
+struct BuyAndRefit {
+	EngineID engine;
+	TileIndex depot;
+	bool use_free_wagons;
+	CargoType cargo;
+	uint8_t subtype;                       ///< Subtype of the refit.
+	uint8_t units;                         ///< Number of units to refit.
+	uint left;                             ///< Number of vehicles which are not refitted yet.
+	std::shared_ptr<VehicleID> unfinished; ///< The vehicle which was bought and is not refitted yet.
+
+	void AddPurchase(McpGameAction &action) const
+	{
+		action.Add<Commands::BuildVehicle>(this->depot, false, this->engine, this->use_free_wagons, INVALID_CARGO, ClientID::Invalid);
+	}
+
+	void operator()(McpGameAction &action, const std::vector<CommandCost> &results) const
+	{
+		const auto id = results.back().GetResultData<VehicleID>();
+		if (!id.has_value()) return;
+		*this->unfinished = *id;
+		action.Add<Commands::RefitVehicle>(TileIndex{0}, false, *id, this->cargo, this->subtype, false, false, this->units);
+		action.steps.back().what = "Refit";
+		action.steps.back().on_result = [unfinished = this->unfinished](bool success) {
+			if (success) *unfinished = VehicleID::Invalid();
+		};
+		if (this->left <= 1) return;
+		this->AddPurchase(action);
+		BuyAndRefit next = *this;
+		next.left--;
+		action.then = std::move(next);
+	}
+};
+
+/** Get the command which sells a vehicle again that was bought, but could not be refitted. */
+static std::vector<McpActionStep> SellUnfinished(VehicleID id)
+{
+	const Vehicle *v = Vehicle::GetIfValid(id);
+	if (v == nullptr || v->owner != _local_company) return {};
+	McpGameAction sale;
+	sale.Add<Commands::SellVehicle>(v->tile, false, id, SellVehicleFlags::None, ClientID::Invalid);
+	return std::move(sale.steps);
+}
+
+static McpGameAction BuyVehicles(const McpArgs &args)
+{
+	const Engine *e = McpBuyableEngineArg(args);
 	const TileIndex depot = McpDepotArg(args, e->type, McpEngineName(e->index));
+	const CargoType refit = RefitArg(args, e);
+	const CargoType cargo = refit != INVALID_CARGO ? refit : e->GetDefaultCargoType();
+	const bool use_free_wagons = args.Bool("use_free_wagons", true);
+	const uint count = static_cast<uint>(args.Int("count", 1));
+
+	McpRefitVariant chosen;
+	Money price = 0;
+	if (McpHasRefitChoice(args)) chosen = McpChooseRefit(args, McpEngineRefitVariants(e, cargo, depot, &price), fmt::format("'{}'", McpEngineName(e->index)));
 
 	McpGameAction action;
-	action.Add<Commands::BuildVehicle>(depot, false, engine, args.Bool("use_free_wagons", true), RefitArg(args, e), ClientID::Invalid);
-	action.repeat = static_cast<uint>(args.Int("count", 1));
-	action.describe = McpDescribeNewVehicles;
+	if (chosen.subtype == 0) {
+		action.Add<Commands::BuildVehicle>(depot, false, e->index, use_free_wagons, refit, ClientID::Invalid);
+		action.repeat = count;
+	} else {
+		/* The command which buys a vehicle only knows the first refit for a cargo. */
+		const BuyAndRefit purchase{e->index, depot, use_free_wagons, cargo, chosen.subtype, McpUnitsToRefit(e), count, std::make_shared<VehicleID>(VehicleID::Invalid())};
+		purchase.AddPurchase(action);
+		action.then = purchase;
+		action.undo = [unfinished = purchase.unfinished]() { return SellUnfinished(*unfinished); };
+		action.estimate_extra = chosen.cost * count + price * (count - 1);
+	}
+
+	const bool carries = cargo != INVALID_CARGO && McpEngineCapacity(e, cargo) != 0;
+	if (carries) {
+		action.expect = [engine = e->index, cargo, depot, subtype = chosen.subtype]() -> McpJson {
+			try {
+				for (const McpRefitVariant &variant : McpEngineRefitVariants(Engine::Get(engine), cargo, depot)) {
+					if (variant.subtype == subtype) return {{"cargo", McpCargoName(cargo)}, {"capacity", variant.capacity}, {"refit_subtype", subtype}};
+				}
+			} catch (const McpToolError &) {
+				/* Without this the estimate is still right. */
+			}
+			return nullptr;
+		};
+	}
+	action.describe = [cargo, carries, count, by_steps = chosen.subtype != 0](McpJson &json, const std::vector<CommandCost> &results) {
+		McpDescribeNewVehicles(json, results);
+		if (by_steps) {
+			/* The results are also those of the refits, and a vehicle which could not be refitted was sold again. */
+			McpJson ids = McpJson::array();
+			for (const McpJson &id : json["vehicle_ids"]) {
+				if (const Vehicle *v = Vehicle::GetIfValid(VehicleID(id.get<uint32_t>())); v != nullptr && v->owner == _local_company) ids.push_back(id);
+			}
+			json["vehicle_ids"] = std::move(ids);
+			if (count > 1) json["times_done"] = json["vehicle_ids"].size();
+		}
+		if (!carries || json["vehicle_ids"].empty()) return;
+		const Vehicle *v = Vehicle::GetIfValid(VehicleID(json["vehicle_ids"][0].get<uint32_t>()));
+		if (v == nullptr) return;
+		json["cargo"] = McpCargoName(cargo);
+		/* New wagons join the free ones in the depot, and engines take them. */
+		json.update(McpRefitState(v, cargo, true));
+	};
 	return action;
 }
 
@@ -626,15 +726,17 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 				{"maximum", McpParamType::Boolean, "Instead of an amount: borrow, or pay back, as much as possible"},
 			}, ChangeLoan);
 
+	std::vector<McpParam> buy_params{
+		{"engine_id", McpParamType::Integer, "Id of the model, from list_engines", true, {}, 0, UINT16_MAX},
+		McpCoordinateParam("depot_x", "Tile of the depot or hangar", true), McpCoordinateParam("depot_y", "See depot_x", true),
+		{"count", McpParamType::Integer, "Number of vehicles, 1 by default", false, {}, 1, MCP_MAX_VEHICLES},
+		McpCargoParam("Refit the vehicles to this cargo"),
+		{"use_free_wagons", McpParamType::Boolean, "Whether an engine takes the free wagons in the depot, true by default"},
+	};
+	McpAddRefitParams(buy_params, "The first one by default");
 	add("buy_vehicles", "Buy new vehicles",
 			"Buy one or more new vehicles of a model in a depot or hangar. They stay there, stopped and without orders; add_orders and start_stop_vehicles get them going, and clone_vehicle buys more of them. For a train, buy the wagons first and then the engine: the engine takes the free wagons in the depot.",
-			{
-				{"engine_id", McpParamType::Integer, "Id of the model, from list_engines", true, {}, 0, UINT16_MAX},
-				McpCoordinateParam("depot_x", "Tile of the depot or hangar", true), McpCoordinateParam("depot_y", "See depot_x", true),
-				{"count", McpParamType::Integer, "Number of vehicles, 1 by default", false, {}, 1, MCP_MAX_VEHICLES},
-				McpCargoParam("Refit the vehicles to this cargo"),
-				{"use_free_wagons", McpParamType::Boolean, "Whether an engine takes the free wagons in the depot, true by default"},
-			}, BuyVehicles);
+			std::move(buy_params), BuyVehicles);
 
 	add("buy_used_vehicle", "Buy a used vehicle",
 			"Buy a used vehicle from the market, in a depot or hangar. It stays there, stopped and without orders.",

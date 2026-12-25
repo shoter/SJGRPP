@@ -13,6 +13,7 @@
 
 #include "../mcp_protocol.h"
 #include "../mcp_tools.h"
+#include "../mcp_tools_build.h"
 #include "../mcp_route_estimate.h"
 #include "../mcp_batch.h"
 #include "../mcp_path_search.h"
@@ -279,6 +280,7 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 	}
 	CHECK(names.contains("get_game_info"));
 	CHECK(names.contains("get_last_disconnect"));
+	CHECK(names.contains("list_refit_options"));
 
 	/* This one does something to the program of the player, but nothing in the game: it has no cost to estimate. */
 	CHECK(acting.erase("join_last_game") == 1);
@@ -602,4 +604,43 @@ TEST_CASE("McpRunTool - building has to be allowed")
 
 	_settings_client.gui.mcp_server_build = old_build;
 	_game_mode = old_mode;
+}
+
+TEST_CASE("MCP - Choice of a refit")
+{
+	auto choose = [](const nlohmann::json &arguments, const std::vector<McpRefitVariant> &variants) -> int {
+		const McpArgs args{arguments};
+		CHECK(McpHasRefitChoice(args));
+		return McpChooseRefit(args, variants, "Tram").subtype;
+	};
+	auto error = [&](const nlohmann::json &arguments, const std::vector<McpRefitVariant> &variants) -> std::string {
+		try {
+			choose(arguments, variants);
+		} catch (const McpToolError &e) {
+			return e.message;
+		}
+		return {};
+	};
+
+	const std::vector<McpRefitVariant> sizes{{0, "short", 20, 0, true}, {1, "medium", 45}, {4, "long", 75}};
+	CHECK(choose({{"refit_capacity", 75}}, sizes) == 4);
+	CHECK(choose({{"refit_capacity", 20}}, sizes) == 0);
+	CHECK(choose({{"refit_subtype", 1}}, sizes) == 1);
+	CHECK(error({{"refit_capacity", 60}}, sizes) == "Tram has no refit with the capacity 60; possible: 20, 45, 75");
+	CHECK(error({{"refit_subtype", 2}}, sizes) == "Tram has no refit with the subtype 2; possible: 0, 1, 4");
+	CHECK_FALSE(McpHasRefitChoice(McpArgs{nlohmann::json{{"cargo", "Wood"}}}));
+	CHECK_THROWS_AS(McpHasRefitChoice(McpArgs{nlohmann::json{{"refit_capacity", 20}, {"refit_subtype", 0}}}), McpToolError);
+
+	/* Variants which only differ in their looks: that which the vehicle would get anyway is preferred. */
+	const std::vector<McpRefitVariant> colours{{0, "red", 30}, {1, "green", 30, 0, true}, {2, "blue", 30}, {3, "big", 50}};
+	CHECK(choose({{"refit_capacity", 30}}, colours) == 1);
+	CHECK(choose({{"refit_subtype", 2}}, colours) == 2);
+	CHECK(error({{"refit_capacity", 40}}, colours) == "Tram has no refit with the capacity 40; possible: 30, 50");
+
+	/* The tools which refit take the choice. */
+	for (const McpJson &tool : McpGetToolList()) {
+		const bool takes_choice = tool["name"] == "buy_vehicles" || tool["name"] == "refit_vehicles";
+		CHECK(tool["inputSchema"]["properties"].contains("refit_capacity") == takes_choice);
+		CHECK(tool["inputSchema"]["properties"].contains("refit_subtype") == takes_choice);
+	}
 }

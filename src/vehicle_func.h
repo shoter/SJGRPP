@@ -21,6 +21,9 @@
 #include "track_type.h"
 #include "livery.h"
 #include "cargo_type.h"
+#include "strings_type.h"
+#include <functional>
+#include <utility>
 #include <vector>
 
 /**
@@ -62,6 +65,8 @@ void ResetVehicleHash();
 void ResetVehicleColourMap();
 
 uint8_t GetBestFittingSubType(const Vehicle *v_from, Vehicle *v_for, CargoType dest_cargo_type);
+std::vector<std::pair<uint8_t, StringID>> GetRefitSubtypes(Vehicle *front, CargoType cargo_type);
+CommandCost InspectNewVehicle(TileIndex tile, EngineID eid, const std::function<void(Vehicle *)> &inspect);
 
 void ViewportAddVehicles(DrawPixelInfo *dpi, bool update_vehicles);
 void ViewportMapDrawVehicles(DrawPixelInfo *dpi, Viewport *vp);

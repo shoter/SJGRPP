@@ -56,6 +56,7 @@ Two copies of the game on one computer need different ports.
 | `list_used_vehicles` | The used vehicles for sale: age, price, discount, reliability, former owners. |
 | `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. |
 | `find_tiles`, `get_map_overview` | Search the whole map for tiles, also as rows such as `y=1776, x 921..1008`; a coarse map with terrain, heights and built-up areas. |
+| `list_refit_options` | The refits of a model or of a vehicle for one cargo. Some models have several with other capacities, lengths and running costs, such as trams with 4, 9 or 15 wagons. |
 | `list_cargoes`, `list_engines`, `list_subsidies`, `list_sectors` | Payment, vehicles which can be bought, subsidies, sectors. |
 
 The lists of towns, industries, stations and vehicles can be limited to the surroundings of a tile (`near_x`, `near_y`,
@@ -78,13 +79,13 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `estimate_batch`, `execute_batch` | Several actions with one call. Later ones can use results of earlier ones, such as `$2.station_id`; the estimate assumes that what they need is there. Stops at the first error or at `max_cost`, and tells what was done. |
 | `join_last_game` | Go back to the last server and to the own company there, like *Join Last* in the main menu, and wait until the player is in the game. Only from the main menu, so it never closes another game. |
 | `change_loan` | Take or repay a loan. |
-| `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed. They stay there, stopped and without orders. |
-| `clone_vehicle` | Buy more vehicles like an existing one, with shared or copied orders. |
+| `buy_vehicles`, `buy_used_vehicle` | Buy vehicles in a depot or hangar, with a refit if needed; `buy_vehicles` also takes the size of the refit (`refit_capacity` or `refit_subtype`). They stay there, stopped and without orders. |
+| `clone_vehicle` | Buy more vehicles like an existing one of the own company, with the same size of the refit and shared or copied orders. |
 | `add_orders`, `edit_order`, `delete_orders` | Orders to stations, waypoints and depots with everything they can have, such as loading by cargo, refits and car ferries; conditional orders with all conditions; orders which change slots and counters; labels. |
 | `share_or_copy_orders`, `edit_order_list`, `skip_to_order` | Share, copy or insert the orders of another vehicle, if wanted only when a vehicle has unloaded; reverse or duplicate orders, add the way back; let vehicles go on with another order. |
 | `replace_destination` | Another station, waypoint or depot in the orders of all vehicles. |
 | `start_stop_vehicles`, `send_to_depot` | Start and stop vehicles; send them to a depot to stop, for a service or to be sold, or cancel that. |
-| `sell_vehicles`, `refit_vehicles`, `arrange_train` | Sell and refit vehicles in a depot, move engines and wagons within and between trains. |
+| `sell_vehicles`, `refit_vehicles`, `arrange_train` | Sell and refit vehicles in a depot, move engines and wagons within and between trains. A refit keeps the size of the vehicle unless `refit_capacity` or `refit_subtype` chooses another one. |
 | `create_group`, `edit_group`, `move_to_group`, `delete_group` | Vehicle groups, also inside each other, and which vehicles are in them. |
 | `set_autoreplace` | Rules which replace one model by another, for a group, for vehicles without a group or for all. |
 | `create_train_template`, `edit_train_template`, `delete_train_template` | Train templates, from a list of engines and wagons or from an existing train. |

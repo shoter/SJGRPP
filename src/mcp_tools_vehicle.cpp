@@ -56,7 +56,7 @@ static const std::vector<std::string_view> VEHICLE_FIELDS{"name", "type", "compa
 static const std::vector<std::string_view> VEHICLE_BRIEF_FIELDS{"name", "status", "x", "y", "cargo", "profit_this_year", "profit_last_year", "distance"};
 
 /** The fields of a single vehicle which lists do not have. */
-static const std::vector<std::string_view> VEHICLE_DETAIL_FIELDS{"profit_lifetime", "running_cost_per_year", "built_year", "age_days", "max_age_years", "breakdowns_since_last_service", "days_since_last_service",
+static const std::vector<std::string_view> VEHICLE_DETAIL_FIELDS{"profit_lifetime", "running_cost_per_year", "running_cost_per_year_moving", "built_year", "age_days", "max_age_years", "breakdowns_since_last_service", "days_since_last_service",
 		"service_interval", "former_owners", "overseas_trip", "car_ferry", "aboard_ferry", "power_hp", "weight_t", "tractive_effort_kn", "length_tiles", "last_station", "value", "units", "orders", "dispatch_schedules",
 		"current_order_index", "orders_shared_with_vehicles", "timetable", "pending_order_change"};
 static const std::vector<std::string_view> VEHICLE_DETAIL_BRIEF_FIELDS{"name", "status", "destination", "x", "y", "cargo", "profit_this_year", "profit_last_year", "current_order_index", "last_station", "pending_order_change"};
@@ -428,6 +428,7 @@ static McpToolResult GetVehicle(const McpArgs &args)
 	McpJson json = McpVehicleBrief(v);
 	json["profit_lifetime"] = McpMoney(v->GetDisplayProfitLifetime());
 	json["running_cost_per_year"] = McpMoney(v->GetDisplayRunningCost());
+	json["running_cost_per_year_moving"] = McpMoney(McpRunningCostMoving(v));
 	json["built_year"] = v->build_year.base();
 	json["age_days"] = v->age.base();
 	json["max_age_years"] = DateDeltaToYearDelta(v->max_age).base();

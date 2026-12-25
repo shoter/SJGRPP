@@ -854,6 +854,95 @@ struct RefitOption {
 using RefitOptions = std::map<CargoType, std::vector<RefitOption>, CargoTypeComparator>; ///< Available refit options (subtype and string) associated with each cargo type.
 
 /**
+ * Collect the subtypes to which a vehicle can be refitted for a cargo.
+ * @param v The vehicle, only this part of it. Its engine must have the cargo suffix callback.
+ * @param cargo_type The cargo, to which the vehicle must be refittable.
+ * @param list The options. The first one is that without a subtype.
+ * @param first_vehicle Whether this is the first vehicle of the chain: its subtypes are added. Otherwise the options are
+ *                      reduced to those which this vehicle has too.
+ */
+static void CollectRefitSubtypes(Vehicle *v, CargoType cargo_type, std::vector<RefitOption> &list, bool first_vehicle)
+{
+	/* Make a note of the original cargo type. It has to be
+	 * changed to test the cargo & subtype... */
+	CargoType temp_cargo = v->cargo_type;
+	uint8_t temp_subtype  = v->cargo_subtype;
+
+	v->cargo_type = cargo_type;
+
+	for (uint refit_cyc = 0; refit_cyc < MAX_REFIT_CYCLE; refit_cyc++) {
+		v->cargo_subtype = refit_cyc;
+
+		/* Make sure we don't pick up anything cached. */
+		v->First()->InvalidateNewGRFCache();
+		v->InvalidateNewGRFCache();
+
+		StringID subtype = GetCargoSubtypeText(v);
+
+		if (first_vehicle) {
+			/* Append new subtype (don't add duplicates though) */
+			if (subtype == STR_EMPTY) break;
+
+			RefitOption option{cargo_type, static_cast<uint8_t>(refit_cyc), subtype};
+			include(list, option);
+		} else {
+			/* Intersect the subtypes of earlier vehicles with the subtypes of this vehicle */
+			if (subtype == STR_EMPTY) {
+				/* No more subtypes for this vehicle, delete all subtypes >= refit_cyc */
+				/* UINT8_MAX item is in front, other subtypes are sorted. So just truncate the list in the right spot */
+				for (uint i = 1; i < list.size(); i++) {
+					if (list[i].subtype >= refit_cyc) {
+						list.erase(list.begin() + i, list.end());
+						break;
+					}
+				}
+				break;
+			} else {
+				/* Check whether the subtype matches with the subtype of earlier vehicles. */
+				uint pos = 1;
+				while (pos < list.size() && list[pos].subtype != refit_cyc) pos++;
+				if (pos < list.size() && list[pos].string != subtype) {
+					/* String mismatch, remove item keeping the order */
+					list.erase(list.begin() + pos);
+				}
+			}
+		}
+	}
+
+	/* Reset the vehicle's cargo type */
+	v->cargo_type    = temp_cargo;
+	v->cargo_subtype = temp_subtype;
+
+	/* And make sure we haven't tainted the cache */
+	v->First()->InvalidateNewGRFCache();
+	v->InvalidateNewGRFCache();
+}
+
+/**
+ * Get the subtypes to which a whole vehicle can be refitted for a cargo, as the refit window offers them.
+ * @param front First vehicle of the chain.
+ * @param cargo_type The cargo.
+ * @return The subtypes and their texts; empty if the vehicle has none.
+ */
+std::vector<std::pair<uint8_t, StringID>> GetRefitSubtypes(Vehicle *front, CargoType cargo_type)
+{
+	std::vector<RefitOption> list;
+	for (Vehicle *v = front; v != nullptr; v = v->IsArticulatedCallbackVehicleType() ? v->Next() : nullptr) {
+		const Engine *e = v->GetEngine();
+		if (!e->CanCarryCargo() || !e->info.refit_mask.Test(cargo_type)) continue;
+		const bool first_vehicle = list.empty();
+		if (first_vehicle) list.emplace_back(cargo_type, UINT8_MAX, STR_EMPTY);
+		if (e->info.callback_mask.Test(VehicleCallbackMask::CargoSuffix)) CollectRefitSubtypes(v, cargo_type, list, first_vehicle);
+	}
+
+	std::vector<std::pair<uint8_t, StringID>> subtypes;
+	for (const RefitOption &option : list) {
+		if (option.subtype != UINT8_MAX) subtypes.emplace_back(option.subtype, option.string);
+	}
+	return subtypes;
+}
+
+/**
  * Draw the list of available refit options for a consist and highlight the selected refit option (if any).
  * @param refits Available refit options for each (sorted) cargo.
  * @param sel   Selected refit option in the window
@@ -992,59 +1081,7 @@ struct RefitWindow : public Window {
 				 * for a specific vehicle at a specific point in time, which conflicts with shared orders,
 				 * autoreplace, autorenew, clone, order restoration, ... */
 				if (this->order == INVALID_VEH_ORDER_ID && callback_mask.Test(VehicleCallbackMask::CargoSuffix)) {
-					/* Make a note of the original cargo type. It has to be
-					 * changed to test the cargo & subtype... */
-					CargoType temp_cargo = v->cargo_type;
-					uint8_t temp_subtype  = v->cargo_subtype;
-
-					v->cargo_type = cargo_type;
-
-					for (uint refit_cyc = 0; refit_cyc < MAX_REFIT_CYCLE; refit_cyc++) {
-						v->cargo_subtype = refit_cyc;
-
-						/* Make sure we don't pick up anything cached. */
-						v->First()->InvalidateNewGRFCache();
-						v->InvalidateNewGRFCache();
-
-						StringID subtype = GetCargoSubtypeText(v);
-
-						if (first_vehicle) {
-							/* Append new subtype (don't add duplicates though) */
-							if (subtype == STR_EMPTY) break;
-
-							RefitOption option{cargo_type, static_cast<uint8_t>(refit_cyc), subtype};
-							include(list, option);
-						} else {
-							/* Intersect the subtypes of earlier vehicles with the subtypes of this vehicle */
-							if (subtype == STR_EMPTY) {
-								/* No more subtypes for this vehicle, delete all subtypes >= refit_cyc */
-								/* UINT8_MAX item is in front, other subtypes are sorted. So just truncate the list in the right spot */
-								for (uint i = 1; i < list.size(); i++) {
-									if (list[i].subtype >= refit_cyc) {
-										list.erase(list.begin() + i, list.end());
-										break;
-									}
-								}
-								break;
-							} else {
-								/* Check whether the subtype matches with the subtype of earlier vehicles. */
-								uint pos = 1;
-								while (pos < list.size() && list[pos].subtype != refit_cyc) pos++;
-								if (pos < list.size() && list[pos].string != subtype) {
-									/* String mismatch, remove item keeping the order */
-									list.erase(list.begin() + pos);
-								}
-							}
-						}
-					}
-
-					/* Reset the vehicle's cargo type */
-					v->cargo_type    = temp_cargo;
-					v->cargo_subtype = temp_subtype;
-
-					/* And make sure we haven't tainted the cache */
-					v->First()->InvalidateNewGRFCache();
-					v->InvalidateNewGRFCache();
+					CollectRefitSubtypes(v, cargo_type, list, first_vehicle);
 				}
 			}
 		} while (v->IsArticulatedCallbackVehicleType() && (v = v->Next()) != nullptr);

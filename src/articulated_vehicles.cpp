@@ -74,6 +74,29 @@ bool IsArticulatedEngine(EngineID engine_type)
 }
 
 /**
+ * Does a part of an engine have texts for its cargo subtypes? Only then the player can choose between several refits for a cargo.
+ * @param engine_type The engine to check.
+ * @return True iff the cargo suffix callback flag of a part is set.
+ */
+bool HasRefitSubtypeTexts(EngineID engine_type)
+{
+	auto has_texts = [](EngineID engine) { return EngInfo(engine)->callback_mask.Test(VehicleCallbackMask::CargoSuffix); };
+	if (has_texts(engine_type)) return true;
+	if (!IsArticulatedEngine(engine_type)) return false;
+
+	Vehicle v(VehicleID::Invalid());
+	v.engine_type = engine_type;
+	v.owner = _current_company;
+
+	for (uint i = 1; i < MAX_ARTICULATED_PARTS; i++) {
+		const EngineID part = GetNextArticulatedPart(i, engine_type, &v);
+		if (part == EngineID::Invalid()) break;
+		if (has_texts(part)) return true;
+	}
+	return false;
+}
+
+/**
  * Count the number of articulated parts of an engine.
  * @param engine_type The engine to get the number of parts of.
  * @return The number of parts.
