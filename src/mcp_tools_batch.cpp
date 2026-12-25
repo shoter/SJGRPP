@@ -10,11 +10,13 @@
 #include "stdafx.h"
 #include "mcp_batch.h"
 #include "mcp_tools_build.h"
+#include "mcp_tools_road.h"
 #include "bridge.h"
 #include "company_base.h"
 #include "company_func.h"
 #include "core/backup_type.hpp"
 #include "command_func.h"
+#include "landscape_cmd.h"
 #include "engine_base.h"
 #include "map_func.h"
 #include "rail.h"
@@ -24,7 +26,7 @@
 #include "tilearea_type.h"
 #include "vehicle_base.h"
 
-#include <set>
+#include <map>
 
 #include "safeguards.h"
 
@@ -83,13 +85,32 @@ static McpToolResult GetMany(const McpArgs &args)
 
 /** What the steps before have done in an estimate, as nothing of it is there yet. */
 struct PlannedWork {
-	std::vector<TileArea> areas;              ///< Where the steps before work.
-	std::set<std::pair<TileIndex, RoadType>> roads; ///< Tiles on which roads will be, with the type of the road.
+	/** Where a step works. */
+	struct Work {
+		TileArea area;
+		bool road; ///< Whether it only builds a road.
+	};
+
+	/** A road which will be on a tile. */
+	struct Road {
+		RoadType type;
+		RoadBits bits;
+	};
+
+	std::vector<Work> works;
+	std::map<std::pair<TileIndex, RoadTramType>, Road> roads; ///< The roads and tram tracks of the steps before.
 
 	/** Whether a step works at the same place as one before it, or next to it. */
-	bool IsNear(const TileArea &area) const
+	bool IsNear(const TileArea &area, bool ignore_roads = false) const
 	{
-		return std::ranges::any_of(this->areas, [&area](const TileArea &other) { return TileArea(other).Expand(1).Intersects(area); });
+		return std::ranges::any_of(this->works, [&](const Work &other) { return !(ignore_roads && other.road) && TileArea(other.area).Expand(1).Intersects(area); });
+	}
+
+	/** Get the halves of a tile which steps before build and which are not there yet. */
+	RoadBits NewBits(TileIndex tile, RoadTramType rtt) const
+	{
+		const auto it = this->roads.find({tile, rtt});
+		return it == this->roads.end() ? RoadBits{} : RoadBits{it->second.bits}.Reset(GetAnyRoadBits(tile, rtt, false));
 	}
 };
 
@@ -109,23 +130,65 @@ static TileArea StepArea(const McpArgs &args)
 	return area;
 }
 
-/** Get the tiles on which a step builds roads. */
-static std::vector<TileIndex> RoadTiles(const std::string &tool, const McpArgs &args)
+/** Get the tiles on which a step builds roads, and what it needs there. */
+static std::vector<McpRoadTile> RoadTiles(const std::string &tool, const McpArgs &args)
 {
-	std::vector<TileIndex> corners;
-	if (tool == "build_road_path") {
-		corners = McpParsePoints(args.Str("points"));
-	} else if (tool == "build_road") {
-		corners = {McpTileArg(args), McpTileArg(args, "to_x", "to_y")};
+	if (tool == "build_road_path") return McpRoadTiles(McpParsePoints(args.Str("points")), false);
+	if (tool == "build_road") return McpRoadTiles({McpTileArg(args), McpTileArg(args, "to_x", "to_y")}, args.Bool("whole_end_tiles", false));
+	return {};
+}
+
+/** What is known about a road together with those of the steps before. */
+struct CombinedRoad {
+	std::string error;     ///< Why it is not possible, empty if it is.
+	std::string uncertain; ///< Why this could not be tested, empty if it was.
+	Money counted_twice = 0; ///< Part of the cost of the road which the steps before pay already.
+};
+
+/**
+ * Test the tiles which a road shares with roads of the steps before, which are not on the map yet: a slope can allow each of
+ * the roads, but not the corner or the junction which they make together.
+ */
+static CombinedRoad TestWithPlannedRoads(const std::vector<McpRoadTile> &tiles, RoadType rt, const PlannedWork &planned)
+{
+	const RoadTramType rtt = GetRoadTramType(rt);
+	AutoRestoreBackup cur_company(_current_company, _local_company);
+	auto cost_of = [rt](TileIndex tile, RoadBits bits) {
+		const CommandCost cost = bits.Any() ? McpTestRoadTile(tile, bits, rt) : CommandCost();
+		return cost.Succeeded() ? cost.GetCost() : Money{0};
+	};
+
+	CombinedRoad result;
+	bool any_new = false, any_shared = false;
+	for (const auto &[tile, bits] : tiles) {
+		const RoadBits missing = RoadBits{bits}.Reset(GetAnyRoadBits(tile, rtt, false));
+		if (missing.None()) continue;
+		const RoadBits before = planned.NewBits(tile, rtt);
+		any_new |= !before.All(missing);
+		if (before.Any()) {
+			any_shared = true;
+			const RoadType other = planned.roads.at({tile, rtt}).type;
+			if (!HasPowerOnRoad(rt, other) && !HasPowerOnRoad(other, rt)) {
+				result.error = fmt::format("({}, {}): an earlier step builds {} there, which cannot be combined with {}", TileX(tile), TileY(tile), McpText(GetRoadTypeInfo(other)->strings.name), McpText(GetRoadTypeInfo(rt)->strings.name));
+				return result;
+			}
+			if (CommandCost together = McpTestRoadTile(tile, before | missing, rt); together.Failed()) {
+				result.error = McpRoadTileError(together, tile, before | missing, rt) + ", together with the road of an earlier step";
+				return result;
+			}
+			result.counted_twice += cost_of(tile, missing) + cost_of(tile, before) - cost_of(tile, before | missing);
+		} else if (planned.NewBits(tile, OtherRoadTramType(rtt)).Any() && !MayHaveRoad(tile)) {
+			/* The game cannot test a road together with a tram track which is not there. */
+			if (GetTileSlope(tile) != SLOPE_FLAT && result.uncertain.empty()) {
+				result.uncertain = fmt::format("({}, {}) is sloped, and it cannot be tested whether the {} of an earlier step and this {} fit together there", TileX(tile), TileY(tile),
+						rtt == RoadTramType::Tram ? "road" : "tram track", rtt == RoadTramType::Tram ? "tram track" : "road");
+			}
+			const CommandCost clear = Command<Commands::LandscapeClear>::Do({DoCommandFlag::Auto, DoCommandFlag::NoWater}, tile);
+			if (clear.Succeeded()) result.counted_twice += clear.GetCost();
+		}
 	}
-	std::vector<TileIndex> tiles;
-	for (size_t i = 0; i + 1 < corners.size(); i++) {
-		const DiagDirection dir = DiagdirBetweenTiles(corners[i], corners[i + 1]);
-		if (dir == DiagDirection::Invalid) return {};
-		for (TileIndex tile = corners[i]; tile != corners[i + 1]; tile += TileOffsByDiagDir(dir)) tiles.push_back(tile);
-		tiles.push_back(corners[i + 1]);
-	}
-	return tiles;
+	if (any_shared && !any_new) result.error = "All of this road is already built by earlier steps";
+	return result;
 }
 
 /**
@@ -167,7 +230,8 @@ static Money CountedTwice(const std::string &tool, const McpArgs &args, const Pl
 	if (tool != "build_road_stop") return 0;
 	const RoadType rt = McpRoadTypeArg(args);
 	const TileIndex tile = McpTileArg(args);
-	if (!planned.roads.contains({tile, rt}) || (MayHaveRoad(tile) && HasTileRoadType(tile, GetRoadTramType(rt)))) return 0;
+	const auto road_there = planned.roads.find({tile, GetRoadTramType(rt)});
+	if (road_there == planned.roads.end() || road_there->second.type != rt || (MayHaveRoad(tile) && HasTileRoadType(tile, GetRoadTramType(rt)))) return 0;
 	const std::string direction = args.Str("direction");
 	const Axis axis = direction == "north-east" || direction == "south-west" ? Axis::X : Axis::Y;
 	AutoRestoreBackup cur_company(_current_company, _local_company);
@@ -193,26 +257,42 @@ static McpJson EstimateStep(const std::string &tool, const nlohmann::json &argum
 	const TileArea area = StepArea(args);
 	McpJson json;
 	std::string error;
+	const bool is_road = tool == "build_road" || tool == "build_road_path";
+	CombinedRoad combined;
+	bool tested = false; // Whether an error is about the place itself, not about something which can still be made.
 	if (!refers) {
 		try {
 			McpGameAction action = def->act(args);
 			action.describe_estimate = nullptr;
 			json = McpEstimateAction(action);
-			if (!json["possible"].get<bool>()) error = json["reason"];
+			if (!json["possible"].get<bool>()) {
+				error = json["reason"];
+				tested = is_road;
+			} else if (is_road) {
+				combined = TestWithPlannedRoads(RoadTiles(tool, args), McpRoadTypeArg(args), planned);
+				error = combined.error;
+				tested = true;
+			}
 		} catch (const McpToolError &e) {
 			error = e.message;
 		}
 	}
 
+	/* Roads of earlier steps do not make a road possible which the land does not allow. */
+	const bool can_change = area.tile != INVALID_TILE && planned.IsNear(area, tested);
 	McpJson result = {{"tool", tool}};
 	if (!refers && error.empty()) {
 		/* The money of all steps is compared at the end. */
-		const int64_t twice = McpMoney(CountedTwice(tool, args, planned));
+		const int64_t twice = McpMoney(CountedTwice(tool, args, planned) + combined.counted_twice);
 		const int64_t cost = json["cost"].get<int64_t>() - twice;
 		result["possible"] = true;
+		if (!combined.uncertain.empty()) {
+			result["assumed"] = true;
+			result["because"] = combined.uncertain;
+		}
 		result["cost"] = cost;
 		total += Money(cost);
-	} else if (refers || (area.tile != INVALID_TILE && planned.IsNear(area))) {
+	} else if (refers || can_change) {
 		const std::optional<Money> cost = GuessCost(tool, known);
 		result["possible"] = true;
 		result["assumed"] = true;
@@ -226,11 +306,18 @@ static McpJson EstimateStep(const std::string &tool, const nlohmann::json &argum
 	} else {
 		result["possible"] = false;
 		result["reason"] = error;
+		if (json.contains("note")) result["note"] = json["note"];
 	}
 
-	if (area.tile != INVALID_TILE) planned.areas.push_back(area);
-	if (tool == "build_road" || tool == "build_road_path") {
-		for (TileIndex tile : RoadTiles(tool, args)) planned.roads.emplace(tile, McpRoadTypeArg(args));
+	if (area.tile != INVALID_TILE) planned.works.push_back({area, is_road});
+	if (is_road && !refers) {
+		const RoadType rt = McpRoadTypeArg(args);
+		for (const auto &[tile, bits] : RoadTiles(tool, args)) {
+			auto [it, is_new] = planned.roads.try_emplace({tile, GetRoadTramType(rt)}, rt, RoadBits{});
+			it->second.bits.Set(bits);
+			/* As the game does: a better road replaces the one which is there. */
+			if (!is_new && !HasPowerOnRoad(rt, it->second.type)) it->second.type = rt;
+		}
 	}
 	return result;
 }
@@ -273,7 +360,7 @@ static McpToolResult EstimateBatch(const McpArgs &args)
 	if (args.Has("max_cost")) json["within_max_cost"] = total.base() <= args.Int("max_cost", 0);
 	if (!complete) json["cost_incomplete"] = true;
 	json["steps"] = std::move(list);
-	json["note"] = "Steps with 'assumed' need what an earlier step makes: they could not be tested, and their cost is a guess from the base prices, without foundations and clearing";
+	json["note"] = "Steps with 'assumed' need what an earlier step makes: they could not be tested, and their cost is a guess from the base prices, without foundations and clearing. Roads of several steps which meet are tested together";
 	return json;
 }
 
@@ -393,7 +480,7 @@ void McpAddBatchTools(std::vector<McpToolDef> &tools)
 	const McpParam max_cost{"max_cost", McpParamType::Integer, "Stop before a step with which all together would cost more than this", false, {}, 0, INT64_MAX};
 
 	tools.push_back({"estimate_batch", "Cost of several actions",
-			"Find out what several actions would cost one after the other, without doing them. Later steps can need what earlier ones build, such as a stop on a road which is not there yet: these are assumed to be possible and marked. Always allowed, also when the player does not allow assistants to build.",
+			"Find out what several actions would cost one after the other, without doing them. Later steps can need what earlier ones build, such as a stop on a road which is not there yet: these are assumed to be possible and marked. Roads which meet on a tile are tested together, as a slope can allow each of them but not their corner. Always allowed, also when the player does not allow assistants to build.",
 			{steps}, EstimateBatch});
 	tools.push_back({"execute_batch", "Do several actions",
 			"Do several actions one after the other, such as building a road, stops and a depot, buying a vehicle and giving it orders. Stops at the first error and tells what was done; that is not undone. Use estimate_batch first.",

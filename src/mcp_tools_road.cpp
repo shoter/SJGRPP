@@ -46,6 +46,7 @@ static constexpr uint8_t START_DIR = 4;             ///< Direction of nodes at w
 static constexpr int64_t TILE_UNITS = 100;          ///< Cost of driving over a tile, in the unit of the penalties of the pathfinder of the game.
 static constexpr uint EXACT_DISTANCE = 100;         ///< Up to this distance the cheapest way to build is found.
 static constexpr uint MAX_NEW_BRIDGE = 20;          ///< Longest new bridge which is considered.
+static constexpr uint MAX_CONFLICTS = 20;           ///< How often a path is searched again because it crosses itself where that is not possible.
 static constexpr DoCommandFlags TEST_FLAGS{DoCommandFlag::Auto, DoCommandFlag::NoWater};
 static constexpr std::chrono::seconds VEHICLE_IN_WAY_TIME{15}; ///< How long to try again when a vehicle is in the way.
 
@@ -171,7 +172,7 @@ int64_t McpRoadPathFinder::BuildCost(TileIndex tile, RoadBits bits)
 	auto [it, is_new] = this->build_costs.try_emplace(static_cast<uint64_t>(tile.base()) << 4 | bits.base(), -1);
 	if (!is_new) return it->second;
 
-	const CommandCost result = Command<Commands::BuildRoad>::Do(TEST_FLAGS, tile, bits, this->user.build_type, DisallowedRoadDirections{}, TownID::Invalid(), BuildRoadFlags::NoCustomBridgeHeads);
+	const CommandCost result = McpTestRoadTile(tile, bits, this->user.build_type);
 	if (result.Succeeded()) {
 		it->second = result.GetCost().base();
 	} else if (McpIsVehicleInTheWay(result)) {
@@ -290,6 +291,38 @@ void McpRoadPathFinder::GetLinks(McpPathSearch::Node node, std::vector<McpPathSe
 	}
 }
 
+/**
+ * Check the tiles which the path crosses more than once. Each time was tested on its own, but a slope can allow a road in both
+ * directions and no crossing of them. If there is such a tile, the search has to be done again without this crossing.
+ * @return Whether there was one.
+ */
+bool McpRoadPathFinder::AvoidConflict()
+{
+	const RoadTramType rtt = GetRoadTramType(this->user.type);
+	const std::vector<McpPathSearch::PathNode> nodes = this->search.GetPath();
+	robin_hood::unordered_flat_map<uint32_t, RoadBits> visited;
+	for (size_t i = 0; i < nodes.size(); i++) {
+		const TileIndex tile{static_cast<uint32_t>(nodes[i].node >> 3)};
+		const uint8_t enter = nodes[i].node & 7;
+		if (i + 1 < nodes.size() && nodes[i + 1].data != 0) continue; // A new bridge begins here.
+		RoadBits bits;
+		if (enter != START_DIR) bits.Set(DiagDirToRoadBits(ReverseDiagDir(static_cast<DiagDirection>(enter))));
+		if (i + 1 < nodes.size()) bits.Set(DiagDirToRoadBits(static_cast<DiagDirection>(nodes[i + 1].node & 7)));
+
+		auto [it, is_new] = visited.try_emplace(tile.base(), bits);
+		if (is_new) continue;
+		const RoadBits all = it->second | bits;
+		if (IsRoadStructure(tile) || GetAnyRoadBits(tile, rtt, false).All(all)) continue;
+		const CommandCost result = McpTestRoadTile(tile, all, this->user.build_type);
+		if (result.Succeeded() || McpIsVehicleInTheWay(result)) continue;
+		/* Only what has to be built can be avoided. */
+		const RoadBits avoid = GetAnyRoadBits(tile, rtt, false).All(bits) ? it->second : bits;
+		this->build_costs[static_cast<uint64_t>(tile.base()) << 4 | avoid.base()] = -1;
+		return true;
+	}
+	return false;
+}
+
 /** Describe the path which was found, and what is missing. */
 void McpRoadPathFinder::MakePath()
 {
@@ -383,6 +416,14 @@ bool McpRoadPathFinder::Step(std::chrono::steady_clock::time_point deadline)
 				return false;
 
 			case McpPathSearch::Status::Found:
+				if (this->build && this->AvoidConflict()) {
+					if (++this->conflicts > MAX_CONFLICTS) {
+						this->gave_up = true;
+						return true;
+					}
+					this->Start();
+					continue;
+				}
 				this->connected = !this->build;
 				this->MakePath();
 				return true;
@@ -599,123 +640,223 @@ static McpToolResult FindRoadPath(const McpArgs &args)
 
 /* ---- Build a path ---- */
 
-/** A straight part of a new road, and which halves of its tiles are missing. */
-struct NewRoad {
-	TileIndex start;
-	DiagDirection dir;
-	std::vector<RoadBits> missing;
-
-	TileIndex Tile(size_t i) const { return this->start + TileOffsByDiagDir(this->dir) * static_cast<int>(i); }
-};
-
 /** Get the halves of a tile which a new road needs and which are not there. */
 static RoadBits MissingBits(TileIndex tile, RoadBits bits, RoadTramType rtt)
 {
 	return RoadBits{bits}.Reset(GetAnyRoadBits(tile, rtt, false));
 }
 
+/** Add what a road needs on a tile. A tile where several parts of the road meet is only once in the list, with all of its halves. */
+static void AddRoadTile(std::vector<McpRoadTile> &tiles, robin_hood::unordered_flat_map<uint32_t, size_t> &index, TileIndex tile, RoadBits bits)
+{
+	auto [it, is_new] = index.try_emplace(tile.base(), tiles.size());
+	if (is_new) {
+		tiles.push_back({tile, bits});
+	} else {
+		tiles[it->second].bits.Set(bits);
+	}
+}
+
 /**
- * Add the commands for a straight road from the centre of a tile to that of another one.
+ * Get what a road along corners needs on each tile, without looking at what is there.
+ * @param points The ends and corners.
+ * @param whole_ends Whether it goes on to the outer edges of the tiles at its ends.
+ * @return The tiles, empty if the corners are not on straight lines.
+ */
+std::vector<McpRoadTile> McpRoadTiles(const std::vector<TileIndex> &points, bool whole_ends)
+{
+	std::vector<McpRoadTile> tiles;
+	robin_hood::unordered_flat_map<uint32_t, size_t> index;
+	for (size_t i = 0; i + 1 < points.size(); i++) {
+		const DiagDirection dir = DiagdirBetweenTiles(points[i], points[i + 1]);
+		if (dir == DiagDirection::Invalid) return {};
+		const RoadBits ahead = DiagDirToRoadBits(dir), back = DiagDirToRoadBits(ReverseDiagDir(dir));
+		for (TileIndex tile = points[i];; tile += TileOffsByDiagDir(dir)) {
+			RoadBits bits;
+			if (tile != points[i] || (whole_ends && i == 0)) bits.Set(back);
+			if (tile != points[i + 1] || (whole_ends && i + 2 == points.size())) bits.Set(ahead);
+			AddRoadTile(tiles, index, tile, bits);
+			if (tile == points[i + 1]) break;
+		}
+	}
+	return tiles;
+}
+
+/** Describe the slope of a tile: which of its corners are raised. */
+static std::string SlopeText(TileIndex tile)
+{
+	static constexpr std::pair<Slope, std::string_view> CORNERS[] = {{SLOPE_N, "north"}, {SLOPE_E, "east"}, {SLOPE_S, "south"}, {SLOPE_W, "west"}};
+	const Slope slope = GetTileSlope(tile);
+	if (slope == SLOPE_FLAT) return "flat land";
+	const Slope corners = IsSteepSlope(slope) ? SlopeWithOneCornerRaised(GetHighestSlopeCorner(slope)) : slope;
+	std::string text;
+	for (const auto &[corner, name] : CORNERS) {
+		if ((corners & corner) != SLOPE_FLAT) text += fmt::format("{}{}", text.empty() ? "" : " and ", name);
+	}
+	if (IsSteepSlope(slope)) return fmt::format("steep slope with the {} corner highest", text);
+	return text + (IsSlopeWithOneCornerRaised(slope) ? " corner raised" : " corners raised");
+}
+
+/**
+ * Test a road on one tile with the command of the game, with everything the road needs there at once. A tile can allow each
+ * half or each direction on its own, but not all of them together, so testing the parts of a road one after the other is not enough.
+ */
+CommandCost McpTestRoadTile(TileIndex tile, RoadBits bits, RoadType rt)
+{
+	return Command<Commands::BuildRoad>::Do(TEST_FLAGS, tile, bits, rt, DisallowedRoadDirections{}, TownID::Invalid(), BuildRoadFlags::NoCustomBridgeHeads);
+}
+
+/**
+ * Describe why a road is not possible on a tile.
+ * @param result The result of #McpTestRoadTile.
+ * @param tile The tile.
+ * @param bits Everything the road needs there.
+ * @param rt Type of the road.
+ */
+std::string McpRoadTileError(CommandCost &result, TileIndex tile, RoadBits bits, RoadType rt)
+{
+	const std::string where = fmt::format("({}, {}): ", TileX(tile), TileY(tile));
+	if (result.GetErrorMessage() != STR_ERROR_LAND_SLOPED_IN_WRONG_DIRECTION || IsTileType(tile, TileType::Railway)) return fmt::format("{}{} ({})", where, McpFailureText(result), SlopeText(tile));
+
+	const RoadTramType rtt = GetRoadTramType(rt);
+	bits.Set(GetAnyRoadBits(tile, rtt, false));
+	const std::string_view what = CountBits(bits) == 1 ? "end" : CountBits(bits) > 2 ? "have a junction" : IsStraightRoad(bits) ? "go straight on" : "turn";
+	const bool other = GetAnyRoadBits(tile, OtherRoadTramType(rtt), false).Any();
+	return fmt::format("{}{} cannot {} here{}, {}", where, rtt == RoadTramType::Tram ? "a tram track" : "a road", what,
+			!other ? "" : rtt == RoadTramType::Tram ? " together with the road which is there" : " together with the tram track which is there", SlopeText(tile));
+}
+
+/** Remembers what the commands of a new road have changed, to be able to undo exactly that. */
+class RoadUndo {
+	/** A tile before a command was given. */
+	struct Tile {
+		TileIndex tile;
+		RoadBits could_add; ///< What the command can add there.
+		RoadBits before;    ///< What was there.
+		RoadType type;      ///< Type of the road which was there.
+	};
+
+	/** A command. */
+	struct Part {
+		std::vector<Tile> tiles;
+		bool failed = false;
+		bool succeeded = false;
+	};
+
+	const RoadType rt;
+	const RoadTramType rtt;
+	std::map<size_t, Part> parts; ///< The commands which were given.
+
+	/** Call a function for each tile with what was added there. */
+	template <typename F>
+	void ForEach(F func) const
+	{
+		for (const auto &[_, part] : this->parts) {
+			if (part.failed) continue;
+			for (const Tile &t : part.tiles) {
+				const RoadBits now = GetAnyRoadBits(t.tile, this->rtt, false);
+				if (now.None()) continue;
+				/* A half of somebody else on a tile which was empty, or while the result is not known, is not from here. */
+				if ((t.before.None() || !part.succeeded) && GetRoadOwner(t.tile, this->rtt) != _local_company) continue;
+				func(t, (now & t.could_add).Reset(t.before));
+			}
+		}
+	}
+
+public:
+	RoadUndo(RoadType rt) : rt(rt), rtt(GetRoadTramType(rt)) {}
+
+	/** A command is given now. */
+	void OnGive(size_t step, const std::vector<McpRoadTile> &tiles)
+	{
+		Part part;
+		for (const auto &[tile, bits] : tiles) {
+			/* On slopes, crossings and stops the game completes a half to a straight road. */
+			const bool road = MayHaveRoad(tile) && HasTileRoadType(tile, this->rtt);
+			part.tiles.push_back({tile, bits | MirrorRoadBits(bits), GetAnyRoadBits(tile, this->rtt, false), road ? GetRoadType(tile, this->rtt) : INVALID_ROADTYPE});
+		}
+		this->parts[step] = std::move(part);
+	}
+
+	/** The result of a command is known. */
+	void OnResult(size_t step, bool success)
+	{
+		this->parts[step].succeeded = success;
+		this->parts[step].failed = !success;
+	}
+
+	/** Get the tiles on which something is left. */
+	std::vector<McpPoint> Left() const
+	{
+		std::set<McpPoint> tiles;
+		this->ForEach([&](const Tile &t, RoadBits added) {
+			if (added.Any() || (t.before.Any() && GetRoadType(t.tile, this->rtt) != t.type)) tiles.insert(ToPoint(t.tile));
+		});
+		return {tiles.begin(), tiles.end()};
+	}
+
+	/** Get the commands which remove what is there. */
+	std::vector<McpActionStep> Steps() const
+	{
+		McpGameAction action;
+		std::map<TileIndex, RoadBits> added_bits;
+		this->ForEach([&](const Tile &t, RoadBits added) {
+			if (added.Any()) {
+				added_bits[t.tile] = added;
+			} else if (t.before.Any() && GetRoadType(t.tile, this->rtt) != t.type) {
+				/* A better type of road also replaces what was on the tile. */
+				action.Add<Commands::ConvertRoad>(t.tile, true, t.tile, t.type, false);
+			}
+		});
+
+		for (const Axis axis : {Axis::X, Axis::Y}) {
+			/* The command takes the tiles from the north. */
+			const RoadBits south = DiagDirToRoadBits(AxisToDiagDir(axis));
+			const RoadBits north = MirrorRoadBits(south);
+			std::set<TileIndex> done;
+			for (const auto &[first, bits] : added_bits) {
+				if (!bits.Any(north | south) || done.contains(first)) continue;
+				TileIndex last = first;
+				while (added_bits[last].Any(south)) {
+					const auto next = added_bits.find(last + TileOffsByAxis(axis));
+					if (next == added_bits.end() || !next->second.Any(north)) break;
+					last = next->first;
+					done.insert(last);
+				}
+				action.Add<Commands::RemoveRoadLong>(last, true, first, this->rt, axis, !bits.Any(north), added_bits[last].Any(south));
+			}
+		}
+		return std::move(action.steps);
+	}
+};
+
+/**
+ * Add what a straight road needs on its tiles, from the centre of a tile to that of another one.
  * Stops, depots, bridges and tunnels at the ends are connected.
  */
-static void AddStraightRoad(McpGameAction &action, std::vector<NewRoad> &roads, TileIndex start, TileIndex end, DiagDirection dir, RoadType rt)
+static void AddStraightRoad(std::vector<McpRoadTile> &tiles, robin_hood::unordered_flat_map<uint32_t, size_t> &index, TileIndex start, TileIndex end, DiagDirection dir, RoadTramType rtt)
 {
-	const RoadTramType rtt = GetRoadTramType(rt);
 	const DiagDirection back = ReverseDiagDir(dir);
 	auto check_structure = [&](TileIndex tile, DiagDirection side) {
-		if (!IsRoadStructure(tile)) return false;
+		if (!IsRoadStructure(tile)) return;
 		if (!HasRoadTo(tile, side, rtt)) throw McpToolError{fmt::format("What is at ({}, {}) has no road of this kind to this side, so it cannot be connected here", TileX(tile), TileY(tile))};
-		return true;
 	};
-	const bool from_structure = check_structure(start, dir);
-	const bool to_structure = check_structure(end, back);
-	const TileIndex first = from_structure ? start + TileOffsByDiagDir(dir) : start;
-	const TileIndex last = to_structure ? end + TileOffsByDiagDir(back) : end;
-	/* Two structures next to each other. */
-	if (from_structure && first == end) return;
-
-	NewRoad road{first, dir, {}};
-	const int count = static_cast<int>(DistanceManhattan(first, last)) + 1;
-	bool any = false;
-	for (int i = 0; i < count; i++) {
+	check_structure(start, dir);
+	check_structure(end, back);
+	for (TileIndex tile = start;; tile += TileOffsByDiagDir(dir)) {
 		RoadBits bits;
-		if (i > 0 || from_structure) bits.Set(DiagDirToRoadBits(back));
-		if (i < count - 1 || to_structure) bits.Set(DiagDirToRoadBits(dir));
-		/* On crossings both halves are built, and nothing on drive-through stops on the way. */
-		const TileIndex tile = road.Tile(i);
-		const RoadBits missing = MissingBits(tile, bits, rtt);
-		road.missing.push_back(missing);
-		any |= missing.Any();
-	}
-
-	const std::string what = fmt::format("({}, {}) to ({}, {})", TileX(start), TileY(start), TileX(end), TileY(end));
-	if (any) {
-		auto add = [&](TileIndex tile, RoadBits bits) {
-			if (MissingBits(tile, bits, rtt).None()) return;
-			action.Add<Commands::BuildRoad>(tile, false, bits, rt, DisallowedRoadDirections{}, TownID::Invalid(), BuildRoadFlags::NoCustomBridgeHeads);
-			action.steps.back().what = what;
-			action.steps.back().needed = [tile, bits, rtt]() { return MissingBits(tile, bits, rtt).Any(); };
-		};
-		if (first == last) {
-			add(first, DiagDirToRoadBits(dir) | DiagDirToRoadBits(back));
-		} else {
-			action.Add<Commands::BuildRoadLong>(last, false, first, rt, DiagDirToAxis(dir), DisallowedRoadDirections{}, first < last, first > last, true);
-			action.steps.back().what = what;
-			action.steps.back().needed = [road, rtt]() {
-				for (size_t i = 0; i < road.missing.size(); i++) {
-					RoadBits bits;
-					if (i > 0) bits.Set(DiagDirToRoadBits(ReverseDiagDir(road.dir)));
-					if (i + 1 < road.missing.size()) bits.Set(DiagDirToRoadBits(road.dir));
-					if (MissingBits(road.Tile(i), bits, rtt).Any()) return true;
-				}
-				return false;
-			};
-			if (from_structure) add(first, DiagDirToRoadBits(back));
-			if (to_structure) add(last, DiagDirToRoadBits(dir));
-		}
-	}
-	roads.push_back(std::move(road));
-}
-
-/** Remove what was built of new roads, after an action could not be completed. Gives the commands without waiting for them. */
-static void RemoveNewRoads(const std::vector<NewRoad> &roads, RoadType rt)
-{
-	const RoadTramType rtt = GetRoadTramType(rt);
-	for (const NewRoad &road : roads) {
-		const DiagDirection back = ReverseDiagDir(road.dir);
-		auto built = [&](size_t i, DiagDirection side) {
-			if (i >= road.missing.size() || !road.missing[i].Any(DiagDirToRoadBits(side))) return false;
-			const TileIndex tile = road.Tile(i);
-			return HasRoadTo(tile, side, rtt) && GetRoadOwner(tile, rtt) == _local_company;
-		};
-		for (size_t i = 0; i < road.missing.size(); i++) {
-			const bool first_back = built(i, back);
-			if (!first_back && !built(i, road.dir)) continue;
-			size_t last = i;
-			while (built(last, road.dir) && built(last + 1, back)) last++;
-			const bool last_forward = built(last, road.dir);
-			/* The command takes the tiles from the north. */
-			const bool southwards = road.dir == DiagDirection::SE || road.dir == DiagDirection::SW;
-			const TileIndex north = southwards ? road.Tile(i) : road.Tile(last);
-			const TileIndex south = southwards ? road.Tile(last) : road.Tile(i);
-			const bool from_centre = southwards ? !first_back : !last_forward;
-			const bool to_edge = southwards ? last_forward : first_back;
-			Command<Commands::RemoveRoadLong>::Post(south, north, rt, DiagDirToAxis(road.dir), from_centre, to_edge);
-			i = last;
-		}
+		if (tile != start) bits.Set(DiagDirToRoadBits(back));
+		if (tile != end) bits.Set(DiagDirToRoadBits(dir));
+		AddRoadTile(tiles, index, tile, bits);
+		if (tile == end) break;
 	}
 }
 
-static McpGameAction BuildRoadPath(const McpArgs &args)
+/** Get what the road of the arguments of build_road_path needs on each tile, using bridges and tunnels which are there. */
+static std::vector<McpRoadTile> RoadPathTiles(const std::vector<TileIndex> &points, RoadTramType rtt)
 {
-	static constexpr size_t MAX_CORNERS = 200;
-	const std::vector<TileIndex> points = McpParsePoints(args.Str("points"));
-	if (points.size() > MAX_CORNERS) throw McpToolError{fmt::format("At most {} points are possible in one call", MAX_CORNERS)};
-	const RoadType rt = McpRoadTypeArg(args);
-	const RoadTramType rtt = GetRoadTramType(rt);
-
-	McpGameAction action;
-	std::vector<NewRoad> roads;
+	std::vector<McpRoadTile> tiles;
+	robin_hood::unordered_flat_map<uint32_t, size_t> index;
 	for (size_t i = 0; i + 1 < points.size(); i++) {
 		const TileIndex start = points[i], end = points[i + 1];
 		for (TileIndex tile : {start, end}) {
@@ -731,42 +872,111 @@ static McpGameAction BuildRoadPath(const McpArgs &args)
 			const TileIndex other = GetOtherTunnelBridgeEnd(tile);
 			if (!HasTileRoadType(tile, rtt)) throw McpToolError{fmt::format("The bridge or tunnel at ({}, {}) has no road of this kind", TileX(tile), TileY(tile))};
 			if (DistanceManhattan(start, other) > DistanceManhattan(start, end)) throw McpToolError{fmt::format("({}, {}) is on a bridge or in a tunnel, which ends at ({}, {})", TileX(end), TileY(end), TileX(other), TileY(other))};
-			if (from != tile) AddStraightRoad(action, roads, from, tile, dir, rt);
+			if (from != tile) AddStraightRoad(tiles, index, from, tile, dir, rtt);
 			from = tile = other;
 			if (tile == end) break;
 		}
-		if (from != end) AddStraightRoad(action, roads, from, end, dir, rt);
+		if (from != end) AddStraightRoad(tiles, index, from, end, dir, rtt);
 	}
+	return tiles;
+}
+
+/**
+ * Add the commands which build a road. Every tile is a part of only one command, which builds all halves the road needs there,
+ * so testing the commands also tests corners and crossings as they will be, and every tile is cleared and paid once.
+ */
+static void AddRoadCommands(McpGameAction &action, const std::vector<McpRoadTile> &tiles, RoadType rt, const std::shared_ptr<RoadUndo> &undo)
+{
+	const RoadTramType rtt = GetRoadTramType(rt);
+	/* What is added to the road of somebody else cannot always be removed again, so do that when the rest is there. */
+	std::vector<McpActionStep> on_foreign_roads;
+	auto is_foreign = [rtt](const McpRoadTile &t) {
+		return MayHaveRoad(t.tile) && HasTileRoadType(t.tile, rtt) && GetRoadOwner(t.tile, rtt) != _local_company && MissingBits(t.tile, t.bits, rtt).Any();
+	};
+	size_t next_id = 0;
+	auto is_missing = [&](size_t i) { return MissingBits(tiles[i].tile, tiles[i].bits, rtt).Any(); };
+	for (size_t i = 0; i < tiles.size(); i++) {
+		if (!is_missing(i)) continue;
+
+		/* Straight roads are built with one command. */
+		size_t last = i;
+		DiagDirection dir = DiagDirection::Invalid;
+		if (i + 1 < tiles.size() && DistanceManhattan(tiles[i].tile, tiles[i + 1].tile) == 1) dir = DiagdirBetweenTiles(tiles[i].tile, tiles[i + 1].tile);
+		if (dir != DiagDirection::Invalid) {
+			const RoadBits axis = AxisToRoadBits(DiagDirToAxis(dir));
+			const RoadBits ahead = DiagDirToRoadBits(dir), back = DiagDirToRoadBits(ReverseDiagDir(dir));
+			auto is_straight = [&](size_t j) { return axis.All(tiles[j].bits); };
+			while (is_straight(last) && last + 1 < tiles.size() && tiles[last + 1].tile == tiles[last].tile + TileOffsByDiagDir(dir) &&
+					is_straight(last + 1) && tiles[last].bits.Any(ahead) && tiles[last + 1].bits.Any(back)) last++;
+			while (!is_missing(last)) last--;
+		}
+
+		const std::vector<McpRoadTile> part(tiles.begin() + i, tiles.begin() + last + 1);
+		const auto &[first_tile, first_bits] = part.front();
+		const auto &[last_tile, last_bits] = part.back();
+		if (part.size() == 1) {
+			action.Add<Commands::BuildRoad>(first_tile, false, first_bits, rt, DisallowedRoadDirections{}, TownID::Invalid(), BuildRoadFlags::NoCustomBridgeHeads);
+		} else {
+			/* The command counts the halves of the tiles from the north. */
+			const bool southwards = first_tile < last_tile;
+			const bool whole_start = CountBits(first_bits) == 2, whole_end = CountBits(last_bits) == 2;
+			action.Add<Commands::BuildRoadLong>(last_tile, false, first_tile, rt, DiagDirToAxis(dir), DisallowedRoadDirections{}, southwards != whole_start, southwards == whole_end, true);
+		}
+
+		McpActionStep &step = action.steps.back();
+		const size_t id = next_id++;
+		step.what = fmt::format("({}, {}) to ({}, {})", TileX(first_tile), TileY(first_tile), TileX(last_tile), TileY(last_tile));
+		step.needed = [part, rtt]() { return std::ranges::any_of(part, [rtt](const McpRoadTile &t) { return MissingBits(t.tile, t.bits, rtt).Any(); }); };
+		step.explain = [part, rt, rtt]() -> std::string {
+			AutoRestoreBackup cur_company(_current_company, _local_company);
+			for (const auto &[tile, bits] : part) {
+				if (MissingBits(tile, bits, rtt).None()) continue;
+				CommandCost result = McpTestRoadTile(tile, bits, rt);
+				if (result.Failed()) return McpRoadTileError(result, tile, bits, rt);
+			}
+			return {};
+		};
+		step.on_give = [undo, id, part]() { undo->OnGive(id, part); };
+		step.on_result = [undo, id](bool success) { undo->OnResult(id, success); };
+		if (std::ranges::any_of(part, is_foreign)) {
+			on_foreign_roads.push_back(std::move(step));
+			action.steps.pop_back();
+		}
+		i = last;
+	}
+	std::ranges::move(on_foreign_roads, std::back_inserter(action.steps));
+}
+
+static McpGameAction BuildRoadPath(const McpArgs &args)
+{
+	static constexpr size_t MAX_CORNERS = 200;
+	const std::vector<TileIndex> points = McpParsePoints(args.Str("points"));
+	if (points.size() > MAX_CORNERS) throw McpToolError{fmt::format("At most {} points are possible in one call", MAX_CORNERS)};
+	const RoadType rt = McpRoadTypeArg(args);
+	const std::vector<McpRoadTile> road = RoadPathTiles(points, GetRoadTramType(rt));
+
+	McpGameAction action;
+	auto undo = std::make_shared<RoadUndo>(rt);
+	AddRoadCommands(action, road, rt, undo);
 	if (action.steps.empty()) throw McpToolError{"All of this road is already there"};
 
-	/* A corner is a part of both roads which meet there. */
-	std::set<TileIndex> new_tiles;
-	for (const NewRoad &road : roads) {
-		for (size_t i = 0; i < road.missing.size(); i++) {
-			if (road.missing[i].Any()) new_tiles.insert(road.Tile(i));
-		}
-	}
-	const size_t tiles = new_tiles.size();
-
+	const size_t tiles = std::ranges::count_if(road, [rtt = GetRoadTramType(rt)](const McpRoadTile &t) { return MissingBits(t.tile, t.bits, rtt).Any(); });
 	action.all_or_nothing = true;
 	action.retry_vehicle_in_way = VEHICLE_IN_WAY_TIME;
-	auto removed = std::make_shared<bool>(false);
-	action.clean_up = [roads, rt, removed](const std::vector<CommandCost> &results) {
-		if (results.empty()) return;
-		*removed = true;
-		RemoveNewRoads(roads, rt);
-	};
-	action.describe_estimate = [rt, tiles, bend = points.size() > 2](McpJson &json) {
+	action.undo = [undo]() { return undo->Steps(); };
+	action.describe_estimate = [rt, tiles](McpJson &json) {
 		json["road_type"] = McpText(GetRoadTypeInfo(rt)->strings.name);
 		json["tiles_with_new_road"] = tiles;
-		if (bend) json["note"] = "The real cost can be a little lower, because clearing the land of a corner is counted twice";
 	};
-	action.describe = [rt, tiles, removed](McpJson &json, const std::vector<CommandCost> &) {
+	action.describe = [rt, tiles, undo](McpJson &json, const std::vector<CommandCost> &) {
 		json["road_type"] = McpText(GetRoadTypeInfo(rt)->strings.name);
-		if (*removed) {
-			json["note"] = "What was already built is being removed again; the cost is without that";
-		} else {
+		if (json["done"].get<bool>()) {
 			json["tiles_with_new_road"] = tiles;
+		} else if (const std::vector<McpPoint> left = undo->Left(); !left.empty()) {
+			json["left_behind"] = McpTileRows(left);
+			json["note"] = "Not all of the new road could be removed again: 'left_behind' tells where some of it still is. 'cost' and 'net_total' are what was charged for building and removing together";
+		} else {
+			json["note"] = "The new road was removed again. 'cost' and 'net_total' are what was charged for building and removing together";
 		}
 	};
 	return action;
@@ -787,8 +997,9 @@ void McpAddRoadTools(std::vector<McpToolDef> &tools)
 			std::move(params), FindRoadPath});
 
 	McpAddActTool(tools, "build_road_path", "Build a road with corners",
-			"Build a road or tram track along a list of corners, for example a missing piece from find_road_path. Parts which already exist, also bridges and tunnels, are used. A stop, depot or bridge at an end is connected. All or nothing: when a part is not possible, nothing is built. "
-			"Waits some seconds when a vehicle is in the way.",
+			"Build a road or tram track along a list of corners, for example a missing piece from find_road_path. Parts which already exist, also bridges and tunnels, are used. A stop, depot or bridge at an end is connected. Every tile is tested first with everything the road needs there, such as both halves of a corner: when one is not possible, nothing is built and nothing is paid, and the error names the tile. "
+			"Waits some seconds when a vehicle is in the way. If building still fails on the way, for example because somebody else was faster, exactly what was built is removed again; "
+			"building and removing cost money, which the result tells, and trees and fields which were cleared do not come back.",
 			{
 				{"points", McpParamType::String, "The ends and all corners as x,y with a space between them: '10,20 10,35 22,35'", true},
 				McpRoadTypeParam(),
