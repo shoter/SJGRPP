@@ -127,6 +127,7 @@ static const std::function<void(Vehicle *)> *_inspect_new_vehicle = nullptr;
 
 /**
  * Look at a vehicle as it would be bought, without buying it. The vehicle only exists while the function is called.
+ * The vehicle does not have to be on sale (yet).
  * @param tile Tile of depot where the vehicle would be built.
  * @param eid Vehicle type.
  * @param inspect Function which gets the vehicle. It may refit it, but must not remove it.
@@ -165,7 +166,13 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
 	}
 
 	/* Validate the engine type. */
-	if (!(used ? IsUsedEngineBuildable(eid, type, _current_company) : IsEngineBuildable(eid, type, _current_company))) return CommandCost(STR_ERROR_RAIL_VEHICLE_NOT_AVAILABLE + to_underlying(type));
+	const std::function<void(Vehicle *)> *inspect = flags.Test(DoCommandFlag::Execute) ? nullptr : std::exchange(_inspect_new_vehicle, nullptr);
+	if (inspect != nullptr) {
+		const Engine *inspected = Engine::GetIfValid(eid);
+		if (inspected == nullptr || inspected->type != type || !inspected->IsEnabled()) return CommandCost(STR_ERROR_RAIL_VEHICLE_NOT_AVAILABLE + to_underlying(type));
+	} else if (!(used ? IsUsedEngineBuildable(eid, type, _current_company) : IsEngineBuildable(eid, type, _current_company))) {
+		return CommandCost(STR_ERROR_RAIL_VEHICLE_NOT_AVAILABLE + to_underlying(type));
+	}
 
 	/* Validate the cargo type. */
 	if (cargo >= NUM_CARGO && cargo != INVALID_CARGO) return CMD_ERROR;
@@ -201,7 +208,6 @@ static CommandCost BuildVehicle(DoCommandFlags flags, TileIndex tile, EngineID e
 
 	/* If we are refitting, or if someone wants to look at the vehicle, we need to temporarily purchase the vehicle to be able to
 	 * test it. */
-	const std::function<void(Vehicle *)> *inspect = flags.Test(DoCommandFlag::Execute) ? nullptr : std::exchange(_inspect_new_vehicle, nullptr);
 	DoCommandFlags subflags = flags;
 	if ((refitting || inspect != nullptr) && !flags.Test(DoCommandFlag::Execute)) subflags.Set({DoCommandFlag::Execute, DoCommandFlag::AutoReplace});
 

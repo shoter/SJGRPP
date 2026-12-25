@@ -1034,7 +1034,7 @@ static CompanyID GetPreviewCompany(Engine *e)
  *           the vehicle type is disabled for human companies.
  * @return Whether or not a vehicle type is disabled.
  */
-static bool IsVehicleTypeDisabled(VehicleType type, bool ai)
+bool IsVehicleTypeDisabled(VehicleType type, bool ai)
 {
 	switch (type) {
 		case VehicleType::Train: return _settings_game.vehicle.max_trains == 0 || (ai && _settings_game.ai.ai_disable_veh_train);
@@ -1283,6 +1283,84 @@ void EnginesMonthlyLoop()
 			SetWindowClassesDirty(WindowClass::ReplaceVehicle);
 		}
 	}
+}
+
+/** Get the first day of the month which is a number of months after that of a date. */
+static CalTime::Date AddMonths(CalTime::Date date, int months)
+{
+	const CalTime::YearMonthDay ymd = CalTime::ConvertDateToYMD(date);
+	const int total = ymd.year.base() * 12 + ymd.month + months;
+	return CalTime::ConvertYMDToDate(CalTime::Year{total / 12}, total % 12, 1);
+}
+
+/**
+ * Get the day on which #EnginesMonthlyLoop will put an engine on sale for all companies.
+ * @param e The engine.
+ * @return The day, or std::nullopt if it is already on sale or was, or will never be.
+ */
+std::optional<CalTime::Date> GetExpectedGeneralSaleDate(const Engine *e)
+{
+	if (e->flags.Test(EngineFlag::Available) || !e->IsEnabled()) return std::nullopt;
+	const CalTime::Year last = _settings_game.vehicle.no_introduce_vehicles_after;
+	if (last > 0 && e->intro_date >= CalTime::ConvertYMDToDate(last, 0, 1)) return std::nullopt;
+
+	/* The first day of a month at least a year after the introduction. */
+	const CalTime::Date earliest = std::max(e->intro_date + DAYS_IN_YEAR, CalTime::CurDate() + 1);
+	const CalTime::YearMonthDay ymd = CalTime::ConvertDateToYMD(earliest);
+	const CalTime::Date date = AddMonths(earliest, ymd.day > 1 ? 1 : 0);
+	if (CalTime::ConvertDateToYMD(date).year >= _year_engine_aging_stops) return std::nullopt;
+	return date;
+}
+
+/**
+ * Get the age at which #CalcEngineReliability takes an engine off the market, if the settings let engines expire.
+ * @param e The engine.
+ * @return Number of months after the engine went on sale.
+ */
+int GetEngineSaleMonths(const Engine *e)
+{
+	const int months = e->duration_phase_1 + e->duration_phase_2 + e->duration_phase_3;
+	if (e->info.retire_early == 0) return months;
+	return std::min(months, e->duration_phase_1 + e->duration_phase_2 - e->info.retire_early * 12);
+}
+
+/** Get the age of an engine in months to which #GetEngineSaleMonths applies: that of its parent variant if they are synchronised. */
+int GetEngineSaleAge(const Engine *e)
+{
+	while (e->info.variant_id != EngineID::Invalid() && e->info.extra_flags.Test(ExtraEngineFlag::SyncReliability)) e = Engine::Get(e->info.variant_id);
+	return e->age;
+}
+
+/**
+ * Get the day on which an engine will be taken off the market.
+ * @param e The engine.
+ * @return The day, or std::nullopt if that already happened or will never happen.
+ */
+std::optional<CalTime::Date> GetExpectedRetireDate(const Engine *e)
+{
+	if (_settings_game.vehicle.never_expire_vehicles || e->info.base_life == 0xFF) return std::nullopt;
+
+	const int sale_months = GetEngineSaleMonths(e);
+	CalTime::Date date;
+	if (e->flags.Test(EngineFlag::Available)) {
+		if (e->company_avail.None()) return std::nullopt;
+		const int left = sale_months - GetEngineSaleAge(e);
+		if (left <= 0) return std::nullopt;
+		date = AddMonths(CalTime::CurDate(), left);
+	} else {
+		const std::optional<CalTime::Date> sale = GetExpectedGeneralSaleDate(e);
+		if (!sale.has_value()) return std::nullopt;
+		date = AddMonths(*sale, std::max(sale_months, 1));
+	}
+
+	const CalTime::Year year = CalTime::ConvertDateToYMD(date).year;
+	if (year >= _year_engine_aging_stops) return std::nullopt;
+	if (const CalTime::Year last = _settings_game.vehicle.no_expire_vehicles_after; last > 0) {
+		/* The same condition as in RetireEngineIfPossible. */
+		const CalTime::YearMonthDay intro = CalTime::ConvertDateToYMD(e->intro_date);
+		if (year >= last || intro.year.base() * 12 + intro.month + sale_months >= last.base() * 12) return std::nullopt;
+	}
+	return date;
 }
 
 /**

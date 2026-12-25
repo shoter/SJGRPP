@@ -13,6 +13,7 @@
 #include "engine_type.h"
 #include "vehicle_type.h"
 #include "company_type.h"
+#include <optional>
 
 void SetupEngines();
 void StartupEngines();
@@ -36,6 +37,11 @@ inline uint8_t GetOriginalEngineOffset(VehicleType type)
 bool IsEngineBuildable(EngineID engine, VehicleType type, CompanyID company);
 bool IsEngineRefittable(EngineID engine);
 void SetYearEngineAgingStops();
+bool IsVehicleTypeDisabled(VehicleType type, bool ai);
+std::optional<CalTime::Date> GetExpectedGeneralSaleDate(const Engine *e);
+int GetEngineSaleMonths(const Engine *e);
+int GetEngineSaleAge(const Engine *e);
+std::optional<CalTime::Date> GetExpectedRetireDate(const Engine *e);
 void CalcEngineReliability(Engine *e, bool new_month);
 void StartupOneEngine(Engine *e, const CalTime::YearMonthDay &aging_ymd, const CalTime::YearMonthDay &expire_stop_ymd, uint32_t seed, CalTime::Date no_introduce_after_date);
 

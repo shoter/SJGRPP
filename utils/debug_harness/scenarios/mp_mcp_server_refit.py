@@ -49,7 +49,7 @@ def run(ctx):
         return found
 
     for _ in range(5):
-        options = client.tool("list_refit_options", **truck)["refit_options"]
+        options = client.tool("get_engine", **truck)["refit_options"][0]["variants"]
         ctx.check_eq([o["capacity"] for o in options], list(refit_grf.CAPACITIES), "the refits of the model")
         server.wait_ticks(10)
 

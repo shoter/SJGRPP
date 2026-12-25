@@ -83,10 +83,19 @@ struct McpRefitVariant {
 	bool is_present = false;             ///< Whether an existing vehicle has it now.
 	uint length = 0;                     ///< Length, in the units of vehicles; 0 if it is not known.
 	std::optional<Money> running_cost{}; ///< Running costs per year, if they are known.
+
+	/* Only of models, and power and weight only of trains and road vehicles. */
+	uint loading_speed = 0;                     ///< Cargo which is loaded in a step.
+	std::optional<uint16_t> cargo_age_period{}; ///< Time in which the cargo ages, see EngineInfo::cargo_age_period.
+	uint weight = 0;                            ///< Weight without cargo in t.
+	uint cargo_weight = 0;                      ///< Weight of the cargo of a full vehicle in t.
+	uint power = 0;                             ///< Power in hp.
+	uint tractive_effort = 0;                   ///< Maximum tractive effort in N.
 };
 
 /* Refits. */
 std::vector<McpRefitVariant> McpVehicleRefitVariants(const Vehicle *vehicle, CargoType cargo);
+CommandCost McpTestEngine(const Engine *e, const std::vector<CargoType> &cargoes, TileIndex depot, std::vector<std::vector<McpRefitVariant>> &variants);
 std::vector<McpRefitVariant> McpEngineRefitVariants(const Engine *e, CargoType cargo, TileIndex depot, Money *price = nullptr);
 uint8_t McpUnitsToRefit(const Engine *e);
 bool McpHasRefitChoice(const McpArgs &args);

@@ -281,6 +281,7 @@ TEST_CASE("McpGetToolList - the tools are well formed")
 	CHECK(names.contains("get_game_info"));
 	CHECK(names.contains("get_last_disconnect"));
 	CHECK(names.contains("list_refit_options"));
+	CHECK(names.contains("get_engine"));
 
 	/* This one does something to the program of the player, but nothing in the game: it has no cost to estimate. */
 	CHECK(acting.erase("join_last_game") == 1);
@@ -643,4 +644,30 @@ TEST_CASE("MCP - Choice of a refit")
 		CHECK(tool["inputSchema"]["properties"].contains("refit_capacity") == takes_choice);
 		CHECK(tool["inputSchema"]["properties"].contains("refit_subtype") == takes_choice);
 	}
+}
+
+TEST_CASE("MCP - Parameters of the tools for vehicle models")
+{
+	std::map<std::string, McpJson> schemas;
+	for (const McpJson &tool : McpGetToolList()) schemas[tool["name"].get<std::string>()] = tool["inputSchema"];
+
+	const McpJson &engine = schemas.at("get_engine");
+	CHECK(engine["required"] == McpJson{"engine_id"});
+	for (const char *name : {"engine_id", "cargo", "depot_x", "depot_y"}) CHECK(engine["properties"].contains(name));
+
+	/* Refits of models are in get_engine. */
+	const McpJson &refits = schemas.at("list_refit_options");
+	CHECK(refits["required"] == McpJson{"vehicle_id"});
+	CHECK_FALSE(refits["properties"].contains("engine_id"));
+
+	const McpJson &list = schemas.at("list_engines")["properties"];
+	for (const char *name : {"brief", "fields", "introduced_after", "introduced_before"}) CHECK(list.contains(name));
+	for (const char *name : {"purchase_text", "has_refit_variants"}) CHECK(std::ranges::count(list["fields"]["items"]["enum"], McpJson(name)) == 1);
+}
+
+TEST_CASE("MCP - Dates")
+{
+	CHECK(McpDate(McpParseDate("1893-04-01")) == "1893-04-01");
+	CHECK(McpDate(McpParseDate("1896-02-29")) == "1896-02-29");
+	for (const char *text : {"", "1893", "1893-04", "1893-13-01", "1893-02-29", "1893-04-31", "1893-04-01x", "tomorrow"}) CHECK_THROWS_AS(McpParseDate(text), McpToolError);
 }

@@ -9,20 +9,16 @@
 
 #include "stdafx.h"
 #include "mcp_tools_build.h"
-#include "aircraft.h"
-#include "articulated_vehicles.h"
+#include "cargotype.h"
 #include "command_func.h"
-#include "company_base.h"
 #include "company_func.h"
 #include "core/backup_type.hpp"
-#include "depot_base.h"
-#include "depot_map.h"
+#include "economy_func.h"
 #include "engine_base.h"
 #include "engine_func.h"
 #include "ground_vehicle.hpp"
 #include "map_func.h"
 #include "ship.h"
-#include "station_base.h"
 #include "strings_func.h"
 #include "train.h"
 #include "vehicle_base.h"
@@ -123,39 +119,89 @@ std::vector<McpRefitVariant> McpVehicleRefitVariants(const Vehicle *vehicle, Car
 	return variants;
 }
 
+/** Fill in what a vehicle can do as it is now. */
+static void Measure(McpRefitVariant &variant, Vehicle *v, CargoType cargo)
+{
+	variant.capacity = CapacityOf(v, cargo);
+	variant.running_cost = McpRunningCostMoving(v);
+	for (Vehicle *u = v; u != nullptr; u = u->Next()) {
+		if (u->cargo_cap != 0 && u->cargo_type == cargo) {
+			variant.loading_speed += GetLoadAmount(u);
+			if (!variant.cargo_age_period.has_value()) variant.cargo_age_period = u->vcache.cached_cargo_age_period;
+		}
+		if (u->type == VehicleType::Train) {
+			variant.weight += Train::From(u)->GetWeightWithoutCargo();
+			if (u->cargo_cap != 0) variant.cargo_weight += CargoSpec::Get(u->cargo_type)->WeightOfNUnitsInTrain(u->cargo_cap);
+		} else if (u->type == VehicleType::Road) {
+			if (u->cargo_cap != 0) variant.cargo_weight += CargoSpec::Get(u->cargo_type)->WeightOfNUnits(u->cargo_cap);
+		}
+	}
+	if (v->IsGroundVehicle()) {
+		const GroundVehicleCache &cache = *v->GetGroundVehicleCache();
+		if (v->type == VehicleType::Road) variant.weight = cache.cached_weight; // It is empty.
+		variant.length = cache.cached_total_length;
+		variant.power = cache.cached_power;
+		variant.tractive_effort = cache.cached_max_te;
+	}
+}
+
 /**
- * Get the variants in which a new vehicle can carry a cargo, by looking at one which is only built for a moment.
+ * Get the variants in which a new vehicle can carry cargoes, by looking at one which is only built for a moment. It does not have to be on sale.
+ * @param cargoes The cargoes, which it must be able to carry. #INVALID_CARGO stands for the vehicle as it is built.
+ * @param depot Where it would be bought.
+ * @param[out] variants The variants for each of the cargoes.
+ * @return Price of the vehicle without a refit, or why it cannot be built there.
+ */
+CommandCost McpTestEngine(const Engine *e, const std::vector<CargoType> &cargoes, TileIndex depot, std::vector<std::vector<McpRefitVariant>> &variants)
+{
+	AutoRestoreBackup cur_company(_current_company, _local_company);
+	const auto inspect = [&](Vehicle *v) {
+		const uint8_t count = McpUnitsToRefit(e);
+		const auto refit = [&](DoCommandFlags flags, CargoType cargo, uint8_t subtype) { return CmdRefitVehicle(flags, v->index, cargo, subtype, false, false, count); };
+		/* First all prices, as they depend on what the vehicle carried before. */
+		for (CargoType cargo : cargoes) {
+			std::vector<McpRefitVariant> &list = variants.emplace_back(cargo == INVALID_CARGO ? std::vector<McpRefitVariant>(1) : ListVariants(v, cargo));
+			for (McpRefitVariant &variant : list) {
+				variant.is_default = variant.subtype == 0;
+				if (cargo == INVALID_CARGO || (variant.subtype == v->cargo_subtype && cargo == e->GetDefaultCargoType())) continue;
+				if (const CommandCost cost = refit(DoCommandFlag::QueryCost, cargo, variant.subtype); cost.Succeeded()) variant.cost = cost.GetCost();
+			}
+		}
+		/* Then what it can do as it is bought, as some models carry something else after a refit to the cargo which they had before. */
+		const auto is_unchanged = [&, subtype = v->cargo_subtype](CargoType cargo, const McpRefitVariant &variant) {
+			return cargo == INVALID_CARGO || (cargo == e->GetDefaultCargoType() && variant.subtype == 0 && subtype == 0);
+		};
+		for (size_t i = 0; i < cargoes.size(); i++) {
+			for (McpRefitVariant &variant : variants[i]) {
+				if (is_unchanged(cargoes[i], variant)) Measure(variant, v, cargoes[i]);
+			}
+		}
+		for (size_t i = 0; i < cargoes.size(); i++) {
+			for (McpRefitVariant &variant : variants[i]) {
+				if (is_unchanged(cargoes[i], variant)) continue;
+				refit({DoCommandFlag::Execute, DoCommandFlag::AutoReplace}, cargoes[i], variant.subtype);
+				Measure(variant, v, cargoes[i]);
+			}
+		}
+	};
+	variants.clear();
+	return InspectNewVehicle(depot, e->index, inspect);
+}
+
+/**
+ * Get the variants in which a new vehicle can carry a cargo.
  * @param depot Where it would be bought.
  * @param[out] price Price of the vehicle without a refit.
- * @throws McpToolError when it cannot be bought there, or cannot carry the cargo.
+ * @throws McpToolError when it cannot be built there, or cannot carry the cargo.
  */
 std::vector<McpRefitVariant> McpEngineRefitVariants(const Engine *e, CargoType cargo, TileIndex depot, Money *price)
 {
 	if (cargo == INVALID_CARGO || McpEngineCapacity(e, cargo) == 0) throw McpToolError{fmt::format("'{}' cannot carry {}", McpEngineName(e->index), cargo == INVALID_CARGO ? "cargo" : McpCargoName(cargo))};
-
-	AutoRestoreBackup cur_company(_current_company, _local_company);
-	std::vector<McpRefitVariant> variants;
-	const auto inspect = [&](Vehicle *v) {
-		variants = ListVariants(v, cargo);
-		const uint8_t count = McpUnitsToRefit(e);
-		const auto refit = [&](DoCommandFlags flags, uint8_t subtype) { return CmdRefitVehicle(flags, v->index, cargo, subtype, false, false, count); };
-		/* First all prices, as they depend on what the vehicle carried before. */
-		for (McpRefitVariant &variant : variants) {
-			variant.is_default = variant.subtype == 0;
-			if (variant.subtype == v->cargo_subtype && cargo == e->GetDefaultCargoType()) continue;
-			if (const CommandCost cost = refit(DoCommandFlag::QueryCost, variant.subtype); cost.Succeeded()) variant.cost = cost.GetCost();
-		}
-		for (McpRefitVariant &variant : variants) {
-			refit({DoCommandFlag::Execute, DoCommandFlag::AutoReplace}, variant.subtype);
-			variant.capacity = CapacityOf(v, cargo);
-			variant.running_cost = McpRunningCostMoving(v);
-			if (v->IsGroundVehicle()) variant.length = v->GetGroundVehicleCache()->cached_total_length;
-		}
-	};
-	CommandCost cost = InspectNewVehicle(depot, e->index, inspect);
+	std::vector<std::vector<McpRefitVariant>> variants;
+	CommandCost cost = McpTestEngine(e, {cargo}, depot, variants);
 	if (cost.Failed()) throw McpToolError{fmt::format("'{}' cannot be bought at ({}, {}): {}", McpEngineName(e->index), TileX(depot), TileY(depot), McpFailureText(cost))};
 	if (price != nullptr) *price = cost.GetCost();
-	return variants;
+	return std::move(variants.front());
 }
 
 /** Get the number of units to refit after buying a model, as the game does: free wagons which a train took stay as they are, all parts of ships are refitted. */
@@ -204,96 +250,39 @@ const McpRefitVariant &McpChooseRefit(const McpArgs &args, const std::vector<Mcp
 /** The parameters which #McpChooseRefit reads. */
 void McpAddRefitParams(std::vector<McpParam> &params, const std::string &otherwise)
 {
-	params.push_back({"refit_capacity", McpParamType::Integer, "For models with several refits for the same cargo, such as trams with more or fewer wagons: take the one with exactly this capacity, see list_refit_options. " + otherwise, false, {}, 0, INT32_MAX});
-	params.push_back({"refit_subtype", McpParamType::Integer, "Instead of refit_capacity: the subtype of the refit, from list_refit_options", false, {}, 0, UINT8_MAX});
+	params.push_back({"refit_capacity", McpParamType::Integer, "For models with several refits for the same cargo, such as trams with more or fewer wagons: take the one with exactly this capacity, see get_engine. " + otherwise, false, {}, 0, INT32_MAX});
+	params.push_back({"refit_subtype", McpParamType::Integer, "Instead of refit_capacity: the subtype of the refit, from get_engine or list_refit_options", false, {}, 0, UINT8_MAX});
 }
 
 /* ---- The tool ---- */
 
-/** Get the variants of a new vehicle, in whatever depot of the company it can be bought. */
-static std::vector<McpRefitVariant> VariantsInAnyDepot(const Engine *e, CargoType cargo)
-{
-	std::string error;
-	auto attempt = [&](TileIndex tile) -> std::vector<McpRefitVariant> {
-		try {
-			return McpEngineRefitVariants(e, cargo, tile);
-		} catch (const McpToolError &failure) {
-			if (error.empty()) error = failure.message;
-			return {};
-		}
-	};
-
-	if (e->type == VehicleType::Aircraft) {
-		for (const Station *st : Station::Iterate()) {
-			if (st->owner != _local_company || !st->facilities.Test(StationFacility::Airport)) continue;
-			for (uint i = 0; i < st->airport.GetNumHangars(); i++) {
-				if (auto variants = attempt(st->airport.GetHangarTile(i)); !variants.empty()) return variants;
-			}
-		}
-	} else {
-		for (const Depot *d : Depot::Iterate()) {
-			if (!IsDepotTile(d->xy) || !IsTileOwner(d->xy, _local_company) || GetDepotVehicleType(d->xy) != e->type) continue;
-			if (auto variants = attempt(d->xy); !variants.empty()) return variants;
-		}
-	}
-	if (!error.empty()) throw McpToolError{std::move(error)};
-	throw McpToolError{fmt::format("The variants of a model are only known where it can be bought, and the company has no depot or hangar for '{}'; build one, or give 'vehicle_id' of an existing vehicle", McpEngineName(e->index))};
-}
-
 static McpToolResult ListRefitOptions(const McpArgs &args)
 {
-	if (args.Has("engine_id") == args.Has("vehicle_id")) throw McpToolError{"Give either 'engine_id' or 'vehicle_id'"};
-	const std::optional<CargoType> asked = McpCargoArg(args);
-
-	McpJson json;
-	CargoType cargo = asked.value_or(INVALID_CARGO);
-	std::vector<McpRefitVariant> variants;
-	if (args.Has("vehicle_id")) {
-		if (args.Has("depot_x") || args.Has("depot_y")) throw McpToolError{"The depot is only for 'engine_id'"};
-		const Vehicle *v = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(args.Int("vehicle_id", 0))));
-		if (v == nullptr || !IsCompanyBuildableVehicleType(v) || !v->IsPrimaryVehicle()) throw McpToolError{fmt::format("There is no vehicle with id {}, use list_vehicles", args.Int("vehicle_id", 0))};
-		for (const Vehicle *u = v; u != nullptr && cargo == INVALID_CARGO; u = u->Next()) {
-			if (u->cargo_cap != 0) cargo = u->cargo_type;
-		}
-		if (cargo == INVALID_CARGO) throw McpToolError{fmt::format("The vehicle {} carries nothing now, give the 'cargo'", v->index.base())};
-		variants = McpVehicleRefitVariants(v, cargo);
-		json["vehicle_id"] = v->index.base();
-	} else {
-		if (!Company::IsValidID(_local_company)) throw McpToolError{"The player has no company; only the refits of existing vehicles are known, give 'vehicle_id'"};
-		const Engine *e = McpBuyableEngineArg(args);
-		if (cargo == INVALID_CARGO) cargo = e->GetDefaultCargoType();
-		if (args.Has("depot_x") || args.Has("depot_y")) {
-			variants = McpEngineRefitVariants(e, cargo, McpDepotArg(args, e->type, McpEngineName(e->index)));
-		} else {
-			variants = VariantsInAnyDepot(e, cargo);
-		}
-		json["engine_id"] = e->index.base();
+	const Vehicle *v = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(args.Int("vehicle_id", 0))));
+	if (v == nullptr || !IsCompanyBuildableVehicleType(v) || !v->IsPrimaryVehicle()) throw McpToolError{fmt::format("There is no vehicle with id {}, use list_vehicles", args.Int("vehicle_id", 0))};
+	CargoType cargo = McpCargoArg(args).value_or(INVALID_CARGO);
+	for (const Vehicle *u = v; u != nullptr && cargo == INVALID_CARGO; u = u->Next()) {
+		if (u->cargo_cap != 0) cargo = u->cargo_type;
 	}
+	if (cargo == INVALID_CARGO) throw McpToolError{fmt::format("The vehicle {} carries nothing now, give the 'cargo'", v->index.base())};
 
-	json["cargo"] = McpCargoName(cargo);
 	McpJson list = McpJson::array();
-	for (const McpRefitVariant &variant : variants) {
+	for (const McpRefitVariant &variant : McpVehicleRefitVariants(v, cargo)) {
 		McpJson item = {{"subtype", variant.subtype}, {"capacity", variant.capacity}, {"refit_cost", McpMoney(variant.cost)}};
 		if (!variant.text.empty()) item["text"] = variant.text;
-		if (variant.length != 0) item["length_tiles"] = static_cast<double>(variant.length) / TILE_SIZE;
-		if (variant.running_cost.has_value()) item["running_cost_per_year"] = McpMoney(*variant.running_cost);
 		if (variant.is_default) item["default"] = true;
 		if (variant.is_present) item["present"] = true;
 		list.push_back(std::move(item));
 	}
-	json["refit_options"] = std::move(list);
-	return json;
+	return McpJson{{"vehicle_id", v->index.base()}, {"cargo", McpCargoName(cargo)}, {"refit_options", std::move(list)}};
 }
 
 void McpAddRefitTools(std::vector<McpToolDef> &tools)
 {
-	tools.push_back({"list_refit_options", "Refits for a cargo",
-			"List the refits of a model or of an existing vehicle for one cargo. Some models have several for the same cargo, such as trams with 4, 9 or 15 wagons, with other capacities, lengths and running costs. 'default' is what a refit does without a choice: the first one for new vehicles, for existing ones the one which fits best to the present one. Choose with 'refit_capacity' or 'refit_subtype' in buy_vehicles and refit_vehicles. Length and running costs are only known for models.",
+	tools.push_back({"list_refit_options", "Refits of a vehicle",
+			"List the refits of an existing vehicle for one cargo. Some have several for the same cargo, such as trams with 4, 9 or 15 wagons, with other capacities. 'present' is the refit it has now, 'default' the one it gets without a choice: that which fits best to the present one. Choose with 'refit_capacity' or 'refit_subtype' in refit_vehicles. For models, also those which are not on sale, use get_engine.",
 			{
-				{"engine_id", McpParamType::Integer, "Id of a model which can be bought, from list_engines", false, {}, 0, UINT16_MAX},
-				{"vehicle_id", McpParamType::Integer, "Instead of engine_id: id of an existing vehicle"},
-				McpCargoParam("The cargo, by default that of the model or of the vehicle"),
-				McpCoordinateParam("depot_x", "For engine_id: tile of the depot or hangar in which it would be bought, any of the company by default", false),
-				McpCoordinateParam("depot_y", "See depot_x", false),
+				{"vehicle_id", McpParamType::Integer, "Id of the vehicle, from list_vehicles", true},
+				McpCargoParam("The cargo, by default that of the vehicle"),
 			}, ListRefitOptions});
 }

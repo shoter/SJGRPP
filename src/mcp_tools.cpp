@@ -91,6 +91,7 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddOperateTools(list);
 		McpAddOrderTools(list);
 		McpAddPlanTools(list);
+		McpAddEngineTools(list);
 		McpAddRefitTools(list);
 		McpAddManageTools(list);
 		McpAddTimetableTools(list);
@@ -956,7 +957,28 @@ uint McpEngineCapacity(const Engine *e, CargoType cargo)
 	return GetCapacityOfArticulatedParts(e->index, cargo)[cargo];
 }
 
-static McpJson EngineToJson(const Engine *e, std::optional<CargoType> asked)
+/** Get the text which a NewGRF adds to the purchase window for a model, with its lines; empty if there is none. */
+std::string McpPurchaseText(EngineID engine)
+{
+	extern std::optional<std::string> GetNewGRFAdditionalText(EngineID engine);
+
+	const std::optional<std::string> text = GetNewGRFAdditionalText(engine);
+	if (!text.has_value()) return {};
+	std::string result;
+	for (size_t start = 0; start < text->size();) {
+		const size_t end = std::min(text->find('\n', start), text->size());
+		if (const std::string line = McpCleanText(std::string_view(*text).substr(start, end - start)); !line.empty()) result += (result.empty() ? "" : "\n") + line;
+		start = end + 1;
+	}
+	return result;
+}
+
+/** The fields of a model in lists, and the most important ones of them. */
+static const std::vector<std::string_view> ENGINE_FIELDS{"name", "type", "wagon", "rail_types", "road_type", "aircraft_type", "range_tiles", "introduced", "price", "running_cost_per_year", "max_speed",
+		"power_hp", "weight_t", "tractive_effort_kn", "reliability_percent", "lifetime_years", "cargo", "capacity", "mail_capacity", "capacity_after_refit", "refittable_to", "has_refit_variants", "purchase_text", "available_to_companies"};
+static const std::vector<std::string_view> ENGINE_BRIEF_FIELDS{"name", "introduced", "price", "running_cost_per_year", "max_speed", "capacity", "has_refit_variants"};
+
+McpJson McpEngineToJson(const Engine *e, std::optional<CargoType> asked)
 {
 	const CargoType cargo = e->GetDefaultCargoType();
 	uint16_t mail = 0;
@@ -1012,7 +1034,8 @@ static McpJson EngineToJson(const Engine *e, std::optional<CargoType> asked)
 	if (mail != 0) json["mail_capacity"] = mail;
 	if (asked.has_value() && *asked != cargo) json["capacity_after_refit"] = {{"cargo", McpCargoName(*asked)}, {"capacity", McpEngineCapacity(e, *asked)}};
 	json["refittable_to"] = McpCargoNames(e->info.refit_mask);
-	if (HasRefitSubtypeTexts(e->index)) json["may_have_refit_options"] = true;
+	json["has_refit_variants"] = HasRefitSubtypeTexts(e->index);
+	if (std::string text = McpPurchaseText(e->index); !text.empty()) json["purchase_text"] = std::move(text);
 	json["available_to_companies"] = McpCompanies(e->company_avail);
 	return json;
 }
@@ -1023,12 +1046,15 @@ static McpToolResult ListEngines(const McpArgs &args)
 	const std::optional<CargoType> cargo = McpCargoArg(args);
 	const std::optional<CompanyID> company = McpCompanyArg(args);
 	const bool all = args.Bool("include_unavailable", false);
+	const CalTime::Date after = args.Has("introduced_after") ? McpParseDate(args.Str("introduced_after")) : CalTime::Date{INT32_MIN};
+	const CalTime::Date before = args.Has("introduced_before") ? McpParseDate(args.Str("introduced_before")) : CalTime::Date{INT32_MAX};
 	const CompanyID buyer = company.has_value() ? *company : (Company::IsValidID(_local_company) ? _local_company : OWNER_DEITY);
 
 	std::vector<const Engine *> engines;
 	for (const Engine *e : Engine::Iterate()) {
 		if (e->type >= VehicleType::CompanyEnd || !e->IsEnabled()) continue;
 		if (type.has_value() && e->type != *type) continue;
+		if (e->intro_date < after || e->intro_date > before) continue;
 		if (cargo.has_value() && e->GetDefaultCargoType() != *cargo && !e->info.refit_mask.Test(*cargo)) continue;
 		if (!all && !IsEngineBuildable(e->index, e->type, buyer)) continue;
 		if (!McpNameMatches(args, McpCleanText(GetString(STR_ENGINE_NAME, PackEngineNameDParam(e->index, EngineNameContext::Generic))))) continue;
@@ -1046,7 +1072,13 @@ static McpToolResult ListEngines(const McpArgs &args)
 			return McpEngineCapacity(e, cargo.value_or(e->GetDefaultCargoType()));
 		});
 	}
-	return McpPage(args, "engines", engines, 50, [&](const Engine *e) { return EngineToJson(e, cargo); });
+	return McpPage(args, "engines", engines, 50, [&](const Engine *e) {
+		McpJson json = McpEngineToJson(e, cargo);
+		/* Short results have only one capacity, that which the client asked for. */
+		if (args.Bool("brief", false) && json.contains("capacity_after_refit")) json["capacity"] = json["capacity_after_refit"]["capacity"];
+		McpKeepFields(json, args, ENGINE_BRIEF_FIELDS);
+		return json;
+	});
 }
 
 void McpAddGameTools(std::vector<McpToolDef> &tools)
@@ -1078,11 +1110,14 @@ void McpAddGameTools(std::vector<McpToolDef> &tools)
 		McpCargoParam("Only engines which can carry this cargo, also after a refit"),
 		McpNameParam(),
 		{"include_unavailable", McpParamType::Boolean, "Also list models which cannot be bought (yet or any more)"},
+		{"introduced_after", McpParamType::String, "Only models introduced on this day or later, like '1950-12-31'; for what comes next give today and include_unavailable. All companies can buy a model about a year after that day, see get_engine"},
+		{"introduced_before", McpParamType::String, "Only models introduced on this day or earlier"},
 		{"sort_by", McpParamType::String, "Order of the results; capacity is that of the cargo in 'cargo'", false, ENGINE_SORTS},
 		{"descending", McpParamType::Boolean, "Largest value first"},
 	};
+	McpAddFieldParams(params, ENGINE_FIELDS, ENGINE_BRIEF_FIELDS);
 	McpAddPageParams(params, 50, 200);
 	tools.push_back({"list_engines", "Vehicle models",
-			"List the vehicle models (locomotives, wagons, road vehicles, ships, aircraft) which can be bought, with price, speed, power, capacity, running costs and reliability. With 'cargo', also the capacity after a refit to that cargo; where may_have_refit_options is set, list_refit_options tells whether there are refits with other capacities. Used vehicles are in list_used_vehicles.",
+			"List the vehicle models (locomotives, wagons, road vehicles, ships, aircraft) which can be bought, with price, speed, power, capacity, running costs and reliability. With 'cargo', also the capacity after a refit to that cargo; where has_refit_variants is true, the model can have several refits for the same cargo with other capacities: get_engine lists them. 'brief' or 'fields' keep long lists small; with 'brief' and 'cargo', the capacity is that for this cargo. Used vehicles are in list_used_vehicles.",
 			std::move(params), ListEngines});
 }
