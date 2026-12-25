@@ -93,6 +93,14 @@ struct McpRefitVariant {
 	uint tractive_effort = 0;                   ///< Maximum tractive effort in N.
 };
 
+/** The refits for several cargoes; those with the same variants are one entry. */
+class McpRefitGroups {
+	std::vector<std::pair<CargoTypes, McpJson>> groups; ///< The cargoes and their variants.
+public:
+	void Add(CargoType cargo, McpJson variants);
+	McpJson ToJson() const;
+};
+
 /* Refits. */
 std::vector<McpRefitVariant> McpVehicleRefitVariants(const Vehicle *vehicle, CargoType cargo);
 CommandCost McpTestEngine(const Engine *e, const std::vector<CargoType> &cargoes, TileIndex depot, std::vector<std::vector<McpRefitVariant>> &variants);

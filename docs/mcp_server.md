@@ -57,7 +57,7 @@ Two copies of the game on one computer need different ports.
 | `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. |
 | `find_tiles`, `get_map_overview` | Search the whole map for tiles, also as rows such as `y=1776, x 921..1008`; a coarse map with terrain, heights and built-up areas. |
 | `get_engine` | Everything about one vehicle model, also when it is not on sale yet or any more: whether and when it can be bought, the text of the purchase window, and all refits with capacity, length, running costs, weight and power. Some models have several refits for the same cargo, such as trams with 4, 9 or 15 wagons. |
-| `list_refit_options` | The refits of an existing vehicle for one cargo, with the one it has now. |
+| `list_refit_options` | The refits of an existing vehicle for all cargoes or for one, with the one it has now. |
 | `list_cargoes`, `list_engines`, `list_subsidies`, `list_sectors` | Payment, vehicles which can be bought, subsidies, sectors. |
 
 The lists of towns, industries, stations and vehicles can be limited to the surroundings of a tile (`near_x`, `near_y`,

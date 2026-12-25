@@ -15,9 +15,9 @@ from ottd import free_port  # noqa: E402
 
 
 def state(client: McpClient, vehicle: int) -> dict:
-    """What a vehicle can carry, and its length."""
+    """What a vehicle can carry, and its length; aircraft have none."""
     v = client.tool("get_vehicle", id=vehicle)
-    return {"cargo": {name: c["capacity"] for name, c in v["cargo"].items()}, "length": v["length_tiles"]}
+    return {"cargo": {name: c["capacity"] for name, c in v["cargo"].items()}, "length": v.get("length_tiles")}
 
 
 def fleet(client: McpClient) -> int:
@@ -126,10 +126,25 @@ def run(ctx):
     ctx.check_eq(refit(small, "Wood", refit_subtype=0), (20, 0), "and small again")
     ctx.check_eq(refit(big, "Coal"), (60, 2), "with another cargo it keeps its size")
     ctx.check_eq(refit(small, "Coal"), (20, 0), "also the small one")
-    options = client.tool("list_refit_options", vehicle_id=big, cargo="Wood")["refit_options"]
+    options = client.tool("list_refit_options", vehicle_id=big, cargo="Wood")["refit_options"][0]["variants"]
     ctx.check_eq([(o["capacity"], o.get("default", False), o.get("present", False)) for o in options], [(20, False, False), (40, False, False), (60, True, False)], "of a vehicle, the default is the present size")
-    options = client.tool("list_refit_options", vehicle_id=big)["refit_options"]
-    ctx.check_eq([o.get("present", False) for o in options], [False, False, True], "what it has now is marked")
+    fields = ("cargo_type", "cargo_subtype", "cargo_cap", "refit_cap", "next")
+    def parts() -> list:
+        """What a list must not change, for all parts of the vehicle."""
+        found, part = [], big
+        while part is not None:
+            found.append(b.obj("vehicle", part, *fields))
+            part = found[-1]["next"]["id"] if found[-1]["next"] else None
+        return found
+    before = (parts(), state(client, big), money(client))
+    listed = client.tool("list_refit_options", vehicle_id=big)
+    ctx.check_eq((parts(), state(client, big), money(client)), before, "a list changes no part of the vehicle and costs nothing")
+    ctx.check_eq((listed["engine_id"], listed["model"]), (model["id"], refit_grf.NAME), "the model of the vehicle")
+    ctx.check_eq(listed["current"], [{"cargo": "Coal", "capacity": 60, "refit_subtype": 2, "refit_text": refit_grf.TEXTS[2]}], "what it carries now")
+    ctx.check_eq([g["cargoes"] for g in listed["refit_options"]], [["Coal"], ["Wood"]], "all cargoes, first that which it carries")
+    ctx.check_eq([[(o["capacity"], o.get("present", False)) for o in g["variants"]] for g in listed["refit_options"]],
+                 [[(20, False), (40, False), (60, True)], [(20, False), (40, False), (60, False)]], "all sizes of each, and what it has now is marked")
+    ctx.check(client.tool_error("list_refit_options", vehicle_id=big, cargo="Mail"), "a cargo which the vehicle cannot carry")
     before = [state(client, v) for v in (small, big)]
     error = client.tool_error("refit_vehicles", vehicle_ids=[small, big], cargo="Wood", refit_capacity=50)
     ctx.check("possible: 20, 40, 60" in (error or "") and [state(client, v) for v in (small, big)] == before, f"nothing is refitted: {error}")
@@ -157,6 +172,19 @@ def run(ctx):
         if "Wood" in state(client, big)["cargo"]:
             break
     ctx.check_eq(state(client, big), {"cargo": {"Wood": 60}, "length": lengths[2]}, "refitted by its order, with the same size")
+
+    # An aircraft carries mail next to its passengers, which is not its refit.
+    ax, ay = find_site(b, 5, 4, [(x, y, 10, 5)])
+    hangar = client.tool("build_airport", x=ax, y=ay, airport_type="commuter")["hangars"][0]
+    plane = min((e for e in client.tool("list_engines", type="aircraft", limit=200)["engines"] if e["cargo"] == "Passengers" and "Mail" in e["refittable_to"]), key=lambda e: e["price"])
+    v = client.tool("buy_vehicles", engine_id=plane["id"], depot_x=hangar["x"], depot_y=hangar["y"])["vehicle_ids"][0]
+    listed = client.tool("list_refit_options", vehicle_id=v)
+    ctx.check_eq({c["cargo"]: c["capacity"] for c in listed["current"]}, state(client, v)["cargo"], "what the aircraft carries")
+    ctx.check_eq([g["cargoes"] for g in listed["refit_options"] if any(o.get("present") for o in g["variants"])], [["Passengers"]], "only the passengers are its refit")
+    cargoes = [c for g in listed["refit_options"] for c in g["cargoes"]]
+    ctx.check(len(cargoes) == len(set(cargoes)) and set(plane["refittable_to"]) <= set(cargoes), f"each cargo once ({cargoes})")
+    variants = [g["variants"] for g in listed["refit_options"]]
+    ctx.check(all(v not in variants[:i] for i, v in enumerate(variants)), "no two entries have the same refits")
 
     # The refit cannot be paid: the new vehicle is sold again.
     price = client.tool("estimate_cost", tool="buy_vehicles", arguments={**truck, **depot})["cost"]

@@ -51,9 +51,10 @@ static uint CapacityOf(const Vehicle *v, CargoType cargo, bool only_unit = false
 	return capacity;
 }
 
-/** Get the first part of a vehicle which is made for a cargo, nullptr if there is none. */
+/** Get the first part of a vehicle which is refitted to a cargo, nullptr if there is none. The mail which an aircraft carries next to its cargo is none. */
 static const Vehicle *PartFor(const Vehicle *v, CargoType cargo)
 {
+	if (v->type == VehicleType::Aircraft) return v->cargo_type == cargo ? v : nullptr;
 	while (v != nullptr && (v->cargo_type != cargo || !v->GetEngine()->CanCarryCargo())) v = v->Next();
 	return v;
 }
@@ -254,35 +255,85 @@ void McpAddRefitParams(std::vector<McpParam> &params, const std::string &otherwi
 	params.push_back({"refit_subtype", McpParamType::Integer, "Instead of refit_capacity: the subtype of the refit, from get_engine or list_refit_options", false, {}, 0, UINT8_MAX});
 }
 
+/** Add the variants for a cargo, or for none with #INVALID_CARGO. */
+void McpRefitGroups::Add(CargoType cargo, McpJson variants)
+{
+	auto it = std::ranges::find(this->groups, variants, &std::pair<CargoTypes, McpJson>::second);
+	if (it == this->groups.end()) it = this->groups.insert(this->groups.end(), {CargoTypes{}, std::move(variants)});
+	if (cargo != INVALID_CARGO) it->first.Set(cargo);
+}
+
+/** Get the list for the client, in the order in which the cargoes were added. */
+McpJson McpRefitGroups::ToJson() const
+{
+	McpJson list = McpJson::array();
+	for (const auto &[cargoes, variants] : this->groups) list.push_back({{"cargoes", McpCargoNames(cargoes)}, {"variants", variants}});
+	return list;
+}
+
 /* ---- The tool ---- */
 
 static McpToolResult ListRefitOptions(const McpArgs &args)
 {
 	const Vehicle *v = Vehicle::GetIfValid(VehicleID(static_cast<uint32_t>(args.Int("vehicle_id", 0))));
 	if (v == nullptr || !IsCompanyBuildableVehicleType(v) || !v->IsPrimaryVehicle()) throw McpToolError{fmt::format("There is no vehicle with id {}, use list_vehicles", args.Int("vehicle_id", 0))};
-	CargoType cargo = McpCargoArg(args).value_or(INVALID_CARGO);
-	for (const Vehicle *u = v; u != nullptr && cargo == INVALID_CARGO; u = u->Next()) {
-		if (u->cargo_cap != 0) cargo = u->cargo_type;
-	}
-	if (cargo == INVALID_CARGO) throw McpToolError{fmt::format("The vehicle {} carries nothing now, give the 'cargo'", v->index.base())};
 
-	McpJson list = McpJson::array();
-	for (const McpRefitVariant &variant : McpVehicleRefitVariants(v, cargo)) {
-		McpJson item = {{"subtype", variant.subtype}, {"capacity", variant.capacity}, {"refit_cost", McpMoney(variant.cost)}};
-		if (!variant.text.empty()) item["text"] = variant.text;
-		if (variant.is_default) item["default"] = true;
-		if (variant.is_present) item["present"] = true;
-		list.push_back(std::move(item));
+	/* What it carries now comes first; trains can carry several cargoes. */
+	std::vector<CargoType> cargoes;
+	McpJson current = McpJson::array();
+	for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
+		if (u->cargo_cap == 0 || std::ranges::find(cargoes, u->cargo_type) != cargoes.end()) continue;
+		cargoes.push_back(u->cargo_type);
+		McpJson item = {{"cargo", McpCargoName(u->cargo_type)}};
+		item.update(McpRefitState(v, u->cargo_type));
+		current.push_back(std::move(item));
 	}
-	return McpJson{{"vehicle_id", v->index.base()}, {"cargo", McpCargoName(cargo)}, {"refit_options", std::move(list)}};
+
+	if (const std::optional<CargoType> asked = McpCargoArg(args); asked.has_value()) {
+		cargoes = {*asked};
+	} else {
+		CargoTypes possible{};
+		for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
+			for (CargoType cargo : u->GetEngine()->info.refit_mask) {
+				if (!possible.Test(cargo) && McpEngineCapacity(u->GetEngine(), cargo) != 0) possible.Set(cargo);
+			}
+		}
+		/* Such as the mail of an aircraft, which it carries next to the cargo of the refit. */
+		std::erase_if(cargoes, [&](CargoType cargo) {
+			for (const Vehicle *u = v; u != nullptr; u = u->Next()) {
+				if (McpEngineCapacity(u->GetEngine(), cargo) != 0) return false;
+			}
+			return true;
+		});
+		for (CargoType cargo : possible) {
+			if (std::ranges::find(cargoes, cargo) == cargoes.end()) cargoes.push_back(cargo);
+		}
+		if (cargoes.empty()) throw McpToolError{fmt::format("The vehicle {} cannot carry any cargo", v->index.base())};
+	}
+
+	McpRefitGroups groups;
+	for (CargoType cargo : cargoes) {
+		McpJson variants = McpJson::array();
+		for (const McpRefitVariant &variant : McpVehicleRefitVariants(v, cargo)) {
+			/* As in get_engine: some trucks have bodies with which they carry nothing of certain cargoes. */
+			if (variant.capacity == 0 && !variant.is_default && !variant.is_present) continue;
+			McpJson item = {{"subtype", variant.subtype}, {"capacity", variant.capacity}, {"refit_cost", McpMoney(variant.cost)}};
+			if (!variant.text.empty()) item["text"] = variant.text;
+			if (variant.is_default) item["default"] = true;
+			if (variant.is_present) item["present"] = true;
+			variants.push_back(std::move(item));
+		}
+		groups.Add(cargo, std::move(variants));
+	}
+	return McpJson{{"vehicle_id", v->index.base()}, {"engine_id", v->engine_type.base()}, {"model", McpEngineName(v->engine_type)}, {"current", std::move(current)}, {"refit_options", groups.ToJson()}};
 }
 
 void McpAddRefitTools(std::vector<McpToolDef> &tools)
 {
 	tools.push_back({"list_refit_options", "Refits of a vehicle",
-			"List the refits of an existing vehicle for one cargo. Some have several for the same cargo, such as trams with 4, 9 or 15 wagons, with other capacities. 'present' is the refit it has now, 'default' the one it gets without a choice: that which fits best to the present one. Choose with 'refit_capacity' or 'refit_subtype' in refit_vehicles. For models, also those which are not on sale, use get_engine.",
+			"List the refits of an existing vehicle, for all cargoes or for one. It can be anywhere; only refit_vehicles needs it stopped in a depot. Some have several for the same cargo, such as trams with 4, 9 or 15 wagons, with other capacities. 'current' is what it carries now. Cargoes with the same refits are one entry. 'present' is the refit it has now, 'default' the one it gets without a choice: that which fits best to the present one. Choose with 'refit_capacity' or 'refit_subtype' in refit_vehicles. Lengths and running costs of the refits, and models without a vehicle, are in get_engine.",
 			{
 				{"vehicle_id", McpParamType::Integer, "Id of the vehicle, from list_vehicles", true},
-				McpCargoParam("The cargo, by default that of the vehicle"),
+				McpCargoParam("Only the refits for this cargo; all cargoes by default"),
 			}, ListRefitOptions});
 }
