@@ -14,6 +14,7 @@ Written by the *Performance history* workflow after every full test run on `main
 
 | Commit | Date | Result | Game loop avg | Game loop p95 | Server memory max | Command round trip p95 | Vehicles (max) |
 |---|---|---|---|---|---|---|---|
+| [`f5fcfc8`](https://github.com/shoter/SJGRPP/commit/f5fcfc8c81e522c0bd5b1be37763af69b674e0c1) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/52015085515) | 0.07 ms | 0.08 ms | 57.7 MB | 94 ms | 46 |
 | [`4e52690`](https://github.com/shoter/SJGRPP/commit/4e526906da6aab4833aaecc03e1b5d9f7d081096) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51973495169) | 0.09 ms | 0.10 ms | 48.3 MB | 99 ms | 46 |
 | [`f4da792`](https://github.com/shoter/SJGRPP/commit/f4da792edf60a4471330e107c3d59f5a7eef36de) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51867492899) | 0.08 ms | 0.09 ms | 48.0 MB | 92 ms | 46 |
 | [`9add9bf`](https://github.com/shoter/SJGRPP/commit/9add9bf0c01f226a5ec29335e552b0f67d0767bc) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51857430011) | 0.11 ms | 0.16 ms | 57.6 MB | 95 ms | 46 |
@@ -43,12 +44,12 @@ Written by the *Performance history* workflow after every full test run on `main
 | [`3bbdc77`](https://github.com/shoter/SJGRPP/commit/3bbdc779483e471626d3c71ca71d4679579408f6) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50635076718) | 0.09 ms | 0.10 ms | 47.5 MB | 91 ms | 46 |
 | [`dbd63fb`](https://github.com/shoter/SJGRPP/commit/dbd63fb7e5acf188ffe7591eaa22528052b5d515) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50617464567) | 0.07 ms | 0.09 ms | 47.3 MB | 91 ms | 46 |
 | [`ebdb699`](https://github.com/shoter/SJGRPP/commit/ebdb699ffe90ada57cfa4f280698be1211d58d2e) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50607623387) | 0.08 ms | 0.10 ms | 47.5 MB | 93 ms | 46 |
-| [`59a5a42`](https://github.com/shoter/SJGRPP/commit/59a5a4272c396e4b59b5452a95b6c7f65d73d5c6) | 2026-12-19 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50552365124) | 0.05 ms | 0.08 ms | 47.2 MB | 83 ms | 46 |
 
 ## normal
 
 | Commit | Date | Result | Game loop avg | Game loop p95 | Server memory max | Command round trip p95 | Vehicles (max) |
 |---|---|---|---|---|---|---|---|
+| [`f5fcfc8`](https://github.com/shoter/SJGRPP/commit/f5fcfc8c81e522c0bd5b1be37763af69b674e0c1) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/52015085515) | 0.09 ms | 0.10 ms | 48.1 MB | 88 ms | 64 |
 | [`4e52690`](https://github.com/shoter/SJGRPP/commit/4e526906da6aab4833aaecc03e1b5d9f7d081096) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51973495169) | 0.08 ms | 0.11 ms | 57.9 MB | 91 ms | 64 |
 | [`f4da792`](https://github.com/shoter/SJGRPP/commit/f4da792edf60a4471330e107c3d59f5a7eef36de) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51867492899) | 0.07 ms | 0.09 ms | 57.8 MB | 97 ms | 64 |
 | [`9add9bf`](https://github.com/shoter/SJGRPP/commit/9add9bf0c01f226a5ec29335e552b0f67d0767bc) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51857430011) | 0.07 ms | 0.10 ms | 57.5 MB | 89 ms | 64 |
@@ -78,12 +79,12 @@ Written by the *Performance history* workflow after every full test run on `main
 | [`3bbdc77`](https://github.com/shoter/SJGRPP/commit/3bbdc779483e471626d3c71ca71d4679579408f6) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50635076718) | 0.07 ms | 0.10 ms | 47.3 MB | 87 ms | 64 |
 | [`dbd63fb`](https://github.com/shoter/SJGRPP/commit/dbd63fb7e5acf188ffe7591eaa22528052b5d515) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50617464567) | 0.06 ms | 0.07 ms | 57.0 MB | 88 ms | 64 |
 | [`ebdb699`](https://github.com/shoter/SJGRPP/commit/ebdb699ffe90ada57cfa4f280698be1211d58d2e) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50607623387) | 0.09 ms | 0.10 ms | 47.3 MB | 93 ms | 64 |
-| [`59a5a42`](https://github.com/shoter/SJGRPP/commit/59a5a4272c396e4b59b5452a95b6c7f65d73d5c6) | 2026-12-19 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50552365124) | 0.07 ms | 0.09 ms | 57.2 MB | 94 ms | 64 |
 
 ## max-28
 
 | Commit | Date | Result | Game loop avg | Game loop p95 | Server memory max | Command round trip p95 | Vehicles (max) |
 |---|---|---|---|---|---|---|---|
+| [`f5fcfc8`](https://github.com/shoter/SJGRPP/commit/f5fcfc8c81e522c0bd5b1be37763af69b674e0c1) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/52015085515) | 0.62 ms | 0.88 ms | 104.1 MB | 763 ms | 895 |
 | [`4e52690`](https://github.com/shoter/SJGRPP/commit/4e526906da6aab4833aaecc03e1b5d9f7d081096) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51973495169) | 0.97 ms | 1.38 ms | 104.6 MB | 778 ms | 960 |
 | [`f4da792`](https://github.com/shoter/SJGRPP/commit/f4da792edf60a4471330e107c3d59f5a7eef36de) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51867492899) | 0.93 ms | 1.40 ms | 104.2 MB | 1005 ms | 925 |
 | [`9add9bf`](https://github.com/shoter/SJGRPP/commit/9add9bf0c01f226a5ec29335e552b0f67d0767bc) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51857430011) | 1.08 ms | 1.66 ms | 105.2 MB | 650 ms | 1,060 |
@@ -113,12 +114,12 @@ Written by the *Performance history* workflow after every full test run on `main
 | [`3bbdc77`](https://github.com/shoter/SJGRPP/commit/3bbdc779483e471626d3c71ca71d4679579408f6) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50635076718) | 0.94 ms | 1.38 ms | 96.7 MB | 591 ms | 1,068 |
 | [`dbd63fb`](https://github.com/shoter/SJGRPP/commit/dbd63fb7e5acf188ffe7591eaa22528052b5d515) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50617464567) | 0.94 ms | 1.35 ms | 103.7 MB | 768 ms | 930 |
 | [`ebdb699`](https://github.com/shoter/SJGRPP/commit/ebdb699ffe90ada57cfa4f280698be1211d58d2e) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50607623387) | 0.83 ms | 1.12 ms | 103.7 MB | 654 ms | 967 |
-| [`59a5a42`](https://github.com/shoter/SJGRPP/commit/59a5a4272c396e4b59b5452a95b6c7f65d73d5c6) | 2026-12-19 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50552365124) | 0.89 ms | 1.20 ms | 103.0 MB | 909 ms | 790 |
 
 ## sharing
 
 | Commit | Date | Result | Game loop avg | Game loop p95 | Server memory max | Command round trip p95 | Vehicles (max) |
 |---|---|---|---|---|---|---|---|
+| [`f5fcfc8`](https://github.com/shoter/SJGRPP/commit/f5fcfc8c81e522c0bd5b1be37763af69b674e0c1) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/52015085515) | 0.08 ms | 0.10 ms | 48.5 MB | 93 ms | 59 |
 | [`4e52690`](https://github.com/shoter/SJGRPP/commit/4e526906da6aab4833aaecc03e1b5d9f7d081096) | 2026-12-26 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51973495169) | 0.08 ms | 0.09 ms | 57.5 MB | 93 ms | 59 |
 | [`f4da792`](https://github.com/shoter/SJGRPP/commit/f4da792edf60a4471330e107c3d59f5a7eef36de) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51867492899) | 0.08 ms | 0.08 ms | 48.0 MB | 92 ms | 59 |
 | [`9add9bf`](https://github.com/shoter/SJGRPP/commit/9add9bf0c01f226a5ec29335e552b0f67d0767bc) | 2026-12-25 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/51857430011) | 0.06 ms | 0.06 ms | 48.2 MB | 93 ms | 59 |
@@ -148,4 +149,3 @@ Written by the *Performance history* workflow after every full test run on `main
 | [`3bbdc77`](https://github.com/shoter/SJGRPP/commit/3bbdc779483e471626d3c71ca71d4679579408f6) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50635076718) | 0.07 ms | 0.11 ms | 47.9 MB | 88 ms | 59 |
 | [`dbd63fb`](https://github.com/shoter/SJGRPP/commit/dbd63fb7e5acf188ffe7591eaa22528052b5d515) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50617464567) | 0.08 ms | 0.10 ms | 47.5 MB | 117 ms | 59 |
 | [`ebdb699`](https://github.com/shoter/SJGRPP/commit/ebdb699ffe90ada57cfa4f280698be1211d58d2e) | 2026-12-20 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50607623387) | 0.07 ms | 0.08 ms | 47.7 MB | 94 ms | 59 |
-| [`59a5a42`](https://github.com/shoter/SJGRPP/commit/59a5a4272c396e4b59b5452a95b6c7f65d73d5c6) | 2026-12-19 | ✅ [run](https://github.com/shoter/SJGRPP/actions/runs/50552365124) | 0.07 ms | 0.08 ms | 47.6 MB | 91 ms | 59 |
