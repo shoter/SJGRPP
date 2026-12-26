@@ -228,8 +228,8 @@ const StationSpec *McpRailStationDesignArg(const McpArgs &args, uint platforms, 
 {
 	const StationSpec *spec = DesignArg<StationClass>(args, false, "railway station", IsRailStationTile, GetStationSpec);
 	if (spec == nullptr) return nullptr;
-	if (HasBit(spec->disallowed_platforms, std::min(platforms - 1, 7U))) throw Refuse<StationClass>(spec, fmt::format("does not allow {} platforms", platforms));
-	if (HasBit(spec->disallowed_lengths, std::min(length - 1, 7U))) throw Refuse<StationClass>(spec, fmt::format("does not allow platforms with a length of {} tiles", length));
+	if (HasBit(spec->disallowed_platforms, static_cast<uint8_t>(std::min(platforms - 1, 7U)))) throw Refuse<StationClass>(spec, fmt::format("does not allow {} platforms", platforms));
+	if (HasBit(spec->disallowed_lengths, static_cast<uint8_t>(std::min(length - 1, 7U)))) throw Refuse<StationClass>(spec, fmt::format("does not allow platforms with a length of {} tiles", length));
 	if (!IsOffered(spec, rt)) throw Refuse<StationClass>(spec, NOT_OFFERED);
 	return spec;
 }
