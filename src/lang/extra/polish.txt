@@ -126,6 +126,7 @@ STR_CONFIG_SETTING_LINEAR_MAINTENANCE                           :Liniowy wzrost 
 STR_CONFIG_SETTING_LINEAR_MAINTENANCE_HELPTEXT                  :Po włączeniu, koszty utrzymania infrastruktury rosną liniowo zamiast wielomianowo
 STR_CONFIG_SETTING_STATION_CAPACITY_PER_TILE                    :Pojemność magazynu stacji na pole stacji: {STRING2}
 STR_CONFIG_SETTING_STATION_CAPACITY_PER_TILE_HELPTEXT           :Każde pole stacji zwiększa łączną pojemność magazynu stacji o tyle jednostek, wspólną dla wszystkich rodzajów ładunku. Dopóki stacja przechowuje mniej niż wynosi jej pojemność, nowy ładunek jest przyjmowany, nawet jeśli przekroczy limit. Gdy stacja jest pełna, nowy ładunek jest odrzucany, a ocena stacji dla tego ładunku spada proporcjonalnie do utraconego ładunku.
+STR_STATION_VIEW_CAPACITY                                       :{BLACK}Pojemność: {WHITE}{COMMA} / {COMMA}
 
 STR_CONFIG_SETTING_SECTORS                                      :Podziel mapę na sektory z prawami budowy: {STRING2}
 STR_CONFIG_SETTING_SECTORS_HELPTEXT                             :Gdy włączone, mapa jest podzielona na sektory, a firmy mogą budować, burzyć i zmieniać teren tylko w sektorach, w których kupiły prawa budowy. Most lub tunel wymaga praw budowy na każdym polu, nad lub pod którym przechodzi. Pierwszy sektor firmy jest darmowy, chyba że scenariusz tego zabrania dla danego sektora. Losowe mapy są dzielone losowo; w edytorze scenariuszy sektory można edytować
