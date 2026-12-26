@@ -32,19 +32,38 @@ public:
 
 	bool MakeImage(const char *name, ScreenshotCallback *callb, void *userdata, uint w, uint h, int pixelformat, const Colour *palette) const override
 	{
+		/* only implemented for 8bit and 32bit images so far. */
+		if (pixelformat != 8 && pixelformat != 32) return false;
+
+		auto of = FileHandle::Open(name, "wb");
+		if (!of.has_value()) return false;
+		return WriteImage(name, *of, nullptr, callb, userdata, w, h, pixelformat, palette);
+	}
+
+	bool MakeImageInMemory(std::string &out, ScreenshotCallback *callb, void *userdata, uint w, uint h, int pixelformat, const Colour *palette) const override
+	{
+		if (pixelformat != 8 && pixelformat != 32) return false;
+
+		out.clear();
+		return WriteImage("image in memory", nullptr, &out, callb, userdata, w, h, pixelformat, palette);
+	}
+
+private:
+	/**
+	 * Write an image.
+	 * @param name Name of the image in messages.
+	 * @param file File to write to, or \c nullptr to write to \a memory.
+	 * @param memory Memory to append to when there is no file.
+	 * @see MakeImage for the other parameters.
+	 */
+	static bool WriteImage(const char *name, FILE *file, std::string *memory, ScreenshotCallback *callb, void *userdata, uint w, uint h, int pixelformat, const Colour *palette)
+	{
 		png_color rq[256];
 		uint i, y, n;
 		uint maxlines;
 		uint bpp = pixelformat / 8;
 		png_structp png_ptr;
 		png_infop info_ptr;
-
-		/* only implemented for 8bit and 32bit images so far. */
-		if (pixelformat != 8 && pixelformat != 32) return false;
-
-		auto of = FileHandle::Open(name, "wb");
-		if (!of.has_value()) return false;
-		auto &f = *of;
 
 		png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING, const_cast<char *>(name), png_my_error, png_my_warning);
 
@@ -63,7 +82,11 @@ public:
 			return false;
 		}
 
-		png_init_io(png_ptr, f);
+		if (file != nullptr) {
+			png_init_io(png_ptr, file);
+		} else {
+			png_set_write_fn(png_ptr, memory, png_my_write, png_my_flush);
+		}
 
 		png_set_filter(png_ptr, 0, PNG_FILTER_NONE);
 
@@ -75,40 +98,41 @@ public:
 		 * it's more useful for debugging and archival purposes. */
 		png_text_struct text[3];
 		memset(text, 0, sizeof(text));
-		text[0].key = const_cast<char *>("Software");
-		text[0].text = const_cast<char *>(_openttd_revision);
-		text[0].text_length = strlen(_openttd_revision);
-		text[0].compression = PNG_TEXT_COMPRESSION_NONE;
-
 		format_buffer text_buf;
+		if (file != nullptr) {
+			text[0].key = const_cast<char *>("Software");
+			text[0].text = const_cast<char *>(_openttd_revision);
+			text[0].text_length = strlen(_openttd_revision);
+			text[0].compression = PNG_TEXT_COMPRESSION_NONE;
 
-		text_buf.format("Graphics set: {} ({})\n", BaseGraphics::GetUsedSet()->name, BaseGraphics::GetUsedSet()->FormatVersion());
-		text_buf.append("NewGRFs:\n");
-		if (_game_mode != GameMode::Menu) {
-			for (const auto &c : _grfconfig) {
-				text_buf.format("{} {} {}\n", c->ident.grfid, c->ident.md5sum, c->filename);
+			text_buf.format("Graphics set: {} ({})\n", BaseGraphics::GetUsedSet()->name, BaseGraphics::GetUsedSet()->FormatVersion());
+			text_buf.append("NewGRFs:\n");
+			if (_game_mode != GameMode::Menu) {
+				for (const auto &c : _grfconfig) {
+					text_buf.format("{} {} {}\n", c->ident.grfid, c->ident.md5sum, c->filename);
+				}
 			}
-		}
-		text_buf.append("\nCompanies:\n");
-		for (const Company *c : Company::Iterate()) {
-			if (c->ai_info == nullptr) {
-				text_buf.format("{:2}: Human\n", c->index);
-			} else {
-				text_buf.format("{:2}: {} (v{})\n", c->index, c->ai_info->GetName(), c->ai_info->GetVersion());
+			text_buf.append("\nCompanies:\n");
+			for (const Company *c : Company::Iterate()) {
+				if (c->ai_info == nullptr) {
+					text_buf.format("{:2}: Human\n", c->index);
+				} else {
+					text_buf.format("{:2}: {} (v{})\n", c->index, c->ai_info->GetName(), c->ai_info->GetVersion());
+				}
 			}
+			text_buf.push_back('\0'); // libpng expects null-terminated text
+			text[1].key = const_cast<char *>("Description");
+			text[1].text = text_buf.data();
+			text[1].text_length = text_buf.size() - 1;
+			text[1].compression = PNG_TEXT_COMPRESSION_zTXt;
+			if (ScreenshotAuxiliaryText::key != nullptr && ScreenshotAuxiliaryText::value != nullptr) {
+				text[2].key = const_cast<char *>(ScreenshotAuxiliaryText::key);
+				text[2].text = const_cast<char *>(ScreenshotAuxiliaryText::value);
+				text[2].text_length = strlen(ScreenshotAuxiliaryText::value);
+				text[2].compression = PNG_TEXT_COMPRESSION_zTXt;
+			}
+			png_set_text(png_ptr, info_ptr, text, ScreenshotAuxiliaryText::key && ScreenshotAuxiliaryText::value ? 3 : 2);
 		}
-		text_buf.push_back('\0'); // libpng expects null-terminated text
-		text[1].key = const_cast<char *>("Description");
-		text[1].text = text_buf.data();
-		text[1].text_length = text_buf.size() - 1;
-		text[1].compression = PNG_TEXT_COMPRESSION_zTXt;
-		if (ScreenshotAuxiliaryText::key != nullptr && ScreenshotAuxiliaryText::value != nullptr) {
-			text[2].key = const_cast<char *>(ScreenshotAuxiliaryText::key);
-			text[2].text = const_cast<char *>(ScreenshotAuxiliaryText::value);
-			text[2].text_length = strlen(ScreenshotAuxiliaryText::value);
-			text[2].compression = PNG_TEXT_COMPRESSION_zTXt;
-		}
-		png_set_text(png_ptr, info_ptr, text, ScreenshotAuxiliaryText::key && ScreenshotAuxiliaryText::value ? 3 : 2);
 #endif /* PNG_TEXT_SUPPORTED */
 
 		if (pixelformat == 8) {
@@ -171,7 +195,13 @@ public:
 		return true;
 	}
 
-private:
+	static void PNGAPI png_my_write(png_structp png_ptr, png_bytep data, png_size_t length)
+	{
+		static_cast<std::string *>(png_get_io_ptr(png_ptr))->append(reinterpret_cast<const char *>(data), length);
+	}
+
+	static void PNGAPI png_my_flush(png_structp) {}
+
 	static void PNGAPI png_my_error(png_structp png_ptr, png_const_charp message)
 	{
 		Debug(misc, 0, "[libpng] error: {} - {}", message, (const char *)png_get_error_ptr(png_ptr));

@@ -47,6 +47,18 @@ public:
 	 * @return Whether writing the image was successful of not.
 	 */
 	virtual bool MakeImage(const char *name, ScreenshotCallback *callb, void *userdata, uint w, uint h, int pixelformat, const Colour *palette) const = 0;
+
+	/**
+	 * Create an image in memory, without the metadata of files. Not supported by all formats.
+	 * @param[out] out The image.
+	 * @return Whether making the image was successful.
+	 * @see MakeImage for the other parameters.
+	 */
+	virtual bool MakeImageInMemory([[maybe_unused]] std::string &out, [[maybe_unused]] ScreenshotCallback *callb, [[maybe_unused]] void *userdata, [[maybe_unused]] uint w, [[maybe_unused]] uint h,
+			[[maybe_unused]] int pixelformat, [[maybe_unused]] const Colour *palette) const
+	{
+		return false;
+	}
 };
 
 struct ScreenshotAuxiliaryText {

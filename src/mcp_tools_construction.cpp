@@ -280,19 +280,29 @@ static McpGameAction BuildWaypoint(const McpArgs &args)
 	const std::string use = args.Str("for");
 
 	McpGameAction action;
+	McpJson design;
 	if (use == "ships") {
+		if (args.Has("design") || args.Has("copy_design_from")) throw McpToolError{"Buoys have no designs", true};
 		action.Add<Commands::BuildBuoy>(tile, false);
 	} else {
 		const bool rail = use == "trains";
 		const Axis axis = rail ? GetAxisForNewWaypoint(tile) : GetAxisForNewRoadWaypoint(tile);
 		if (axis == Axis::Invalid) throw McpToolError{rail ? "A waypoint for trains needs a tile with a single straight railway track, without a crossing or a switch" : "A waypoint for road vehicles needs a tile with a straight road, without a junction"};
 		if (rail) {
-			action.Add<Commands::BuildRailWaypoint>(tile, false, axis, uint8_t{1}, uint8_t{1}, STAT_CLASS_WAYP, uint16_t{0}, StationID::Invalid(), false);
+			const StationSpec *spec = McpRailWaypointDesignArg(args, tile);
+			design = McpDesignToJson(spec);
+			action.Add<Commands::BuildRailWaypoint>(tile, false, axis, uint8_t{1}, uint8_t{1}, spec != nullptr ? spec->class_index : STAT_CLASS_WAYP, spec != nullptr ? spec->index : uint16_t{0}, StationID::Invalid(), false);
 		} else {
-			action.Add<Commands::BuildRoadWaypoint>(tile, false, axis, uint8_t{1}, uint8_t{1}, ROADSTOP_CLASS_WAYP, uint16_t{0}, StationID::Invalid(), false);
+			const RoadStopSpec *spec = McpRoadWaypointDesignArg(args, tile);
+			design = McpDesignToJson(spec);
+			action.Add<Commands::BuildRoadWaypoint>(tile, false, axis, uint8_t{1}, uint8_t{1}, spec != nullptr ? spec->class_index : ROADSTOP_CLASS_WAYP, spec != nullptr ? spec->index : uint16_t{0}, StationID::Invalid(), false);
 		}
 	}
-	action.describe = [tile](McpJson &json, const std::vector<CommandCost> &) { DescribeWaypoint(json, tile); };
+	if (!design.is_null()) action.describe_estimate = [design](McpJson &json) { json["design"] = design; };
+	action.describe = [tile](McpJson &json, const std::vector<CommandCost> &) {
+		DescribeWaypoint(json, tile);
+		McpAddBuiltDesign(json, tile);
+	};
 	return action;
 }
 
@@ -377,9 +387,11 @@ void McpAddConstructionTools(std::vector<McpToolDef> &tools)
 				McpRailTypeParam(), McpRoadTypeParam(),
 			}), BuildTunnel);
 
+	std::vector<McpParam> waypoint_params = McpTileParams("Tile of the waypoint", {{"for", McpParamType::String, "Who uses it; 'ships' for a buoy", true, uses}});
+	McpAddDesignParams(waypoint_params, "waypoint");
 	McpAddActTool(tools, "build_waypoint", "Build a waypoint or a buoy",
 			"Build a waypoint on an existing straight railway or road, or a buoy on water. add_orders can send vehicles over it. Next to another waypoint of the same direction it becomes a part of that one.",
-			McpTileParams("Tile of the waypoint", {{"for", McpParamType::String, "Who uses it; 'ships' for a buoy", true, uses}}), BuildWaypoint);
+			std::move(waypoint_params), BuildWaypoint);
 
 	McpAddActTool(tools, "build_canal", "Build a canal",
 			"Turn flat land into canals, on a tile or in a whole area. Nothing is built when a tile is not flat or when something is in the way.",

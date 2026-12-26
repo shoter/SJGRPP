@@ -93,6 +93,7 @@ static const std::vector<McpToolDef> &GetTools()
 		McpAddPlanTools(list);
 		McpAddEngineTools(list);
 		McpAddRefitTools(list);
+		McpAddDesignTools(list);
 		McpAddManageTools(list);
 		McpAddTimetableTools(list);
 		McpAddTownTools(list);

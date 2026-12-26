@@ -147,6 +147,7 @@ static void AddTypeDetails(McpJson &json, TileIndex tile)
 			static_assert(lengthof(KINDS) == to_underlying(StationType::End));
 			json["station_part"] = KINDS[to_underlying(GetStationType(tile))];
 			if (const BaseStation *st = BaseStation::GetIfValid(GetStationIndex(tile)); st != nullptr) json["station"] = McpCleanText(st->GetCachedName());
+			McpAddStationDesign(json, tile);
 			break;
 		}
 
@@ -510,7 +511,7 @@ static void AddAreaParams(std::vector<McpParam> &params, bool required)
 void McpAddTileTools(std::vector<McpToolDef> &tools)
 {
 	tools.push_back({"get_tile", "Tile",
-			"Get everything about one tile of the map: what is on it, height and slope, owners, tracks, roads, speed limits, date of construction, cargo acceptance, town and sector.",
+			"Get everything about one tile of the map: what is on it, height and slope, owners, tracks, roads, speed limits, date of construction, form, direction and design of stations, cargo acceptance, town and sector.",
 			{
 				{"x", McpParamType::Integer, "X coordinate", true, {}, 0, 1 << 20},
 				{"y", McpParamType::Integer, "Y coordinate", true, {}, 0, 1 << 20},

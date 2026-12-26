@@ -18,10 +18,14 @@
 #include "tilearea_type.h"
 #include "track_type.h"
 
+struct RoadStopSpec;
+struct StationSpec;
+
 static constexpr std::string_view MCP_DIRECTION_HELP = "north-east is towards smaller x, south-west towards larger x, north-west towards smaller y, south-east towards larger y";
 
 static constexpr int64_t MCP_MAX_VEHICLES = 100; ///< Largest number of vehicles for one call.
 
+extern const std::vector<std::string_view> MCP_DIRECTIONS;
 extern const std::vector<std::string_view> MCP_TRACKS;
 
 /** A choice of a parameter, and its value in the game. */
@@ -102,6 +106,16 @@ bool McpHasRefitChoice(const McpArgs &args);
 const McpRefitVariant &McpChooseRefit(const McpArgs &args, const std::vector<McpRefitVariant> &variants, const std::string &what);
 void McpAddRefitParams(std::vector<McpParam> &params, const std::string &otherwise);
 McpJson McpRefitState(const Vehicle *v, CargoType cargo, bool only_unit = false);
+
+/* Designs of stations; nullptr stands for the default graphics. */
+McpJson McpDesignToJson(const RoadStopSpec *spec);
+McpJson McpDesignToJson(const StationSpec *spec);
+const RoadStopSpec *McpRoadStopDesignArg(const McpArgs &args, RoadStopType type, bool drive_through, RoadType rt);
+const RoadStopSpec *McpRoadWaypointDesignArg(const McpArgs &args, TileIndex tile);
+const StationSpec *McpRailStationDesignArg(const McpArgs &args, uint platforms, uint length, RailType rt);
+const StationSpec *McpRailWaypointDesignArg(const McpArgs &args, TileIndex tile);
+void McpAddDesignParams(std::vector<McpParam> &params, std::string_view what);
+void McpAddBuiltDesign(McpJson &json, TileIndex tile);
 
 /* Parameters. */
 McpParam McpCoordinateParam(std::string_view name, std::string description, bool required);

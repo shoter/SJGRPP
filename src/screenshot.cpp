@@ -528,6 +528,45 @@ bool MakeScreenshotNowSilent(ScreenshotType t, std::string_view name)
 }
 
 /**
+ * Draw the surroundings of a tile into a PNG image in memory, without windows and without moving any view of the player.
+ * Must be called from the game thread or while the game state is locked, outside of drawing.
+ * @param[out] png The image.
+ * @param tile Tile in the centre.
+ * @param width Width in pixels.
+ * @param height Height in pixels.
+ * @param zoom Zoom level, one for which sprites are loaded.
+ * @param transparency What is drawn transparent, whatever the player has chosen.
+ * @return Whether it was successful; not without PNG support or without graphics.
+ */
+bool MakeTileImage(std::string &png, TileIndex tile, uint width, uint height, ZoomLevel zoom, TransparencyOptions transparency)
+{
+	const int depth = BlitterFactory::GetCurrentBlitter()->GetScreenDepth();
+	const auto &providers = ProviderManager<ScreenshotProvider>::GetProviders();
+	const auto provider = std::ranges::find(providers, "png", &ScreenshotProvider::GetName);
+	if (depth == 0 || provider == std::end(providers)) return false;
+
+	const int x = TileX(tile) * TILE_SIZE + TILE_SIZE / 2;
+	const int y = TileY(tile) * TILE_SIZE + TILE_SIZE / 2;
+	const Point centre = RemapCoords(x, y, GetTilePixelZ(tile));
+
+	Viewport vp{};
+	vp.zoom = zoom;
+	vp.width = width;
+	vp.height = height;
+	vp.virtual_width = ScaleByZoom(width, zoom);
+	vp.virtual_height = ScaleByZoom(height, zoom);
+	vp.virtual_left = centre.x - vp.virtual_width / 2;
+	vp.virtual_top = centre.y - vp.virtual_height / 2;
+	vp.update_vehicles = true; // The images of vehicles which no view shows are not up to date.
+	UpdateViewportSizeZoom(&vp);
+
+	VideoDriver::VideoBufferLocker lock;
+	AutoRestoreBackup transparency_backup(_transparency_opt, transparency);
+	AutoRestoreBackup invisibility_backup(_invisibility_opt, TransparencyOptions{});
+	return (*provider)->MakeImageInMemory(png, LargeWorldCallback, &vp, width, height, depth, _cur_palette.palette);
+}
+
+/**
  * Schedule making a screenshot.
  * Unconditionally take a screenshot of the requested type.
  * @param t    the type of screenshot to make.

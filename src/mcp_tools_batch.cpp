@@ -19,6 +19,7 @@
 #include "landscape_cmd.h"
 #include "engine_base.h"
 #include "map_func.h"
+#include "newgrf_roadstop.h"
 #include "rail.h"
 #include "road.h"
 #include "road_cmd.h"
@@ -104,6 +105,12 @@ struct PlannedWork {
 	bool IsNear(const TileArea &area, bool ignore_roads = false) const
 	{
 		return std::ranges::any_of(this->works, [&](const Work &other) { return !(ignore_roads && other.road) && TileArea(other.area).Expand(1).Intersects(area); });
+	}
+
+	/** Whether a step works on a tile and does more than building a road there. */
+	bool IsBuiltOn(TileIndex tile) const
+	{
+		return std::ranges::any_of(this->works, [&](const Work &other) { return !other.road && other.area.Contains(tile); });
 	}
 
 	/** Get the halves of a tile which steps before build and which are not there yet. */
@@ -204,7 +211,17 @@ static std::optional<Money> GuessCost(const std::string &tool, const nlohmann::j
 
 	const McpArgs args{json};
 	const auto length = [&args]() -> int64_t { return args.Has("to_x") ? DistanceManhattan(McpTileArg(args), McpTileArg(args, "to_x", "to_y")) + 1 : 1; };
-	if (tool == "build_road_stop") return _price[args.Str("type") == "bus" ? Price::BuildStationBus : Price::BuildStationTruck];
+	if (tool == "build_road_stop") {
+		const Price price = args.Str("type") == "bus" ? Price::BuildStationBus : Price::BuildStationTruck;
+		try {
+			const RoadType rt = McpRoadTypeArg(args);
+			const RoadStopSpec *spec = McpRoadStopDesignArg(args, args.Str("type") == "bus" ? RoadStopType::Bus : RoadStopType::Truck, args.Bool("drive_through", RoadTypeIsTram(rt)), rt);
+			if (spec != nullptr) return spec->GetBuildCost(price);
+		} catch (const McpToolError &) {
+			/* The design is that of a stop which is not there yet. */
+		}
+		return _price[price];
+	}
 	if (tool == "build_depot") return _price[args.Str("type") == "train" ? Price::BuildDepotTrain : args.Str("type") == "ship" ? Price::BuildDepotShip : Price::BuildDepotRoad];
 	if (tool == "build_road" || tool == "build_road_path") return RoadBuildCost(McpRoadTypeArg(args)) * 2 * static_cast<int64_t>(RoadTiles(tool, args).size());
 	if (tool == "build_rail") return RailBuildCost(McpRailTypeArg(args)) * length();
@@ -260,6 +277,7 @@ static McpJson EstimateStep(const std::string &tool, const nlohmann::json &argum
 	const bool is_road = tool == "build_road" || tool == "build_road_path";
 	CombinedRoad combined;
 	bool tested = false; // Whether an error is about the place itself, not about something which can still be made.
+	bool permanent = false; // Whether an error is about the arguments, whatever the steps before make.
 	if (!refers) {
 		try {
 			McpGameAction action = def->act(args);
@@ -275,11 +293,14 @@ static McpJson EstimateStep(const std::string &tool, const nlohmann::json &argum
 			}
 		} catch (const McpToolError &e) {
 			error = e.message;
+			permanent = e.permanent;
 		}
 	}
 
+	/* The design can be that of a station which an earlier step builds. */
+	const bool copies_planned = permanent && known.contains("copy_design_from") && planned.IsBuiltOn(McpTileArg(McpArgs{known["copy_design_from"]}));
 	/* Roads of earlier steps do not make a road possible which the land does not allow. */
-	const bool can_change = area.tile != INVALID_TILE && planned.IsNear(area, tested);
+	const bool can_change = copies_planned || (!permanent && area.tile != INVALID_TILE && planned.IsNear(area, tested));
 	McpJson result = {{"tool", tool}};
 	if (!refers && error.empty()) {
 		/* The money of all steps is compared at the end. */

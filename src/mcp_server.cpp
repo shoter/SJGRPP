@@ -238,6 +238,8 @@ static bool HandleNextRequest(Connection &conn)
 			conn.call = std::move(*action.call);
 			conn.job = std::move(*job);
 			conn.job_map_size = Map::Size();
+		} else if (const McpToolImage *image = std::get_if<McpToolImage>(&result); image != nullptr) {
+			conn.Send(McpToolResponse(*action.call, McpDumpJson(image->info), false, _openttd_revision, image->png));
 		} else {
 			SendResult(conn, *action.call, std::get<McpJson>(result));
 		}

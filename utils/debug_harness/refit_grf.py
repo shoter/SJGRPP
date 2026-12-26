@@ -35,10 +35,10 @@ def _result(value: int) -> int:
     return 0x8000 | value
 
 
-def _switch(set_id: int, variable: int, mask: int, cases: dict[int, int], default: int) -> bytes:
+def _switch(set_id: int, variable: int, mask: int, cases: dict[int, int], default: int, feature: int = ROAD) -> bytes:
     """A variational action 2: the value of the variable chooses another set or a result."""
     ranges = b"".join(_word(target) + _word(value) + _word(value) for value, target in cases.items())
-    return bytes([0x02, ROAD, set_id, 0x85, variable, 0x00]) + _word(mask) + bytes([len(cases)]) + ranges + _word(default)
+    return bytes([0x02, feature, set_id, 0x85, variable, 0x00]) + _word(mask) + bytes([len(cases)]) + ranges + _word(default)
 
 
 def make_grf() -> bytes:
@@ -70,16 +70,21 @@ def make_grf() -> bytes:
         _switch(0x1A, CALLBACK, 0xFFFF, {0x15: 0x13, 0x16: 0x14, 0x19: 0x10, 0x23: _result(len(TEXTS)), 0x36: 0x19}, FAILED),
         bytes([0x03, ROAD, 1, TRUCK, 0]) + _word(0x1A),
     ]
+    return _container(sprites)
+
+
+def _container(sprites: list[bytes]) -> bytes:
+    """The file with these pseudo sprites."""
     count = struct.pack("<I", len(sprites))
     return b"".join(_word(len(data)) + b"\xFF" + data for data in [count, *sprites]) + _word(0)
 
 
-def make_content(folder: Path) -> Path:
-    """A folder with the base sets of the user and only this NewGRF, for the 'content' of an instance or a cluster."""
+def make_content(folder: Path, name: str = FILE, data: bytes | None = None) -> Path:
+    """A folder with the base sets of the user and only this NewGRF, or another one, for the 'content' of an instance or a cluster."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in SHARED_CONTENT_DIRS:
-        if name != "newgrf" and (DEFAULT_CONTENT / name).is_dir():
-            _make_junction(folder / name, DEFAULT_CONTENT / name)
+    for shared in SHARED_CONTENT_DIRS:
+        if shared != "newgrf" and (DEFAULT_CONTENT / shared).is_dir():
+            _make_junction(folder / shared, DEFAULT_CONTENT / shared)
     (folder / "newgrf").mkdir(exist_ok=True)
-    (folder / "newgrf" / FILE).write_bytes(make_grf())
+    (folder / "newgrf" / name).write_bytes(make_grf() if data is None else data)
     return folder

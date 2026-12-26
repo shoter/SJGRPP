@@ -20,7 +20,8 @@
 
 /** Error of a tool, sent to the client. */
 struct McpToolError {
-	std::string message; ///< What is wrong, in words which help the assistant to correct the call.
+	std::string message;    ///< What is wrong, in words which help the assistant to correct the call.
+	bool permanent = false; ///< Whether the call itself is wrong, so that no earlier step of a batch can make it possible.
 };
 
 /** Work of a tool which is spread over several frames, because it reads the whole map. */
@@ -38,8 +39,14 @@ struct McpToolJob {
 	virtual bool Step(std::chrono::steady_clock::time_point deadline) = 0;
 };
 
+/** Result of a tool which makes a picture. */
+struct McpToolImage {
+	McpJson info;    ///< What it shows.
+	std::string png; ///< The picture.
+};
+
 /** The result of a tool, or the work which is left to do for it. */
-using McpToolResult = std::variant<McpJson, std::unique_ptr<McpToolJob>>;
+using McpToolResult = std::variant<McpJson, std::unique_ptr<McpToolJob>, McpToolImage>;
 
 bool McpIsGameReadable();
 void McpRunPendingOrders();
