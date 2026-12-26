@@ -220,8 +220,7 @@ static McpToolResult GetEngine(const McpArgs &args)
 	const EngineTest test = TestEngine(args, e, cargoes);
 	const bool tested = !test.variants.empty();
 
-	/* Cargoes with the same variants are one entry. */
-	std::vector<std::pair<CargoTypes, McpJson>> groups;
+	McpRefitGroups groups;
 	bool several = false;
 	for (size_t i = 0; i < cargoes.size(); i++) {
 		McpJson variants = McpJson::array();
@@ -236,15 +235,11 @@ static McpToolResult GetEngine(const McpArgs &args)
 					{"running_cost_per_year", nullptr}, {"refit_cost", nullptr}, {"default", true}});
 		}
 		several |= variants.size() > 1;
-		auto it = std::ranges::find(groups, variants, &std::pair<CargoTypes, McpJson>::second);
-		if (it == groups.end()) it = groups.insert(groups.end(), {CargoTypes{}, std::move(variants)});
-		if (cargoes[i] != INVALID_CARGO) it->first.Set(cargoes[i]);
+		groups.Add(cargoes[i], std::move(variants));
 	}
 	if (tested && !asked.has_value()) json["has_refit_variants"] = several;
 
-	McpJson options = McpJson::array();
-	for (auto &[group, variants] : groups) options.push_back({{"cargoes", McpCargoNames(group)}, {"variants", std::move(variants)}});
-	json["refit_options"] = std::move(options);
+	json["refit_options"] = groups.ToJson();
 	json["refit_source"] = tested ? "test_build" : "grf_text";
 	if (!tested) json["note"] = test.note;
 

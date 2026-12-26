@@ -76,8 +76,13 @@ def run(ctx):
     other = McpClient(other_port)
     error = other.tool_error("clone_vehicle", vehicle_id=ids[0], **depot)
     ctx.check("only lets a company clone its own" in (error or ""), f"a competitor cannot clone it: {error}")
-    options = other.tool("list_refit_options", vehicle_id=ids[0])["refit_options"]
+    options = other.tool("list_refit_options", vehicle_id=ids[0], cargo="Coal")["refit_options"][0]["variants"]
     ctx.check_eq([o["capacity"] for o in options if o.get("present")], [60], "but can see its size")
+    for _ in range(20):
+        listed = other.tool("list_refit_options", vehicle_id=ids[0])
+        ctx.check_eq([g["cargoes"] for g in listed["refit_options"]], [["Coal"], ["Wood"]], "and all cargoes")
+        server.wait_ticks(5)
+    ctx.check_eq(capacities(ids), found, "the lists change nothing, on no side")
 
     server.wait_ticks(300)
     for name, b in (("server", server), ("client which asked", first), ("other client", second)):
