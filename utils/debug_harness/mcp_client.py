@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import socket
@@ -78,6 +79,15 @@ class McpClient:
         except McpToolFailed as e:
             return str(e)
         return None
+
+    def image(self, name: str, /, **arguments: Any) -> tuple[dict, bytes]:
+        """Call a tool which makes a picture; returns what it shows and the PNG file."""
+        result = self.rpc("tools/call", {"name": name, "arguments": arguments}, {"MCP-Protocol-Version": VERSION})
+        if result.get("isError"):
+            raise McpToolFailed(result["content"][0]["text"])
+        text, image = result["content"]
+        assert (text["type"], image["type"], image["mimeType"]) == ("text", "image", "image/png"), f"{name}: {text} {image['type']}"
+        return json.loads(text["text"]), base64.b64decode(image["data"], validate=True)
 
     def all_pages(self, name: str, key: str, /, **arguments: Any) -> list[dict]:
         """Read all pages of a list."""

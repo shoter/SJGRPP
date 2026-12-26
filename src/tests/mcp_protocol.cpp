@@ -665,6 +665,45 @@ TEST_CASE("MCP - Parameters of the tools for vehicle models")
 	for (const char *name : {"purchase_text", "has_refit_variants"}) CHECK(std::ranges::count(list["fields"]["items"]["enum"], McpJson(name)) == 1);
 }
 
+TEST_CASE("MCP - Parameters of the tools for the looks of stations")
+{
+	std::map<std::string, McpJson> tools;
+	for (const McpJson &tool : McpGetToolList()) tools[tool["name"].get<std::string>()] = tool;
+
+	/* The tools which build something with a design take it, and still work without one. */
+	for (const auto &[name, tool] : tools) {
+		const McpJson &schema = tool["inputSchema"];
+		const bool takes_design = name == "build_road_stop" || name == "build_rail_station" || name == "build_waypoint";
+		CHECK(schema["properties"].contains("design") == takes_design);
+		CHECK(schema["properties"].contains("copy_design_from") == takes_design);
+		if (!takes_design) continue;
+		CHECK(schema["properties"]["design"]["required"] == McpJson{"class_id", "index"});
+		CHECK(schema["properties"]["copy_design_from"]["required"] == McpJson{"x", "y"});
+		for (const char *parameter : {"design", "copy_design_from"}) CHECK(std::ranges::count(schema["required"], McpJson(parameter)) == 0);
+	}
+
+	/* These are possible when the player does not allow assistants to build. */
+	for (const char *name : {"list_station_designs", "get_screenshot"}) CHECK(tools.at(name)["annotations"]["readOnlyHint"] == true);
+	CHECK(tools.at("get_screenshot")["inputSchema"]["required"] == McpJson{"x", "y"});
+}
+
+TEST_CASE("MCP - Pictures in results")
+{
+	CHECK(McpBase64("") == "");
+	CHECK(McpBase64("f") == "Zg==");
+	CHECK(McpBase64("fo") == "Zm8=");
+	CHECK(McpBase64("foo") == "Zm9v");
+	CHECK(McpBase64("foobar") == "Zm9vYmFy");
+	CHECK(McpBase64(std::string_view("\xFB\xFF\x00\x89", 4)) == "+/8AiQ==");
+
+	const McpToolCall call{7, "get_screenshot", nlohmann::json::object(), false};
+	const McpJson content = McpJson::parse(McpToolResponse(call, "{}", false, "test", "foo").body)["result"]["content"];
+	REQUIRE(content.size() == 2);
+	CHECK(content[0] == McpJson{{"type", "text"}, {"text", "{}"}});
+	CHECK(content[1] == McpJson{{"type", "image"}, {"data", "Zm9v"}, {"mimeType", "image/png"}});
+	CHECK(McpJson::parse(McpToolResponse(call, "{}", false, "test").body)["result"]["content"].size() == 1);
+}
+
 TEST_CASE("MCP - Dates")
 {
 	CHECK(McpDate(McpParseDate("1893-04-01")) == "1893-04-01");

@@ -52,9 +52,9 @@
 
 #include "safeguards.h"
 
-static const std::vector<std::string_view> DIRECTIONS{"north-east", "south-east", "south-west", "north-west"}; ///< In the order of #DiagDirection.
-static const std::vector<std::string_view> AXES{"x", "y"};                                                     ///< In the order of #Axis.
-const std::vector<std::string_view> MCP_TRACKS{"x", "y", "upper", "lower", "left", "right"};                   ///< In the order of #Track.
+const std::vector<std::string_view> MCP_DIRECTIONS{"north-east", "south-east", "south-west", "north-west"}; ///< In the order of #DiagDirection.
+static const std::vector<std::string_view> AXES{"x", "y"};                                                  ///< In the order of #Axis.
+const std::vector<std::string_view> MCP_TRACKS{"x", "y", "upper", "lower", "left", "right"};                ///< In the order of #Track.
 
 static constexpr int64_t MAX_ACTION_TILES = 128 * 128; ///< Largest area for one call.
 
@@ -98,7 +98,7 @@ TileArea McpActionAreaArg(TileIndex start, TileIndex end)
 
 static DiagDirection DirectionArg(const McpArgs &args)
 {
-	return static_cast<DiagDirection>(McpIndexOf(DIRECTIONS, args.Str("direction")));
+	return static_cast<DiagDirection>(McpIndexOf(MCP_DIRECTIONS, args.Str("direction")));
 }
 
 /**
@@ -202,6 +202,15 @@ void McpDescribeStation(McpJson &json, const TileArea &area)
 		json["station"] = McpCleanText(st->GetCachedName());
 		return;
 	}
+}
+
+/** Add the design of what was built on a tile, as it is there now. */
+void McpAddBuiltDesign(McpJson &json, TileIndex tile)
+{
+	if (!IsTileType(tile, TileType::Station)) return;
+	McpJson look;
+	McpAddStationDesign(look, tile);
+	if (look.contains("design")) json["design"] = look["design"];
 }
 
 /** Add the ids of the vehicles which were bought. */
@@ -522,9 +531,16 @@ static McpGameAction BuildRailStation(const McpArgs &args)
 	if (std::max(w, h) > _settings_game.station.station_spread) throw McpToolError{fmt::format("A station can be at most {} tiles long and wide in this game", _settings_game.station.station_spread)};
 	if (TileAddWrap(tile, w - 1, h - 1) == INVALID_TILE) throw McpToolError{"The station would reach over the edge of the map"};
 
+	const RailType rt = McpRailTypeArg(args);
+	const StationSpec *spec = McpRailStationDesignArg(args, platforms, length, rt);
+
 	McpGameAction action;
-	action.Add<Commands::BuildRailStation>(tile, false, McpRailTypeArg(args), axis, platforms, length, STAT_CLASS_DFLT, uint16_t{0}, join.station, join.adjacent);
-	action.describe = [area = TileArea(tile, w, h)](McpJson &json, const std::vector<CommandCost> &) { McpDescribeStation(json, area); };
+	action.Add<Commands::BuildRailStation>(tile, false, rt, axis, platforms, length, spec != nullptr ? spec->class_index : STAT_CLASS_DFLT, spec != nullptr ? spec->index : uint16_t{0}, join.station, join.adjacent);
+	action.describe_estimate = [design = McpDesignToJson(spec)](McpJson &json) { json["design"] = design; };
+	action.describe = [area = TileArea(tile, w, h)](McpJson &json, const std::vector<CommandCost> &) {
+		McpDescribeStation(json, area);
+		McpAddBuiltDesign(json, area.tile);
+	};
 	return action;
 }
 
@@ -537,14 +553,20 @@ static McpGameAction BuildRoadStop(const McpArgs &args)
 	const bool drive_through = args.Bool("drive_through", RoadTypeIsTram(rt));
 	if (!drive_through && RoadTypeIsTram(rt)) throw McpToolError{"Trams can only use drive-through stops"};
 	const RoadStopType type = args.Str("type") == "bus" ? RoadStopType::Bus : RoadStopType::Truck;
+	const RoadStopSpec *spec = McpRoadStopDesignArg(args, type, drive_through, rt);
 
 	McpGameAction action;
-	action.Add<Commands::BuildRoadStop>(tile, false, uint8_t{1}, uint8_t{1}, type, drive_through, dir, rt, ROADSTOP_CLASS_DFLT, uint16_t{0}, join.station, join.adjacent);
-	AddRoadConnection(action, tile, dir, rt);
-	if (drive_through) AddRoadConnection(action, tile, ReverseDiagDir(dir), rt);
+	action.Add<Commands::BuildRoadStop>(tile, false, uint8_t{1}, uint8_t{1}, type, drive_through, dir, rt, spec != nullptr ? spec->class_index : ROADSTOP_CLASS_DFLT, spec != nullptr ? spec->index : uint16_t{0}, join.station, join.adjacent);
+	/* Some designs are not connected, also when a player builds them. */
+	if (spec == nullptr || !spec->flags.Test(RoadStopSpecFlag::NoAutoRoadConnection)) {
+		AddRoadConnection(action, tile, dir, rt);
+		if (drive_through) AddRoadConnection(action, tile, ReverseDiagDir(dir), rt);
+	}
+	action.describe_estimate = [design = McpDesignToJson(spec)](McpJson &json) { json["design"] = design; };
 	action.describe = [tile, dir, rt, drive_through](McpJson &json, const std::vector<CommandCost> &) {
 		McpDescribeStation(json, TileArea(tile, 1, 1));
 		json["connected_to_road"] = IsConnectedToRoad(tile, dir, rt) || (drive_through && IsConnectedToRoad(tile, ReverseDiagDir(dir), rt));
+		McpAddBuiltDesign(json, tile);
 	};
 	return action;
 }
@@ -710,6 +732,10 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 	auto add = [&tools](std::string_view name, std::string_view title, std::string description, std::vector<McpParam> params, std::function<McpGameAction(const McpArgs &)> act, bool destructive = false) {
 		McpAddActTool(tools, name, title, std::move(description), std::move(params), std::move(act), destructive);
 	};
+	auto with_design = [](std::vector<McpParam> params, std::string_view what) {
+		McpAddDesignParams(params, what);
+		return params;
+	};
 	auto with_join = [](std::vector<McpParam> params) {
 		params.push_back({"join_station_id", McpParamType::Integer, "Make it a part of this station of the company, also when it is not next to it", false, {}, 0, UINT16_MAX});
 		params.push_back({"separate_station", McpParamType::Boolean, "Make a new station even when it is next to another one; by default it joins a station next to it"});
@@ -773,27 +799,27 @@ void McpAddBuildTools(std::vector<McpToolDef> &tools)
 			"Build a depot for trains, road vehicles or ships. Aircraft use the hangars of airports. A road depot is connected with the road in front of it.",
 			McpTileParams("Tile of the depot; for ships the northern one of its two water tiles", {
 				{"type", McpParamType::String, "For which vehicles", true, {"train", "road", "ship"}},
-				{"direction", McpParamType::String, "Side of the exit: " + std::string{MCP_DIRECTION_HELP} + ". A ship depot has exits on two sides", true, DIRECTIONS},
+				{"direction", McpParamType::String, "Side of the exit: " + std::string{MCP_DIRECTION_HELP} + ". A ship depot has exits on two sides", true, MCP_DIRECTIONS},
 				rail_type, road_type,
 			}), BuildDepot);
 
 	add("build_rail_station", "Build a railway station",
 			"Build a railway station, or add platforms to one. check_station_site tells what a station would get.",
-			with_join(McpTileParams("Northern corner: the tile with the smallest x and y", {
+			with_design(with_join(McpTileParams("Northern corner: the tile with the smallest x and y", {
 				{"axis", McpParamType::String, "Direction of the tracks: 'x' for trains which come from smaller or larger x", true, AXES},
 				{"platforms", McpParamType::Integer, "Number of platforms", true, {}, 1, 255},
 				{"length", McpParamType::Integer, "Length of the platforms in tiles; a tile has room for two short wagons", true, {}, 1, 255},
 				rail_type,
-			})), BuildRailStation);
+			})), "railway station"), BuildRailStation);
 
 	add("build_road_stop", "Build a bus or truck stop",
-			"Build a stop for buses, trucks or trams. It is connected with the road next to it. A drive-through stop can also be built on an existing straight road. check_station_site tells what a station would get.",
-			with_join(McpTileParams("Tile of the stop", {
+			"Build a stop for buses, trucks or trams. It is connected with the road next to it. A drive-through stop can also be built on an existing straight road. check_station_site tells what a station would get. It has the default graphics unless a design is given; a design which does not allow the type, the form or the road type is an error.",
+			with_design(with_join(McpTileParams("Tile of the stop", {
 				{"type", McpParamType::String, "bus for passengers, truck for other cargo", true, {"bus", "truck"}},
-				{"direction", McpParamType::String, "Side of the entrance; of a drive-through stop, one of its two: " + std::string{MCP_DIRECTION_HELP}, true, DIRECTIONS},
+				{"direction", McpParamType::String, "Side of the entrance; of a drive-through stop, one of its two: " + std::string{MCP_DIRECTION_HELP}, true, MCP_DIRECTIONS},
 				{"drive_through", McpParamType::Boolean, "Vehicles drive through instead of turning around; always so for trams"},
 				road_type,
-			})), BuildRoadStop);
+			})), "bus or truck stop"), BuildRoadStop);
 
 	add("build_dock", "Build a dock",
 			"Build a dock for ships on a slope at the coast, with free water in front of it. The slope sets its direction.",

@@ -71,9 +71,10 @@ struct McpAction {
 };
 
 McpAction McpHandleRequest(const McpHttpRequest &request, const McpJson &tools, std::string_view server_version);
-McpHttpResponse McpToolResponse(const McpToolCall &call, std::string_view text, bool is_error, std::string_view server_version);
+McpHttpResponse McpToolResponse(const McpToolCall &call, std::string_view text, bool is_error, std::string_view server_version, std::string_view png = {});
 McpHttpResponse McpUnknownToolResponse(const McpToolCall &call);
 
+std::string McpBase64(std::string_view data);
 std::string McpDumpJson(const McpJson &json);
 std::string McpCleanText(std::string_view text);
 

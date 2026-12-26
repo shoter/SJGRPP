@@ -10,6 +10,10 @@
 #ifndef SCREENSHOT_H
 #define SCREENSHOT_H
 
+#include "transparency.h"
+#include "tile_type.h"
+#include "zoom_type.h"
+
 std::string_view GetCurrentScreenshotExtension();
 
 /** Type of requested screenshot */
@@ -32,6 +36,7 @@ bool MakeSmallMapScreenshot(unsigned int width, unsigned int height, class Small
 void MakeScreenshotWithConfirm(ScreenshotType t);
 bool MakeScreenshot(ScreenshotType t, std::string_view name, uint32_t width = 0, uint32_t height = 0);
 bool MakeScreenshotNowSilent(ScreenshotType t, std::string_view name);
+bool MakeTileImage(std::string &png, TileIndex tile, uint width, uint height, ZoomLevel zoom, TransparencyOptions transparency);
 bool MakeMinimapWorldScreenshot(std::string_view name);
 bool MakeTopographyScreenshot(std::string_view name);
 bool MakeIndustryScreenshot(std::string_view name);

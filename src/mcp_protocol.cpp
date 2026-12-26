@@ -379,12 +379,14 @@ McpAction McpHandleRequest(const McpHttpRequest &request, const McpJson &tools, 
  * @param text The result or the error message.
  * @param is_error Whether the tool failed.
  * @param server_version Version of the game.
+ * @param png Picture which is a part of the result, may be empty.
  * @return The response.
  */
-McpHttpResponse McpToolResponse(const McpToolCall &call, std::string_view text, bool is_error, std::string_view server_version)
+McpHttpResponse McpToolResponse(const McpToolCall &call, std::string_view text, bool is_error, std::string_view server_version, std::string_view png)
 {
 	McpJson content = McpJson::array();
 	content.push_back({{"type", "text"}, {"text", text}});
+	if (!png.empty()) content.push_back({{"type", "image"}, {"data", McpBase64(png)}, {"mimeType", "image/png"}});
 	return ResultResponse(call.id, {{"content", std::move(content)}, {"isError", is_error}}, call.stateless, server_version);
 }
 
@@ -396,6 +398,21 @@ McpHttpResponse McpToolResponse(const McpToolCall &call, std::string_view text, 
 McpHttpResponse McpUnknownToolResponse(const McpToolCall &call)
 {
 	return ErrorResponse(call.stateless ? 400 : 200, call.id, ERROR_INVALID_PARAMS, fmt::format("Unknown tool: {}", call.name));
+}
+
+/** Encode data as base64 with the standard alphabet and padding. */
+std::string McpBase64(std::string_view data)
+{
+	static constexpr std::string_view CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	std::string result;
+	result.reserve((data.size() + 2) / 3 * 4);
+	for (size_t i = 0; i < data.size(); i += 3) {
+		const size_t count = std::min<size_t>(data.size() - i, 3);
+		uint32_t bits = 0;
+		for (size_t j = 0; j < 3; j++) bits = bits << 8 | (j < count ? static_cast<uint8_t>(data[i + j]) : 0);
+		for (size_t j = 0; j < 4; j++) result.push_back(j <= count ? CHARS[bits >> (18 - 6 * j) & 0x3F] : '=');
+	}
+	return result;
 }
 
 /**

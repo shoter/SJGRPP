@@ -54,7 +54,9 @@ Two copies of the game on one computer need different ports.
 | `get_graph` | The data of the graph windows: operating profit, income, delivered cargo, performance, company value, growth, cargo payment rates, cargo of industries, towns and stations, inflation. |
 | `calculate_cargo_payment` | Income of a delivery from amount, distance and speed, like the calculator of the Cargo Payment Rates window; compares all cargoes. Also between two stations or for the orders of a vehicle, with the tiles where it really loads. |
 | `list_used_vehicles` | The used vehicles for sale: age, price, discount, reliability, former owners. |
-| `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. |
+| `get_tile`, `get_tiles` | Everything about a tile, or about each tile of an area of at most 1024 tiles. For a bus or truck stop also whether it is a drive-through stop, its direction and its design: the NewGRF, the class and the number in the class. Railway stations and waypoints have a design too. When the NewGRF is missing, its id is given with `missing`. `brief` results leave these fields out. |
+| `list_station_designs` | The designs for bus and truck stops, railway stations and waypoints, from the game and from the NewGRFs: which stop types, forms and roads they allow, and whether the company can build them now. |
+| `get_screenshot` | A picture of the map around a tile, as a PNG image in the result. It is drawn for the assistant only: the view of the player does not move, and windows are not in it. |
 | `find_tiles`, `get_map_overview` | Search the whole map for tiles, also as rows such as `y=1776, x 921..1008`; a coarse map with terrain, heights and built-up areas. |
 | `get_engine` | Everything about one vehicle model, also when it is not on sale yet or any more: whether and when it can be bought, the text of the purchase window, and all refits with capacity, length, running costs, weight and power. Some models have several refits for the same cargo, such as trams with 4, 9 or 15 wagons. |
 | `list_refit_options` | The refits of an existing vehicle for one cargo, with the one it has now. |
@@ -102,7 +104,7 @@ These tools need the setting *Let AI assistants build and spend money*. They act
 | `remove_rail`, `remove_road`, `remove_signals`, `remove_station_part` | Remove exactly this, and nothing else on the same tiles. |
 | `convert_rail`, `convert_road` | Change the type of railways, roads and tram tracks in an area. |
 | `build_depot` | Depots for trains, road vehicles and ships. |
-| `build_rail_station`, `build_road_stop`, `build_dock`, `build_airport` | Stations, on their own or as a part of an existing one. |
+| `build_rail_station`, `build_road_stop`, `build_dock`, `build_airport` | Stations, on their own or as a part of an existing one. Stops, railway stations and waypoints take a `design` from `list_station_designs`, or `copy_design_from` with the tile of a station which already looks right. A design which does not allow the stop is an error; without one they get the default graphics. |
 | `buy_land`, `clear_tiles`, `shape_land` | Buy, clear, raise, lower and level land. |
 | `draw_plan`, `list_plans`, `remove_plan` | Draw lines, stops and depots on the map, so that you see a proposal before it costs anything. |
 
@@ -137,6 +139,7 @@ Streamable HTTP without sessions or server-sent events: each `POST /mcp` with a 
 | `src/mcp_protocol.cpp` | HTTP and JSON-RPC, without any state of the game. |
 | `src/mcp_tools.cpp` | List of tools, checks of arguments, tools about companies and the economy. |
 | `src/mcp_tools_*.cpp` | The other tools; those which change the game are in `mcp_tools_batch.cpp`, `mcp_tools_build.cpp`, `mcp_tools_construction.cpp`, `mcp_tools_manage.cpp`, `mcp_tools_operate.cpp`, `mcp_tools_order.cpp`, `mcp_tools_plan.cpp`, `mcp_tools_road.cpp`, `mcp_tools_timetable.cpp` and `mcp_tools_town.cpp`. |
+| `src/mcp_tools_design.cpp` | The looks of stations: the design of a tile, choosing one, `list_station_designs` and `get_screenshot`. |
 | `src/mcp_tools_network.cpp`, `src/network/network_disconnect.cpp` | The tools about the connection to a server, and remembering why it was lost. |
 | `src/mcp_action.cpp` | Tests and gives the commands of these tools, and waits for their results. |
 | `src/mcp_path_search.h`, `src/mcp_batch.h` | Search for ways and references between the steps of a batch, without any state of the game. |

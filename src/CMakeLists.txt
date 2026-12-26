@@ -329,6 +329,7 @@ add_files(
     mcp_tools_build.cpp
     mcp_tools_build.h
     mcp_tools_construction.cpp
+    mcp_tools_design.cpp
     mcp_tools_economy.cpp
     mcp_tools_graph.cpp
     mcp_tools_group.cpp
