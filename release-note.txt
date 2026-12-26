@@ -1,1 +1,1 @@
-AI assistants can see how stations look, take pictures of the map, and choose the design of new stations.
+The station window shows how much cargo the station holds and how much it can hold.
