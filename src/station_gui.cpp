@@ -2338,9 +2338,20 @@ struct StationViewWindow : public Window {
 	}
 
 	/**
-	 * Draw accepted cargo in the #WID_SV_ACCEPT_RATING_LIST widget.
+	 * Get the text about how full the cargo storage of the station is.
+	 * @return The text, or an empty string if the storage of the station is not limited, as for overseas stations.
+	 */
+	std::string GetStorageText() const
+	{
+		const Station *st = Station::Get(this->window_number);
+		if (st->IsOverseas()) return {};
+		return GetString(STR_STATION_VIEW_CAPACITY, st->GetTotalCargoWaiting(), st->GetCargoCapacity());
+	}
+
+	/**
+	 * Draw accepted cargo and the used storage in the #WID_SV_ACCEPT_RATING_LIST widget.
 	 * @param r Rectangle of the widget.
-	 * @return Number of lines needed for drawing the accepted cargo.
+	 * @return Number of lines needed for drawing the text.
 	 */
 	int DrawAcceptedCargo(const Rect &r) const
 	{
@@ -2348,6 +2359,9 @@ struct StationViewWindow : public Window {
 		Rect tr = r.Shrink(WidgetDimensions::scaled.framerect);
 
 		int bottom = DrawStringMultiLine(tr.left, tr.right, tr.top, INT32_MAX, GetString(STR_STATION_VIEW_ACCEPTS_CARGO, GetAcceptanceMask(st)));
+		if (const std::string storage = this->GetStorageText(); !storage.empty()) {
+			bottom = DrawStringMultiLine(tr.left, tr.right, bottom, INT32_MAX, storage);
+		}
 		return CeilDiv(bottom - r.top - WidgetDimensions::scaled.framerect.top, GetCharacterHeight(FontSize::Normal));
 	}
 
@@ -2742,6 +2756,19 @@ static WindowDesc _station_view_desc(__FILE__, __LINE__,
 	{},
 	_nested_station_view_widgets
 );
+
+/** The storage text of the open station windows, as 'station:text' separated by ';', for the debug bridge. */
+static std::string DumpStationViewStorage()
+{
+	format_buffer buf;
+	for (const Window *w : Window::Iterate()) {
+		const StationViewWindow *sw = dynamic_cast<const StationViewWindow *>(w);
+		if (sw != nullptr) buf.format("{}:{};", sw->window_number, sw->GetStorageText());
+	}
+	return buf.to_string();
+}
+
+DEBUG_BRIDGE_WATCH("station_view.storage", DumpStationViewStorage());
 
 /**
  * Opens StationViewWindow for given station
