@@ -1,1 +1,1 @@
-The station window shows how much cargo the station holds and how much it can hold.
+Internal: the templates for new issues and pull requests are gone.
