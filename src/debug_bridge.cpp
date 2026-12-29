@@ -35,6 +35,7 @@
 #include "window_gui.h"
 #include "zoom_func.h"
 #include "network/network.h"
+#include "network/network_client.h"
 #include "network/network_func.h"
 #include "network/core/os_abstraction.h"
 #include "sl/saveload_func.h"
@@ -501,6 +502,7 @@ static const char HELP_TEXT[] =
 	"old_cargo_filter_packet <0|1>     send and expect vehicle list cargo filters in commands as the single byte of older builds\n"
 	"old_used_vehicle_packet <0|1>     send and expect the purchase of a used vehicle without a refit and a schedule, as older builds do\n"
 	"old_inflation_save <0|1>          save games and send maps without the baseline of the average inflation, as older builds do\n"
+	"slow_catch_up <ms>                the next join of a server takes this much longer to catch up with it, as on a slow computer\n"
 	"console <command line>            run a console command, returns its output lines\n"
 	"log [since_seq] [max]             console + debug output ring buffer (returns lines with seq numbers)\n"
 	"wait_log <substring> [timeout_ms] [since_seq]   wait until a log line containing substring appears\n"
@@ -624,6 +626,12 @@ static json HandleCommand(Connection &conn, const std::vector<std::string> &args
 	if (cmd == "old_inflation_save") {
 		/* Older builds do not save the baseline of the average inflation; this writes their savegames and maps. */
 		_variable_inflation_old_save = ParseInt(Arg(args, 1, "enabled"), "enabled") != 0;
+		return "ok";
+	}
+
+	if (cmd == "slow_catch_up") {
+		/* Not reading the network meanwhile, as when simulating many frames of a big map. */
+		_network_test_catch_up_delay = std::chrono::milliseconds{ParseInt(Arg(args, 1, "ms"), "ms")};
 		return "ok";
 	}
 

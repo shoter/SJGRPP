@@ -1,1 +1,1 @@
-Internal: the templates for new issues and pull requests are gone.
+Join Last no longer ends with a protocol error on slower computers.

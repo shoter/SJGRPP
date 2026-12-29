@@ -19,6 +19,7 @@ private:
 	std::string connection_string;                   ///< Address we are connected to.
 	std::shared_ptr<struct PacketReader> savegame;   ///< Packet reader for reading the savegame.
 	uint8_t token = 0;                               ///< The token we need to send back to the server to prove we're the right client.
+	bool caught_up = false;                          ///< Whether the server considers us caught up after joining.
 	NetworkSharedSecrets last_rcon_shared_secrets{}; ///< Keys for last rcon (and incoming replies)
 
 	/** Status of the connection with the server. */
@@ -134,6 +135,7 @@ public:
 	static NetworkRecvStatus SendMove(CompanyID company, std::string_view password);
 
 	static bool IsConnected();
+	static bool IsCaughtUp();
 
 	static void Send();
 	static bool Receive();
@@ -159,5 +161,6 @@ struct NetworkJoinInfo {
 };
 
 extern NetworkJoinInfo _network_join;
+extern std::chrono::milliseconds _network_test_catch_up_delay;
 
 #endif /* NETWORK_CLIENT_H */

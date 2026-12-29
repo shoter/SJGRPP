@@ -100,6 +100,8 @@ One request per line, `command arg1 "arg 2" ...`; one JSON response line: `{"ok"
   client. `used_market.buy(..., old_packet=True)` sends that packet.
 - `old_inflation_save <0|1>` - save games, and send the map to joining clients, without the baseline of the average
   inflation, as builds from before the average was shown do (`b.old_inflation_save()`).
+- `slow_catch_up <ms>` - the next join of a server takes this much longer to simulate the frames missed while loading the
+  map, as on a slow computer; the server gets that much further ahead of the client (`b.slow_catch_up(ms)`).
 - `update_offer <file> <version> <build> <build_time> <platform>` – do what the game does with the list of releases
   it downloads when the main menu opens (GitHub API JSON, here read from `<file>`), as if it were the given build:
   open the update window for the newest build of `<version>`, unless that build is skipped. Returns
