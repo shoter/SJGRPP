@@ -3,207 +3,207 @@
 <rect class="bg" width="900" height="420" rx="6"/>
 <text class="fg" x="20" y="26" font-size="15" font-weight="600">Server memory max (MB) on main</text>
 <rect class="panel" x="20" y="40" width="420" height="170" rx="4"/>
-<text class="fg" x="30" y="58" font-weight="600">quick - latest 47.6 MB</text>
+<text class="fg" x="30" y="58" font-weight="600">quick - latest 47.7 MB</text>
 <line class="grid" x1="72" x2="426" y1="184.0" y2="184.0"/>
-<text class="mute" x="66" y="188.0" text-anchor="end">45.4</text>
+<text class="mute" x="66" y="188.0" text-anchor="end">46</text>
 <line class="grid" x1="72" x2="426" y1="127.0" y2="127.0"/>
-<text class="mute" x="66" y="131.0" text-anchor="end">52.1</text>
+<text class="mute" x="66" y="131.0" text-anchor="end">52.4</text>
 <line class="grid" x1="72" x2="426" y1="70.0" y2="70.0"/>
-<text class="mute" x="66" y="74.0" text-anchor="end">58.9</text>
-<polyline class="line" fill="none" stroke-width="2" points="72.0,174.5 81.1,87.4 90.2,87.0 99.2,165.7 108.3,168.2 117.4,168.8 126.5,167.0 135.5,167.8 144.6,168.0 153.7,166.3 162.8,167.8 171.8,166.1 180.9,87.6 190.0,167.2 199.1,166.2 208.2,166.0 217.2,163.8 226.3,165.5 235.4,169.4 244.5,165.5 253.5,166.6 262.6,167.3 271.7,165.7 280.8,161.2 289.8,165.5 298.9,164.2 308.0,165.5 317.1,163.9 326.2,162.2 335.2,161.3 344.3,164.9 353.4,162.0 362.5,161.1 371.5,80.3 380.6,79.8 389.7,80.5 398.8,161.5 407.8,159.2 416.9,79.5 426.0,165.2"/>
-<circle class="dot" cx="72.0" cy="174.5" r="2.5"><title>95f3c1a 2026-12-10: 46.5 MB</title></circle>
-<circle class="dot" cx="81.1" cy="87.4" r="2.5"><title>5541a0f 2026-12-16: 56.8 MB</title></circle>
-<circle class="dot" cx="90.2" cy="87.0" r="2.5"><title>894e5f6 2026-12-16: 56.8 MB</title></circle>
-<circle class="dot" cx="99.2" cy="165.7" r="2.5"><title>a99e919 2026-12-17: 47.5 MB</title></circle>
-<circle class="dot" cx="108.3" cy="168.2" r="2.5"><title>c51ef11 2026-12-18: 47.2 MB</title></circle>
-<circle class="dot" cx="117.4" cy="168.8" r="2.5"><title>3f15676 2026-12-19: 47.2 MB</title></circle>
-<circle class="dot" cx="126.5" cy="167.0" r="2.5"><title>ef0793b 2026-12-19: 47.4 MB</title></circle>
-<circle class="dot" cx="135.5" cy="167.8" r="2.5"><title>3ea4f0f 2026-12-19: 47.3 MB</title></circle>
-<circle class="dot" cx="144.6" cy="168.0" r="2.5"><title>59a5a42 2026-12-19: 47.2 MB</title></circle>
-<circle class="dot" cx="153.7" cy="166.3" r="2.5"><title>ebdb699 2026-12-20: 47.5 MB</title></circle>
-<circle class="dot" cx="162.8" cy="167.8" r="2.5"><title>dbd63fb 2026-12-20: 47.3 MB</title></circle>
-<circle class="dot" cx="171.8" cy="166.1" r="2.5"><title>3bbdc77 2026-12-20: 47.5 MB</title></circle>
-<circle class="dot" cx="180.9" cy="87.6" r="2.5"><title>ff7a9a8 2026-12-20: 56.8 MB</title></circle>
-<circle class="dot" cx="190.0" cy="167.2" r="2.5"><title>e21931d 2026-12-20: 47.3 MB</title></circle>
-<circle class="dot" cx="199.1" cy="166.2" r="2.5"><title>7a2e16c 2026-12-21: 47.5 MB</title></circle>
-<circle class="dot" cx="208.2" cy="166.0" r="2.5"><title>0bfecfe 2026-12-21: 47.5 MB</title></circle>
-<circle class="dot" cx="217.2" cy="163.8" r="2.5"><title>9907fd2 2026-12-21: 47.8 MB</title></circle>
-<circle class="dot" cx="226.3" cy="165.5" r="2.5"><title>6f06c41 2026-12-21: 47.5 MB</title></circle>
-<circle class="dot" cx="235.4" cy="169.4" r="2.5"><title>2c64887 2026-12-21: 47.1 MB</title></circle>
-<circle class="dot" cx="244.5" cy="165.5" r="2.5"><title>7f5dd5b 2026-12-22: 47.5 MB</title></circle>
-<circle class="dot" cx="253.5" cy="166.6" r="2.5"><title>6e585f4 2026-12-22: 47.4 MB</title></circle>
-<circle class="dot" cx="262.6" cy="167.3" r="2.5"><title>6f3f17e 2026-12-22: 47.3 MB</title></circle>
-<circle class="dot" cx="271.7" cy="165.7" r="2.5"><title>0cf163f 2026-12-22: 47.5 MB</title></circle>
-<circle class="dot" cx="280.8" cy="161.2" r="2.5"><title>636ddcf 2026-12-23: 48.1 MB</title></circle>
-<circle class="dot" cx="289.8" cy="165.5" r="2.5"><title>3d99f00 2026-12-23: 47.5 MB</title></circle>
-<circle class="dot" cx="298.9" cy="164.2" r="2.5"><title>e72d2bd 2026-12-23: 47.7 MB</title></circle>
-<circle class="dot" cx="308.0" cy="165.5" r="2.5"><title>0e2cbfe 2026-12-23: 47.5 MB</title></circle>
-<circle class="dot" cx="317.1" cy="163.9" r="2.5"><title>e788b9f 2026-12-23: 47.7 MB</title></circle>
-<circle class="dot" cx="326.2" cy="162.2" r="2.5"><title>3b6e5ea 2026-12-23: 47.9 MB</title></circle>
-<circle class="dot" cx="335.2" cy="161.3" r="2.5"><title>f32e372 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="344.3" cy="164.9" r="2.5"><title>5914cb7 2026-12-23: 47.6 MB</title></circle>
-<circle class="dot" cx="353.4" cy="162.0" r="2.5"><title>d94cde9 2026-12-24: 48.0 MB</title></circle>
-<circle class="dot" cx="362.5" cy="161.1" r="2.5"><title>99498b0 2026-12-24: 48.1 MB</title></circle>
-<circle class="dot" cx="371.5" cy="80.3" r="2.5"><title>6f58755 2026-12-24: 57.6 MB</title></circle>
-<circle class="dot" cx="380.6" cy="79.8" r="2.5"><title>dc8eedf 2026-12-25: 57.7 MB</title></circle>
-<circle class="dot" cx="389.7" cy="80.5" r="2.5"><title>9add9bf 2026-12-25: 57.6 MB</title></circle>
-<circle class="dot" cx="398.8" cy="161.5" r="2.5"><title>f4da792 2026-12-25: 48.0 MB</title></circle>
-<circle class="dot" cx="407.8" cy="159.2" r="2.5"><title>4e52690 2026-12-26: 48.3 MB</title></circle>
-<circle class="dot" cx="416.9" cy="79.5" r="2.5"><title>f5fcfc8 2026-12-26: 57.7 MB</title></circle>
-<circle class="dot" cx="426.0" cy="165.2" r="2.5"><title>76ddb44 2026-12-29: 47.6 MB</title></circle>
-<text class="mute" x="72" y="202">95f3c1a 2026-12-10</text>
-<text class="mute" x="426" y="202" text-anchor="end">76ddb44 2026-12-29</text>
+<text class="mute" x="66" y="74.0" text-anchor="end">58.8</text>
+<polyline class="line" fill="none" stroke-width="2" points="72.0,87.8 81.1,87.4 90.2,170.6 99.2,173.2 108.3,173.8 117.4,171.9 126.5,172.8 135.5,173.0 144.6,171.2 153.7,172.8 162.8,170.9 171.8,88.1 180.9,172.2 190.0,171.1 199.1,170.8 208.2,168.5 217.2,170.4 226.3,174.5 235.4,170.3 244.5,171.5 253.5,172.3 262.6,170.6 271.7,165.8 280.8,170.4 289.8,169.0 298.9,170.3 308.0,168.7 317.1,166.8 326.2,165.9 335.2,169.7 344.3,166.7 353.4,165.7 362.5,80.4 371.5,79.9 380.6,80.6 389.7,166.1 398.8,163.7 407.8,79.5 416.9,170.0 426.0,168.8"/>
+<circle class="dot" cx="72.0" cy="87.8" r="2.5"><title>5541a0f 2026-12-16: 56.8 MB</title></circle>
+<circle class="dot" cx="81.1" cy="87.4" r="2.5"><title>894e5f6 2026-12-16: 56.8 MB</title></circle>
+<circle class="dot" cx="90.2" cy="170.6" r="2.5"><title>a99e919 2026-12-17: 47.5 MB</title></circle>
+<circle class="dot" cx="99.2" cy="173.2" r="2.5"><title>c51ef11 2026-12-18: 47.2 MB</title></circle>
+<circle class="dot" cx="108.3" cy="173.8" r="2.5"><title>3f15676 2026-12-19: 47.2 MB</title></circle>
+<circle class="dot" cx="117.4" cy="171.9" r="2.5"><title>ef0793b 2026-12-19: 47.4 MB</title></circle>
+<circle class="dot" cx="126.5" cy="172.8" r="2.5"><title>3ea4f0f 2026-12-19: 47.3 MB</title></circle>
+<circle class="dot" cx="135.5" cy="173.0" r="2.5"><title>59a5a42 2026-12-19: 47.2 MB</title></circle>
+<circle class="dot" cx="144.6" cy="171.2" r="2.5"><title>ebdb699 2026-12-20: 47.5 MB</title></circle>
+<circle class="dot" cx="153.7" cy="172.8" r="2.5"><title>dbd63fb 2026-12-20: 47.3 MB</title></circle>
+<circle class="dot" cx="162.8" cy="170.9" r="2.5"><title>3bbdc77 2026-12-20: 47.5 MB</title></circle>
+<circle class="dot" cx="171.8" cy="88.1" r="2.5"><title>ff7a9a8 2026-12-20: 56.8 MB</title></circle>
+<circle class="dot" cx="180.9" cy="172.2" r="2.5"><title>e21931d 2026-12-20: 47.3 MB</title></circle>
+<circle class="dot" cx="190.0" cy="171.1" r="2.5"><title>7a2e16c 2026-12-21: 47.5 MB</title></circle>
+<circle class="dot" cx="199.1" cy="170.8" r="2.5"><title>0bfecfe 2026-12-21: 47.5 MB</title></circle>
+<circle class="dot" cx="208.2" cy="168.5" r="2.5"><title>9907fd2 2026-12-21: 47.8 MB</title></circle>
+<circle class="dot" cx="217.2" cy="170.4" r="2.5"><title>6f06c41 2026-12-21: 47.5 MB</title></circle>
+<circle class="dot" cx="226.3" cy="174.5" r="2.5"><title>2c64887 2026-12-21: 47.1 MB</title></circle>
+<circle class="dot" cx="235.4" cy="170.3" r="2.5"><title>7f5dd5b 2026-12-22: 47.5 MB</title></circle>
+<circle class="dot" cx="244.5" cy="171.5" r="2.5"><title>6e585f4 2026-12-22: 47.4 MB</title></circle>
+<circle class="dot" cx="253.5" cy="172.3" r="2.5"><title>6f3f17e 2026-12-22: 47.3 MB</title></circle>
+<circle class="dot" cx="262.6" cy="170.6" r="2.5"><title>0cf163f 2026-12-22: 47.5 MB</title></circle>
+<circle class="dot" cx="271.7" cy="165.8" r="2.5"><title>636ddcf 2026-12-23: 48.1 MB</title></circle>
+<circle class="dot" cx="280.8" cy="170.4" r="2.5"><title>3d99f00 2026-12-23: 47.5 MB</title></circle>
+<circle class="dot" cx="289.8" cy="169.0" r="2.5"><title>e72d2bd 2026-12-23: 47.7 MB</title></circle>
+<circle class="dot" cx="298.9" cy="170.3" r="2.5"><title>0e2cbfe 2026-12-23: 47.5 MB</title></circle>
+<circle class="dot" cx="308.0" cy="168.7" r="2.5"><title>e788b9f 2026-12-23: 47.7 MB</title></circle>
+<circle class="dot" cx="317.1" cy="166.8" r="2.5"><title>3b6e5ea 2026-12-23: 47.9 MB</title></circle>
+<circle class="dot" cx="326.2" cy="165.9" r="2.5"><title>f32e372 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="335.2" cy="169.7" r="2.5"><title>5914cb7 2026-12-23: 47.6 MB</title></circle>
+<circle class="dot" cx="344.3" cy="166.7" r="2.5"><title>d94cde9 2026-12-24: 48.0 MB</title></circle>
+<circle class="dot" cx="353.4" cy="165.7" r="2.5"><title>99498b0 2026-12-24: 48.1 MB</title></circle>
+<circle class="dot" cx="362.5" cy="80.4" r="2.5"><title>6f58755 2026-12-24: 57.6 MB</title></circle>
+<circle class="dot" cx="371.5" cy="79.9" r="2.5"><title>dc8eedf 2026-12-25: 57.7 MB</title></circle>
+<circle class="dot" cx="380.6" cy="80.6" r="2.5"><title>9add9bf 2026-12-25: 57.6 MB</title></circle>
+<circle class="dot" cx="389.7" cy="166.1" r="2.5"><title>f4da792 2026-12-25: 48.0 MB</title></circle>
+<circle class="dot" cx="398.8" cy="163.7" r="2.5"><title>4e52690 2026-12-26: 48.3 MB</title></circle>
+<circle class="dot" cx="407.8" cy="79.5" r="2.5"><title>f5fcfc8 2026-12-26: 57.7 MB</title></circle>
+<circle class="dot" cx="416.9" cy="170.0" r="2.5"><title>76ddb44 2026-12-29: 47.6 MB</title></circle>
+<circle class="dot" cx="426.0" cy="168.8" r="2.5"><title>b675959 2026-12-29: 47.7 MB</title></circle>
+<text class="mute" x="72" y="202">5541a0f 2026-12-16</text>
+<text class="mute" x="426" y="202" text-anchor="end">b675959 2026-12-29</text>
 <rect class="panel" x="460" y="40" width="420" height="170" rx="4"/>
-<text class="fg" x="470" y="58" font-weight="600">normal - latest 58.1 MB</text>
+<text class="fg" x="470" y="58" font-weight="600">normal - latest 48.3 MB</text>
 <line class="grid" x1="512" x2="866" y1="184.0" y2="184.0"/>
-<text class="mute" x="506" y="188.0" text-anchor="end">45.5</text>
+<text class="mute" x="506" y="188.0" text-anchor="end">46.1</text>
 <line class="grid" x1="512" x2="866" y1="127.0" y2="127.0"/>
-<text class="mute" x="506" y="131.0" text-anchor="end">52.5</text>
+<text class="mute" x="506" y="131.0" text-anchor="end">52.7</text>
 <line class="grid" x1="512" x2="866" y1="70.0" y2="70.0"/>
-<text class="mute" x="506" y="74.0" text-anchor="end">59.4</text>
-<polyline class="line" fill="none" stroke-width="2" points="512.0,174.5 521.1,88.6 530.2,93.0 539.2,169.8 548.3,92.9 557.4,91.1 566.5,170.0 575.5,166.7 584.6,87.8 593.7,169.8 602.8,89.7 611.8,169.3 620.9,88.7 630.0,84.9 639.1,164.0 648.2,167.0 657.2,88.1 666.3,167.2 675.4,85.9 684.5,84.8 693.5,88.3 702.6,168.1 711.7,165.4 720.8,164.0 729.8,83.0 738.9,163.2 748.0,163.9 757.1,83.1 766.2,84.4 775.2,83.2 784.3,83.6 793.4,82.2 802.5,163.9 811.5,79.5 820.6,85.4 829.7,85.2 838.8,83.0 847.8,82.5 856.9,162.9 866.0,80.7"/>
-<circle class="dot" cx="512.0" cy="174.5" r="2.5"><title>95f3c1a 2026-12-10: 46.7 MB</title></circle>
-<circle class="dot" cx="521.1" cy="88.6" r="2.5"><title>5541a0f 2026-12-16: 57.1 MB</title></circle>
-<circle class="dot" cx="530.2" cy="93.0" r="2.5"><title>894e5f6 2026-12-16: 56.6 MB</title></circle>
-<circle class="dot" cx="539.2" cy="169.8" r="2.5"><title>a99e919 2026-12-17: 47.3 MB</title></circle>
-<circle class="dot" cx="548.3" cy="92.9" r="2.5"><title>c51ef11 2026-12-18: 56.6 MB</title></circle>
-<circle class="dot" cx="557.4" cy="91.1" r="2.5"><title>3f15676 2026-12-19: 56.8 MB</title></circle>
-<circle class="dot" cx="566.5" cy="170.0" r="2.5"><title>ef0793b 2026-12-19: 47.2 MB</title></circle>
-<circle class="dot" cx="575.5" cy="166.7" r="2.5"><title>3ea4f0f 2026-12-19: 47.6 MB</title></circle>
-<circle class="dot" cx="584.6" cy="87.8" r="2.5"><title>59a5a42 2026-12-19: 57.2 MB</title></circle>
-<circle class="dot" cx="593.7" cy="169.8" r="2.5"><title>ebdb699 2026-12-20: 47.3 MB</title></circle>
-<circle class="dot" cx="602.8" cy="89.7" r="2.5"><title>dbd63fb 2026-12-20: 57.0 MB</title></circle>
-<circle class="dot" cx="611.8" cy="169.3" r="2.5"><title>3bbdc77 2026-12-20: 47.3 MB</title></circle>
-<circle class="dot" cx="620.9" cy="88.7" r="2.5"><title>ff7a9a8 2026-12-20: 57.1 MB</title></circle>
-<circle class="dot" cx="630.0" cy="84.9" r="2.5"><title>e21931d 2026-12-20: 57.6 MB</title></circle>
-<circle class="dot" cx="639.1" cy="164.0" r="2.5"><title>7a2e16c 2026-12-21: 48.0 MB</title></circle>
-<circle class="dot" cx="648.2" cy="167.0" r="2.5"><title>0bfecfe 2026-12-21: 47.6 MB</title></circle>
-<circle class="dot" cx="657.2" cy="88.1" r="2.5"><title>9907fd2 2026-12-21: 57.2 MB</title></circle>
-<circle class="dot" cx="666.3" cy="167.2" r="2.5"><title>6f06c41 2026-12-21: 47.6 MB</title></circle>
-<circle class="dot" cx="675.4" cy="85.9" r="2.5"><title>2c64887 2026-12-21: 57.4 MB</title></circle>
-<circle class="dot" cx="684.5" cy="84.8" r="2.5"><title>7f5dd5b 2026-12-22: 57.6 MB</title></circle>
-<circle class="dot" cx="693.5" cy="88.3" r="2.5"><title>6e585f4 2026-12-22: 57.1 MB</title></circle>
-<circle class="dot" cx="702.6" cy="168.1" r="2.5"><title>6f3f17e 2026-12-22: 47.5 MB</title></circle>
-<circle class="dot" cx="711.7" cy="165.4" r="2.5"><title>0cf163f 2026-12-22: 47.8 MB</title></circle>
-<circle class="dot" cx="720.8" cy="164.0" r="2.5"><title>636ddcf 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="729.8" cy="83.0" r="2.5"><title>3d99f00 2026-12-23: 57.8 MB</title></circle>
-<circle class="dot" cx="738.9" cy="163.2" r="2.5"><title>e72d2bd 2026-12-23: 48.1 MB</title></circle>
-<circle class="dot" cx="748.0" cy="163.9" r="2.5"><title>0e2cbfe 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="757.1" cy="83.1" r="2.5"><title>e788b9f 2026-12-23: 57.8 MB</title></circle>
-<circle class="dot" cx="766.2" cy="84.4" r="2.5"><title>3b6e5ea 2026-12-23: 57.6 MB</title></circle>
-<circle class="dot" cx="775.2" cy="83.2" r="2.5"><title>f32e372 2026-12-23: 57.8 MB</title></circle>
-<circle class="dot" cx="784.3" cy="83.6" r="2.5"><title>5914cb7 2026-12-23: 57.7 MB</title></circle>
-<circle class="dot" cx="793.4" cy="82.2" r="2.5"><title>d94cde9 2026-12-24: 57.9 MB</title></circle>
-<circle class="dot" cx="802.5" cy="163.9" r="2.5"><title>99498b0 2026-12-24: 48.0 MB</title></circle>
-<circle class="dot" cx="811.5" cy="79.5" r="2.5"><title>6f58755 2026-12-24: 58.2 MB</title></circle>
-<circle class="dot" cx="820.6" cy="85.4" r="2.5"><title>dc8eedf 2026-12-25: 57.5 MB</title></circle>
-<circle class="dot" cx="829.7" cy="85.2" r="2.5"><title>9add9bf 2026-12-25: 57.5 MB</title></circle>
-<circle class="dot" cx="838.8" cy="83.0" r="2.5"><title>f4da792 2026-12-25: 57.8 MB</title></circle>
-<circle class="dot" cx="847.8" cy="82.5" r="2.5"><title>4e52690 2026-12-26: 57.9 MB</title></circle>
-<circle class="dot" cx="856.9" cy="162.9" r="2.5"><title>f5fcfc8 2026-12-26: 48.1 MB</title></circle>
-<circle class="dot" cx="866.0" cy="80.7" r="2.5"><title>76ddb44 2026-12-29: 58.1 MB</title></circle>
-<text class="mute" x="512" y="202">95f3c1a 2026-12-10</text>
-<text class="mute" x="866" y="202" text-anchor="end">76ddb44 2026-12-29</text>
+<text class="mute" x="506" y="74.0" text-anchor="end">59.3</text>
+<polyline class="line" fill="none" stroke-width="2" points="512.0,89.0 521.1,93.6 530.2,174.2 539.2,93.5 548.3,91.6 557.4,174.5 566.5,170.9 575.5,88.2 584.6,174.2 593.7,90.2 602.8,173.7 611.8,89.1 620.9,85.1 630.0,168.2 639.1,171.3 648.2,88.5 657.2,171.6 666.3,86.3 675.4,85.0 684.5,88.8 693.5,172.4 702.6,169.7 711.7,168.2 720.8,83.1 729.8,167.3 738.9,168.1 748.0,83.3 757.1,84.6 766.2,83.4 775.2,83.8 784.3,82.4 793.4,168.1 802.5,79.5 811.5,85.6 820.6,85.5 829.7,83.1 838.8,82.6 847.8,167.0 856.9,80.8 866.0,165.2"/>
+<circle class="dot" cx="512.0" cy="89.0" r="2.5"><title>5541a0f 2026-12-16: 57.1 MB</title></circle>
+<circle class="dot" cx="521.1" cy="93.6" r="2.5"><title>894e5f6 2026-12-16: 56.6 MB</title></circle>
+<circle class="dot" cx="530.2" cy="174.2" r="2.5"><title>a99e919 2026-12-17: 47.3 MB</title></circle>
+<circle class="dot" cx="539.2" cy="93.5" r="2.5"><title>c51ef11 2026-12-18: 56.6 MB</title></circle>
+<circle class="dot" cx="548.3" cy="91.6" r="2.5"><title>3f15676 2026-12-19: 56.8 MB</title></circle>
+<circle class="dot" cx="557.4" cy="174.5" r="2.5"><title>ef0793b 2026-12-19: 47.2 MB</title></circle>
+<circle class="dot" cx="566.5" cy="170.9" r="2.5"><title>3ea4f0f 2026-12-19: 47.6 MB</title></circle>
+<circle class="dot" cx="575.5" cy="88.2" r="2.5"><title>59a5a42 2026-12-19: 57.2 MB</title></circle>
+<circle class="dot" cx="584.6" cy="174.2" r="2.5"><title>ebdb699 2026-12-20: 47.3 MB</title></circle>
+<circle class="dot" cx="593.7" cy="90.2" r="2.5"><title>dbd63fb 2026-12-20: 57.0 MB</title></circle>
+<circle class="dot" cx="602.8" cy="173.7" r="2.5"><title>3bbdc77 2026-12-20: 47.3 MB</title></circle>
+<circle class="dot" cx="611.8" cy="89.1" r="2.5"><title>ff7a9a8 2026-12-20: 57.1 MB</title></circle>
+<circle class="dot" cx="620.9" cy="85.1" r="2.5"><title>e21931d 2026-12-20: 57.6 MB</title></circle>
+<circle class="dot" cx="630.0" cy="168.2" r="2.5"><title>7a2e16c 2026-12-21: 48.0 MB</title></circle>
+<circle class="dot" cx="639.1" cy="171.3" r="2.5"><title>0bfecfe 2026-12-21: 47.6 MB</title></circle>
+<circle class="dot" cx="648.2" cy="88.5" r="2.5"><title>9907fd2 2026-12-21: 57.2 MB</title></circle>
+<circle class="dot" cx="657.2" cy="171.6" r="2.5"><title>6f06c41 2026-12-21: 47.6 MB</title></circle>
+<circle class="dot" cx="666.3" cy="86.3" r="2.5"><title>2c64887 2026-12-21: 57.4 MB</title></circle>
+<circle class="dot" cx="675.4" cy="85.0" r="2.5"><title>7f5dd5b 2026-12-22: 57.6 MB</title></circle>
+<circle class="dot" cx="684.5" cy="88.8" r="2.5"><title>6e585f4 2026-12-22: 57.1 MB</title></circle>
+<circle class="dot" cx="693.5" cy="172.4" r="2.5"><title>6f3f17e 2026-12-22: 47.5 MB</title></circle>
+<circle class="dot" cx="702.6" cy="169.7" r="2.5"><title>0cf163f 2026-12-22: 47.8 MB</title></circle>
+<circle class="dot" cx="711.7" cy="168.2" r="2.5"><title>636ddcf 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="720.8" cy="83.1" r="2.5"><title>3d99f00 2026-12-23: 57.8 MB</title></circle>
+<circle class="dot" cx="729.8" cy="167.3" r="2.5"><title>e72d2bd 2026-12-23: 48.1 MB</title></circle>
+<circle class="dot" cx="738.9" cy="168.1" r="2.5"><title>0e2cbfe 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="748.0" cy="83.3" r="2.5"><title>e788b9f 2026-12-23: 57.8 MB</title></circle>
+<circle class="dot" cx="757.1" cy="84.6" r="2.5"><title>3b6e5ea 2026-12-23: 57.6 MB</title></circle>
+<circle class="dot" cx="766.2" cy="83.4" r="2.5"><title>f32e372 2026-12-23: 57.8 MB</title></circle>
+<circle class="dot" cx="775.2" cy="83.8" r="2.5"><title>5914cb7 2026-12-23: 57.7 MB</title></circle>
+<circle class="dot" cx="784.3" cy="82.4" r="2.5"><title>d94cde9 2026-12-24: 57.9 MB</title></circle>
+<circle class="dot" cx="793.4" cy="168.1" r="2.5"><title>99498b0 2026-12-24: 48.0 MB</title></circle>
+<circle class="dot" cx="802.5" cy="79.5" r="2.5"><title>6f58755 2026-12-24: 58.2 MB</title></circle>
+<circle class="dot" cx="811.5" cy="85.6" r="2.5"><title>dc8eedf 2026-12-25: 57.5 MB</title></circle>
+<circle class="dot" cx="820.6" cy="85.5" r="2.5"><title>9add9bf 2026-12-25: 57.5 MB</title></circle>
+<circle class="dot" cx="829.7" cy="83.1" r="2.5"><title>f4da792 2026-12-25: 57.8 MB</title></circle>
+<circle class="dot" cx="838.8" cy="82.6" r="2.5"><title>4e52690 2026-12-26: 57.9 MB</title></circle>
+<circle class="dot" cx="847.8" cy="167.0" r="2.5"><title>f5fcfc8 2026-12-26: 48.1 MB</title></circle>
+<circle class="dot" cx="856.9" cy="80.8" r="2.5"><title>76ddb44 2026-12-29: 58.1 MB</title></circle>
+<circle class="dot" cx="866.0" cy="165.2" r="2.5"><title>b675959 2026-12-29: 48.3 MB</title></circle>
+<text class="mute" x="512" y="202">5541a0f 2026-12-16</text>
+<text class="mute" x="866" y="202" text-anchor="end">b675959 2026-12-29</text>
 <rect class="panel" x="20" y="230" width="420" height="170" rx="4"/>
-<text class="fg" x="30" y="248" font-weight="600">max-28 - latest 104.2 MB</text>
+<text class="fg" x="30" y="248" font-weight="600">max-28 - latest 103.5 MB</text>
 <line class="grid" x1="72" x2="426" y1="374.0" y2="374.0"/>
 <text class="mute" x="66" y="378.0" text-anchor="end">73.5</text>
 <line class="grid" x1="72" x2="426" y1="317.0" y2="317.0"/>
 <text class="mute" x="66" y="321.0" text-anchor="end">90.8</text>
 <line class="grid" x1="72" x2="426" y1="260.0" y2="260.0"/>
 <text class="mute" x="66" y="264.0" text-anchor="end">108</text>
-<polyline class="line" fill="none" stroke-width="2" points="72.0,286.4 81.1,285.3 90.2,364.5 99.2,296.9 108.3,356.1 117.4,277.3 126.5,277.7 135.5,351.4 144.6,274.5 153.7,278.1 162.8,276.9 171.8,274.6 180.9,274.5 190.0,297.6 199.1,352.1 208.2,271.8 217.2,275.8 226.3,298.5 235.4,297.8 244.5,274.1 253.5,270.8 262.6,274.5 271.7,352.9 280.8,274.3 289.8,273.1 298.9,351.4 308.0,273.2 317.1,274.6 326.2,299.2 335.2,295.0 344.3,273.6 353.4,273.7 362.5,272.3 371.5,297.4 380.6,273.9 389.7,269.5 398.8,273.0 407.8,271.6 416.9,273.3 426.0,273.0"/>
-<circle class="dot" cx="72.0" cy="286.4" r="2.5"><title>3f24a57 2026-10-25: 100.1 MB</title></circle>
-<circle class="dot" cx="81.1" cy="285.3" r="2.5"><title>6827552 2026-10-25: 100.4 MB</title></circle>
-<circle class="dot" cx="90.2" cy="364.5" r="2.5"><title>e05e41c 2026-11-12: 76.4 MB</title></circle>
-<circle class="dot" cx="99.2" cy="296.9" r="2.5"><title>db71ead 2026-12-09: 96.9 MB</title></circle>
-<circle class="dot" cx="108.3" cy="356.1" r="2.5"><title>95f3c1a 2026-12-10: 78.9 MB</title></circle>
-<circle class="dot" cx="117.4" cy="277.3" r="2.5"><title>894e5f6 2026-12-16: 102.8 MB</title></circle>
-<circle class="dot" cx="126.5" cy="277.7" r="2.5"><title>a99e919 2026-12-17: 102.7 MB</title></circle>
-<circle class="dot" cx="135.5" cy="351.4" r="2.5"><title>c51ef11 2026-12-18: 80.3 MB</title></circle>
-<circle class="dot" cx="144.6" cy="274.5" r="2.5"><title>3f15676 2026-12-19: 103.7 MB</title></circle>
-<circle class="dot" cx="153.7" cy="278.1" r="2.5"><title>3ea4f0f 2026-12-19: 102.6 MB</title></circle>
-<circle class="dot" cx="162.8" cy="276.9" r="2.5"><title>59a5a42 2026-12-19: 103.0 MB</title></circle>
-<circle class="dot" cx="171.8" cy="274.6" r="2.5"><title>ebdb699 2026-12-20: 103.7 MB</title></circle>
-<circle class="dot" cx="180.9" cy="274.5" r="2.5"><title>dbd63fb 2026-12-20: 103.7 MB</title></circle>
-<circle class="dot" cx="190.0" cy="297.6" r="2.5"><title>3bbdc77 2026-12-20: 96.7 MB</title></circle>
-<circle class="dot" cx="199.1" cy="352.1" r="2.5"><title>ff7a9a8 2026-12-20: 80.1 MB</title></circle>
-<circle class="dot" cx="208.2" cy="271.8" r="2.5"><title>e21931d 2026-12-20: 104.5 MB</title></circle>
-<circle class="dot" cx="217.2" cy="275.8" r="2.5"><title>7a2e16c 2026-12-21: 103.3 MB</title></circle>
-<circle class="dot" cx="226.3" cy="298.5" r="2.5"><title>0bfecfe 2026-12-21: 96.4 MB</title></circle>
-<circle class="dot" cx="235.4" cy="297.8" r="2.5"><title>6f06c41 2026-12-21: 96.6 MB</title></circle>
-<circle class="dot" cx="244.5" cy="274.1" r="2.5"><title>7f5dd5b 2026-12-22: 103.8 MB</title></circle>
-<circle class="dot" cx="253.5" cy="270.8" r="2.5"><title>6e585f4 2026-12-22: 104.8 MB</title></circle>
-<circle class="dot" cx="262.6" cy="274.5" r="2.5"><title>6f3f17e 2026-12-22: 103.7 MB</title></circle>
-<circle class="dot" cx="271.7" cy="352.9" r="2.5"><title>0cf163f 2026-12-22: 79.9 MB</title></circle>
-<circle class="dot" cx="280.8" cy="274.3" r="2.5"><title>636ddcf 2026-12-23: 103.8 MB</title></circle>
-<circle class="dot" cx="289.8" cy="273.1" r="2.5"><title>3d99f00 2026-12-23: 104.1 MB</title></circle>
-<circle class="dot" cx="298.9" cy="351.4" r="2.5"><title>e72d2bd 2026-12-23: 80.4 MB</title></circle>
-<circle class="dot" cx="308.0" cy="273.2" r="2.5"><title>0e2cbfe 2026-12-23: 104.1 MB</title></circle>
-<circle class="dot" cx="317.1" cy="274.6" r="2.5"><title>e788b9f 2026-12-23: 103.7 MB</title></circle>
-<circle class="dot" cx="326.2" cy="299.2" r="2.5"><title>3b6e5ea 2026-12-23: 96.2 MB</title></circle>
-<circle class="dot" cx="335.2" cy="295.0" r="2.5"><title>f32e372 2026-12-23: 97.5 MB</title></circle>
-<circle class="dot" cx="344.3" cy="273.6" r="2.5"><title>5914cb7 2026-12-23: 104.0 MB</title></circle>
-<circle class="dot" cx="353.4" cy="273.7" r="2.5"><title>d94cde9 2026-12-24: 104.0 MB</title></circle>
-<circle class="dot" cx="362.5" cy="272.3" r="2.5"><title>99498b0 2026-12-24: 104.4 MB</title></circle>
-<circle class="dot" cx="371.5" cy="297.4" r="2.5"><title>6f58755 2026-12-24: 96.8 MB</title></circle>
-<circle class="dot" cx="380.6" cy="273.9" r="2.5"><title>dc8eedf 2026-12-25: 103.9 MB</title></circle>
-<circle class="dot" cx="389.7" cy="269.5" r="2.5"><title>9add9bf 2026-12-25: 105.2 MB</title></circle>
-<circle class="dot" cx="398.8" cy="273.0" r="2.5"><title>f4da792 2026-12-25: 104.2 MB</title></circle>
-<circle class="dot" cx="407.8" cy="271.6" r="2.5"><title>4e52690 2026-12-26: 104.6 MB</title></circle>
-<circle class="dot" cx="416.9" cy="273.3" r="2.5"><title>f5fcfc8 2026-12-26: 104.1 MB</title></circle>
-<circle class="dot" cx="426.0" cy="273.0" r="2.5"><title>76ddb44 2026-12-29: 104.2 MB</title></circle>
-<text class="mute" x="72" y="392">3f24a57 2026-10-25</text>
-<text class="mute" x="426" y="392" text-anchor="end">76ddb44 2026-12-29</text>
+<polyline class="line" fill="none" stroke-width="2" points="72.0,285.3 81.1,364.5 90.2,296.9 99.2,356.1 108.3,277.3 117.4,277.7 126.5,351.4 135.5,274.5 144.6,278.1 153.7,276.9 162.8,274.6 171.8,274.5 180.9,297.6 190.0,352.1 199.1,271.8 208.2,275.8 217.2,298.5 226.3,297.8 235.4,274.1 244.5,270.8 253.5,274.5 262.6,352.9 271.7,274.3 280.8,273.1 289.8,351.4 298.9,273.2 308.0,274.6 317.1,299.2 326.2,295.0 335.2,273.6 344.3,273.7 353.4,272.3 362.5,297.4 371.5,273.9 380.6,269.5 389.7,273.0 398.8,271.6 407.8,273.3 416.9,273.0 426.0,275.2"/>
+<circle class="dot" cx="72.0" cy="285.3" r="2.5"><title>6827552 2026-10-25: 100.4 MB</title></circle>
+<circle class="dot" cx="81.1" cy="364.5" r="2.5"><title>e05e41c 2026-11-12: 76.4 MB</title></circle>
+<circle class="dot" cx="90.2" cy="296.9" r="2.5"><title>db71ead 2026-12-09: 96.9 MB</title></circle>
+<circle class="dot" cx="99.2" cy="356.1" r="2.5"><title>95f3c1a 2026-12-10: 78.9 MB</title></circle>
+<circle class="dot" cx="108.3" cy="277.3" r="2.5"><title>894e5f6 2026-12-16: 102.8 MB</title></circle>
+<circle class="dot" cx="117.4" cy="277.7" r="2.5"><title>a99e919 2026-12-17: 102.7 MB</title></circle>
+<circle class="dot" cx="126.5" cy="351.4" r="2.5"><title>c51ef11 2026-12-18: 80.3 MB</title></circle>
+<circle class="dot" cx="135.5" cy="274.5" r="2.5"><title>3f15676 2026-12-19: 103.7 MB</title></circle>
+<circle class="dot" cx="144.6" cy="278.1" r="2.5"><title>3ea4f0f 2026-12-19: 102.6 MB</title></circle>
+<circle class="dot" cx="153.7" cy="276.9" r="2.5"><title>59a5a42 2026-12-19: 103.0 MB</title></circle>
+<circle class="dot" cx="162.8" cy="274.6" r="2.5"><title>ebdb699 2026-12-20: 103.7 MB</title></circle>
+<circle class="dot" cx="171.8" cy="274.5" r="2.5"><title>dbd63fb 2026-12-20: 103.7 MB</title></circle>
+<circle class="dot" cx="180.9" cy="297.6" r="2.5"><title>3bbdc77 2026-12-20: 96.7 MB</title></circle>
+<circle class="dot" cx="190.0" cy="352.1" r="2.5"><title>ff7a9a8 2026-12-20: 80.1 MB</title></circle>
+<circle class="dot" cx="199.1" cy="271.8" r="2.5"><title>e21931d 2026-12-20: 104.5 MB</title></circle>
+<circle class="dot" cx="208.2" cy="275.8" r="2.5"><title>7a2e16c 2026-12-21: 103.3 MB</title></circle>
+<circle class="dot" cx="217.2" cy="298.5" r="2.5"><title>0bfecfe 2026-12-21: 96.4 MB</title></circle>
+<circle class="dot" cx="226.3" cy="297.8" r="2.5"><title>6f06c41 2026-12-21: 96.6 MB</title></circle>
+<circle class="dot" cx="235.4" cy="274.1" r="2.5"><title>7f5dd5b 2026-12-22: 103.8 MB</title></circle>
+<circle class="dot" cx="244.5" cy="270.8" r="2.5"><title>6e585f4 2026-12-22: 104.8 MB</title></circle>
+<circle class="dot" cx="253.5" cy="274.5" r="2.5"><title>6f3f17e 2026-12-22: 103.7 MB</title></circle>
+<circle class="dot" cx="262.6" cy="352.9" r="2.5"><title>0cf163f 2026-12-22: 79.9 MB</title></circle>
+<circle class="dot" cx="271.7" cy="274.3" r="2.5"><title>636ddcf 2026-12-23: 103.8 MB</title></circle>
+<circle class="dot" cx="280.8" cy="273.1" r="2.5"><title>3d99f00 2026-12-23: 104.1 MB</title></circle>
+<circle class="dot" cx="289.8" cy="351.4" r="2.5"><title>e72d2bd 2026-12-23: 80.4 MB</title></circle>
+<circle class="dot" cx="298.9" cy="273.2" r="2.5"><title>0e2cbfe 2026-12-23: 104.1 MB</title></circle>
+<circle class="dot" cx="308.0" cy="274.6" r="2.5"><title>e788b9f 2026-12-23: 103.7 MB</title></circle>
+<circle class="dot" cx="317.1" cy="299.2" r="2.5"><title>3b6e5ea 2026-12-23: 96.2 MB</title></circle>
+<circle class="dot" cx="326.2" cy="295.0" r="2.5"><title>f32e372 2026-12-23: 97.5 MB</title></circle>
+<circle class="dot" cx="335.2" cy="273.6" r="2.5"><title>5914cb7 2026-12-23: 104.0 MB</title></circle>
+<circle class="dot" cx="344.3" cy="273.7" r="2.5"><title>d94cde9 2026-12-24: 104.0 MB</title></circle>
+<circle class="dot" cx="353.4" cy="272.3" r="2.5"><title>99498b0 2026-12-24: 104.4 MB</title></circle>
+<circle class="dot" cx="362.5" cy="297.4" r="2.5"><title>6f58755 2026-12-24: 96.8 MB</title></circle>
+<circle class="dot" cx="371.5" cy="273.9" r="2.5"><title>dc8eedf 2026-12-25: 103.9 MB</title></circle>
+<circle class="dot" cx="380.6" cy="269.5" r="2.5"><title>9add9bf 2026-12-25: 105.2 MB</title></circle>
+<circle class="dot" cx="389.7" cy="273.0" r="2.5"><title>f4da792 2026-12-25: 104.2 MB</title></circle>
+<circle class="dot" cx="398.8" cy="271.6" r="2.5"><title>4e52690 2026-12-26: 104.6 MB</title></circle>
+<circle class="dot" cx="407.8" cy="273.3" r="2.5"><title>f5fcfc8 2026-12-26: 104.1 MB</title></circle>
+<circle class="dot" cx="416.9" cy="273.0" r="2.5"><title>76ddb44 2026-12-29: 104.2 MB</title></circle>
+<circle class="dot" cx="426.0" cy="275.2" r="2.5"><title>b675959 2026-12-29: 103.5 MB</title></circle>
+<text class="mute" x="72" y="392">6827552 2026-10-25</text>
+<text class="mute" x="426" y="392" text-anchor="end">b675959 2026-12-29</text>
 <rect class="panel" x="460" y="230" width="420" height="170" rx="4"/>
-<text class="fg" x="470" y="248" font-weight="600">sharing - latest 58.0 MB</text>
+<text class="fg" x="470" y="248" font-weight="600">sharing - latest 57.9 MB</text>
 <line class="grid" x1="512" x2="866" y1="374.0" y2="374.0"/>
 <text class="mute" x="506" y="378.0" text-anchor="end">45.8</text>
 <line class="grid" x1="512" x2="866" y1="317.0" y2="317.0"/>
 <text class="mute" x="506" y="321.0" text-anchor="end">52.4</text>
 <line class="grid" x1="512" x2="866" y1="260.0" y2="260.0"/>
 <text class="mute" x="506" y="264.0" text-anchor="end">59.1</text>
-<polyline class="line" fill="none" stroke-width="2" points="512.0,294.9 521.1,280.4 530.2,293.7 539.2,359.8 548.3,358.3 557.4,358.2 566.5,359.7 575.5,364.5 584.6,358.0 593.7,357.1 602.8,359.3 611.8,355.3 620.9,357.6 630.0,357.8 639.1,291.1 648.2,358.6 657.2,358.8 666.3,356.9 675.4,356.4 684.5,358.9 693.5,360.0 702.6,273.6 711.7,355.9 720.8,289.0 729.8,354.4 738.9,355.2 748.0,358.1 757.1,351.7 766.2,269.9 775.2,273.5 784.3,354.6 793.4,352.8 802.5,355.1 811.5,352.8 820.6,357.1 829.7,353.3 838.8,354.6 847.8,273.3 856.9,350.5 866.0,269.5"/>
-<circle class="dot" cx="512.0" cy="294.9" r="2.5"><title>95f3c1a 2026-12-10: 55.0 MB</title></circle>
-<circle class="dot" cx="521.1" cy="280.4" r="2.5"><title>5541a0f 2026-12-16: 56.7 MB</title></circle>
-<circle class="dot" cx="530.2" cy="293.7" r="2.5"><title>894e5f6 2026-12-16: 55.1 MB</title></circle>
-<circle class="dot" cx="539.2" cy="359.8" r="2.5"><title>a99e919 2026-12-17: 47.4 MB</title></circle>
-<circle class="dot" cx="548.3" cy="358.3" r="2.5"><title>c51ef11 2026-12-18: 47.6 MB</title></circle>
-<circle class="dot" cx="557.4" cy="358.2" r="2.5"><title>3f15676 2026-12-19: 47.6 MB</title></circle>
-<circle class="dot" cx="566.5" cy="359.7" r="2.5"><title>ef0793b 2026-12-19: 47.4 MB</title></circle>
-<circle class="dot" cx="575.5" cy="364.5" r="2.5"><title>3ea4f0f 2026-12-19: 46.9 MB</title></circle>
-<circle class="dot" cx="584.6" cy="358.0" r="2.5"><title>59a5a42 2026-12-19: 47.6 MB</title></circle>
-<circle class="dot" cx="593.7" cy="357.1" r="2.5"><title>ebdb699 2026-12-20: 47.7 MB</title></circle>
-<circle class="dot" cx="602.8" cy="359.3" r="2.5"><title>dbd63fb 2026-12-20: 47.5 MB</title></circle>
-<circle class="dot" cx="611.8" cy="355.3" r="2.5"><title>3bbdc77 2026-12-20: 47.9 MB</title></circle>
-<circle class="dot" cx="620.9" cy="357.6" r="2.5"><title>ff7a9a8 2026-12-20: 47.7 MB</title></circle>
-<circle class="dot" cx="630.0" cy="357.8" r="2.5"><title>e21931d 2026-12-20: 47.6 MB</title></circle>
-<circle class="dot" cx="639.1" cy="291.1" r="2.5"><title>7a2e16c 2026-12-21: 55.4 MB</title></circle>
-<circle class="dot" cx="648.2" cy="358.6" r="2.5"><title>0bfecfe 2026-12-21: 47.5 MB</title></circle>
-<circle class="dot" cx="657.2" cy="358.8" r="2.5"><title>9907fd2 2026-12-21: 47.5 MB</title></circle>
-<circle class="dot" cx="666.3" cy="356.9" r="2.5"><title>6f06c41 2026-12-21: 47.8 MB</title></circle>
-<circle class="dot" cx="675.4" cy="356.4" r="2.5"><title>2c64887 2026-12-21: 47.8 MB</title></circle>
-<circle class="dot" cx="684.5" cy="358.9" r="2.5"><title>7f5dd5b 2026-12-22: 47.5 MB</title></circle>
-<circle class="dot" cx="693.5" cy="360.0" r="2.5"><title>6e585f4 2026-12-22: 47.4 MB</title></circle>
-<circle class="dot" cx="702.6" cy="273.6" r="2.5"><title>6f3f17e 2026-12-22: 57.5 MB</title></circle>
-<circle class="dot" cx="711.7" cy="355.9" r="2.5"><title>0cf163f 2026-12-22: 47.9 MB</title></circle>
-<circle class="dot" cx="720.8" cy="289.0" r="2.5"><title>636ddcf 2026-12-23: 55.7 MB</title></circle>
-<circle class="dot" cx="729.8" cy="354.4" r="2.5"><title>3d99f00 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="738.9" cy="355.2" r="2.5"><title>e72d2bd 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="748.0" cy="358.1" r="2.5"><title>0e2cbfe 2026-12-23: 47.6 MB</title></circle>
-<circle class="dot" cx="757.1" cy="351.7" r="2.5"><title>e788b9f 2026-12-23: 48.4 MB</title></circle>
-<circle class="dot" cx="766.2" cy="269.9" r="2.5"><title>3b6e5ea 2026-12-23: 57.9 MB</title></circle>
-<circle class="dot" cx="775.2" cy="273.5" r="2.5"><title>f32e372 2026-12-23: 57.5 MB</title></circle>
-<circle class="dot" cx="784.3" cy="354.6" r="2.5"><title>5914cb7 2026-12-23: 48.0 MB</title></circle>
-<circle class="dot" cx="793.4" cy="352.8" r="2.5"><title>d94cde9 2026-12-24: 48.2 MB</title></circle>
-<circle class="dot" cx="802.5" cy="355.1" r="2.5"><title>99498b0 2026-12-24: 48.0 MB</title></circle>
-<circle class="dot" cx="811.5" cy="352.8" r="2.5"><title>6f58755 2026-12-24: 48.2 MB</title></circle>
-<circle class="dot" cx="820.6" cy="357.1" r="2.5"><title>dc8eedf 2026-12-25: 47.7 MB</title></circle>
-<circle class="dot" cx="829.7" cy="353.3" r="2.5"><title>9add9bf 2026-12-25: 48.2 MB</title></circle>
-<circle class="dot" cx="838.8" cy="354.6" r="2.5"><title>f4da792 2026-12-25: 48.0 MB</title></circle>
-<circle class="dot" cx="847.8" cy="273.3" r="2.5"><title>4e52690 2026-12-26: 57.5 MB</title></circle>
-<circle class="dot" cx="856.9" cy="350.5" r="2.5"><title>f5fcfc8 2026-12-26: 48.5 MB</title></circle>
-<circle class="dot" cx="866.0" cy="269.5" r="2.5"><title>76ddb44 2026-12-29: 58.0 MB</title></circle>
-<text class="mute" x="512" y="392">95f3c1a 2026-12-10</text>
-<text class="mute" x="866" y="392" text-anchor="end">76ddb44 2026-12-29</text>
+<polyline class="line" fill="none" stroke-width="2" points="512.0,280.4 521.1,293.7 530.2,359.8 539.2,358.3 548.3,358.2 557.4,359.7 566.5,364.5 575.5,358.0 584.6,357.1 593.7,359.3 602.8,355.3 611.8,357.6 620.9,357.8 630.0,291.1 639.1,358.6 648.2,358.8 657.2,356.9 666.3,356.4 675.4,358.9 684.5,360.0 693.5,273.6 702.6,355.9 711.7,289.0 720.8,354.4 729.8,355.2 738.9,358.1 748.0,351.7 757.1,269.9 766.2,273.5 775.2,354.6 784.3,352.8 793.4,355.1 802.5,352.8 811.5,357.1 820.6,353.3 829.7,354.6 838.8,273.3 847.8,350.5 856.9,269.5 866.0,269.7"/>
+<circle class="dot" cx="512.0" cy="280.4" r="2.5"><title>5541a0f 2026-12-16: 56.7 MB</title></circle>
+<circle class="dot" cx="521.1" cy="293.7" r="2.5"><title>894e5f6 2026-12-16: 55.1 MB</title></circle>
+<circle class="dot" cx="530.2" cy="359.8" r="2.5"><title>a99e919 2026-12-17: 47.4 MB</title></circle>
+<circle class="dot" cx="539.2" cy="358.3" r="2.5"><title>c51ef11 2026-12-18: 47.6 MB</title></circle>
+<circle class="dot" cx="548.3" cy="358.2" r="2.5"><title>3f15676 2026-12-19: 47.6 MB</title></circle>
+<circle class="dot" cx="557.4" cy="359.7" r="2.5"><title>ef0793b 2026-12-19: 47.4 MB</title></circle>
+<circle class="dot" cx="566.5" cy="364.5" r="2.5"><title>3ea4f0f 2026-12-19: 46.9 MB</title></circle>
+<circle class="dot" cx="575.5" cy="358.0" r="2.5"><title>59a5a42 2026-12-19: 47.6 MB</title></circle>
+<circle class="dot" cx="584.6" cy="357.1" r="2.5"><title>ebdb699 2026-12-20: 47.7 MB</title></circle>
+<circle class="dot" cx="593.7" cy="359.3" r="2.5"><title>dbd63fb 2026-12-20: 47.5 MB</title></circle>
+<circle class="dot" cx="602.8" cy="355.3" r="2.5"><title>3bbdc77 2026-12-20: 47.9 MB</title></circle>
+<circle class="dot" cx="611.8" cy="357.6" r="2.5"><title>ff7a9a8 2026-12-20: 47.7 MB</title></circle>
+<circle class="dot" cx="620.9" cy="357.8" r="2.5"><title>e21931d 2026-12-20: 47.6 MB</title></circle>
+<circle class="dot" cx="630.0" cy="291.1" r="2.5"><title>7a2e16c 2026-12-21: 55.4 MB</title></circle>
+<circle class="dot" cx="639.1" cy="358.6" r="2.5"><title>0bfecfe 2026-12-21: 47.5 MB</title></circle>
+<circle class="dot" cx="648.2" cy="358.8" r="2.5"><title>9907fd2 2026-12-21: 47.5 MB</title></circle>
+<circle class="dot" cx="657.2" cy="356.9" r="2.5"><title>6f06c41 2026-12-21: 47.8 MB</title></circle>
+<circle class="dot" cx="666.3" cy="356.4" r="2.5"><title>2c64887 2026-12-21: 47.8 MB</title></circle>
+<circle class="dot" cx="675.4" cy="358.9" r="2.5"><title>7f5dd5b 2026-12-22: 47.5 MB</title></circle>
+<circle class="dot" cx="684.5" cy="360.0" r="2.5"><title>6e585f4 2026-12-22: 47.4 MB</title></circle>
+<circle class="dot" cx="693.5" cy="273.6" r="2.5"><title>6f3f17e 2026-12-22: 57.5 MB</title></circle>
+<circle class="dot" cx="702.6" cy="355.9" r="2.5"><title>0cf163f 2026-12-22: 47.9 MB</title></circle>
+<circle class="dot" cx="711.7" cy="289.0" r="2.5"><title>636ddcf 2026-12-23: 55.7 MB</title></circle>
+<circle class="dot" cx="720.8" cy="354.4" r="2.5"><title>3d99f00 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="729.8" cy="355.2" r="2.5"><title>e72d2bd 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="738.9" cy="358.1" r="2.5"><title>0e2cbfe 2026-12-23: 47.6 MB</title></circle>
+<circle class="dot" cx="748.0" cy="351.7" r="2.5"><title>e788b9f 2026-12-23: 48.4 MB</title></circle>
+<circle class="dot" cx="757.1" cy="269.9" r="2.5"><title>3b6e5ea 2026-12-23: 57.9 MB</title></circle>
+<circle class="dot" cx="766.2" cy="273.5" r="2.5"><title>f32e372 2026-12-23: 57.5 MB</title></circle>
+<circle class="dot" cx="775.2" cy="354.6" r="2.5"><title>5914cb7 2026-12-23: 48.0 MB</title></circle>
+<circle class="dot" cx="784.3" cy="352.8" r="2.5"><title>d94cde9 2026-12-24: 48.2 MB</title></circle>
+<circle class="dot" cx="793.4" cy="355.1" r="2.5"><title>99498b0 2026-12-24: 48.0 MB</title></circle>
+<circle class="dot" cx="802.5" cy="352.8" r="2.5"><title>6f58755 2026-12-24: 48.2 MB</title></circle>
+<circle class="dot" cx="811.5" cy="357.1" r="2.5"><title>dc8eedf 2026-12-25: 47.7 MB</title></circle>
+<circle class="dot" cx="820.6" cy="353.3" r="2.5"><title>9add9bf 2026-12-25: 48.2 MB</title></circle>
+<circle class="dot" cx="829.7" cy="354.6" r="2.5"><title>f4da792 2026-12-25: 48.0 MB</title></circle>
+<circle class="dot" cx="838.8" cy="273.3" r="2.5"><title>4e52690 2026-12-26: 57.5 MB</title></circle>
+<circle class="dot" cx="847.8" cy="350.5" r="2.5"><title>f5fcfc8 2026-12-26: 48.5 MB</title></circle>
+<circle class="dot" cx="856.9" cy="269.5" r="2.5"><title>76ddb44 2026-12-29: 58.0 MB</title></circle>
+<circle class="dot" cx="866.0" cy="269.7" r="2.5"><title>b675959 2026-12-29: 57.9 MB</title></circle>
+<text class="mute" x="512" y="392">5541a0f 2026-12-16</text>
+<text class="mute" x="866" y="392" text-anchor="end">b675959 2026-12-29</text>
 </svg>
