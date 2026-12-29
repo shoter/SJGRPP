@@ -255,6 +255,13 @@ class Bridge:
         """
         self.call("old_used_vehicle_packet", int(enabled))
 
+    def slow_catch_up(self, ms: int) -> None:
+        """
+        Make the next join of a server take ms longer to simulate the frames missed while loading the map, as on a slow
+        computer. The client does not read the network meanwhile, so the server gets that much further ahead of it.
+        """
+        self.call("slow_catch_up", ms)
+
     def old_inflation_save(self, enabled: bool = True) -> None:
         """
         Save games, and send the map to joining clients, without the baseline of the average inflation, as builds from

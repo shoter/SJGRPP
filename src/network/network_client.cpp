@@ -58,6 +58,9 @@
 static void ResetClientConnectionKeyStates();
 static void RejoinLastCompany();
 
+/** For tests: how much longer the next join takes to simulate the frames missed while loading the map, as on a slow computer. */
+std::chrono::milliseconds _network_test_catch_up_delay{};
+
 /** Read some packets, and when do use that data as initial load filter. */
 struct PacketReader : LoadFilter {
 	static const size_t CHUNK = 32 * 1024;  ///< 32 KiB chunks of memory.
@@ -356,6 +359,10 @@ void ClientNetworkGameSocketHandler::ClientError(NetworkRecvStatus res)
  */
 /* static */ bool ClientNetworkGameSocketHandler::GameLoop()
 {
+	if (_network_first_time && _network_test_catch_up_delay > std::chrono::milliseconds::zero()) {
+		std::this_thread::sleep_for(std::exchange(_network_test_catch_up_delay, std::chrono::milliseconds::zero()));
+	}
+
 	_frame_counter++;
 
 	const size_t total_sync_records = _network_sync_records.size();
@@ -494,21 +501,22 @@ void NetworkClientRememberCompany(CompanyID company)
 
 /**
  * After "Join Last": ask the server to move us to the company we were in on our last visit.
- * Does nothing until we have caught up with the server, as it refuses the request before that.
+ * Does nothing until the server considers us caught up, as it disconnects clients which ask before that.
  */
 static void RejoinLastCompany()
 {
-	/* The server takes the request only from a client it considers caught up, which it decides from the
-	 * frame in our acknowledgements: at most a day behind. Wait until we are well within that, to leave
-	 * room for frames the server ran in the meantime, and tell the server where we are. */
-	if (_network_first_time || _frame_counter + DAY_TICKS / 4 < _frame_counter_server) return;
+	/* Our own frame counters can not tell this: after simulating the many frames missed while loading the map,
+	 * the server can be far ahead of the last frame we have heard of. */
+	if (!MyClient::IsCaughtUp()) return;
 	_network_join.rejoin_last_company = false;
+
+	/* The player was faster and has chosen a company already. */
+	if (_local_company != COMPANY_SPECTATOR) return;
 
 	const CompanyID company{_settings_client.network.last_joined_company};
 	/* Gone, or taken over by an AI; we stay a spectator. */
 	if (!Company::IsValidHumanID(company)) return;
 
-	MyClient::SendAck();
 	/* When the password is no longer right the server ignores the request, and we stay a spectator. */
 	MyClient::SendMove(company, _settings_client.network.last_joined_company_pass);
 }
@@ -898,6 +906,15 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::SendMove(CompanyID company, st
 bool ClientNetworkGameSocketHandler::IsConnected()
 {
 	return my_client != nullptr && my_client->status == ServerStatus::Active;
+}
+
+/**
+ * Check whether the server considers this client caught up after joining. Before that it refuses, among others, to move us to a company.
+ * @return True when the server has let us know that it does.
+ */
+bool ClientNetworkGameSocketHandler::IsCaughtUp()
+{
+	return IsConnected() && my_client->caught_up;
 }
 
 
@@ -1340,7 +1357,12 @@ NetworkRecvStatus ClientNetworkGameSocketHandler::ReceiveServerFrame(Packet &p)
 	}
 #endif
 	/* Receive the token. */
-	if (p.CanReadFromPacket(sizeof(uint8_t))) this->token = p.Recv_uint8();
+	if (p.CanReadFromPacket(sizeof(uint8_t))) {
+		/* The first token comes right after joining. The server only sends another one after it accepted
+		 * an acknowledgement with the previous token, which it does once it considers us caught up. */
+		if (this->token != 0) this->caught_up = true;
+		this->token = p.Recv_uint8();
+	}
 
 	Debug(net, 7, "Received FRAME {}", _frame_counter_server);
 
